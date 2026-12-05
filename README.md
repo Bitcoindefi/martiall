@@ -6,7 +6,7 @@ Publicada en https://martiall.vercel.app
 
 ## Qué incluye
 
-- 10 disciplinas: Muay Thai, kickboxing, karate, judo, Jiu-Jitsu, Krav Maga, Systema, calistenia, funcional y correr y caminar.
+- 11 disciplinas: Muay Thai, kickboxing, MMA, karate, judo, Jiu-Jitsu, Krav Maga, Systema, calistenia, funcional y correr y caminar.
 - Tutoriales por fases con la voz del coach (ElevenLabs) sincronizada con la animación.
 - Juego con cámara: puntuación Perfecto / Bien / OK / Fallo por golpe, combos, estrellas y grabación de video.
 - Arma tu entrenamiento: combina módulos de cualquier disciplina (rutinas, sombra libre, cardio, técnicas sueltas) con descansos.

@@ -113,21 +113,51 @@ NEW.push(
     how: ['Sentado, apoya una mano detrás y planta el pie del lado contrario.', 'La otra mano y la otra pierna se quedan delante, protegiendo.', 'Empuja con la mano y el pie y levanta la cadera.', 'Pasa la pierna libre por debajo hacia atrás y levántate en guardia, lejos del rival.'],
     err: ['Levantarse hacia delante, hacia el rival.', 'Apoyar las dos manos y bajar la guardia.', 'Pasar la pierna por delante en lugar de por debajo.'] }
 );
+
+// ---------- MMA: guardia baja y abierta, defensa de derribo (sprawl) y derribo a dos piernas ----------
+const MS = P(GUARD, { t: -97, h: -88, aF: [45, -62], aN: [55, -85], lF: [60, 104, 0], lN: [120, 104, 12] });
+const SPR = { t: -38, h: -12, aF: [70, 98], aN: [64, 92], lF: [172, 172, 100], lN: [175, 175, 100], r: [-18, 0] };
+const DL1 = { t: -74, h: -92, aF: [40, -5], aN: [32, 0], lF: [38, 112, 0], lN: [128, 96, 30] };
+const DL2 = { t: -48, h: -74, aF: [22, 12], aN: [14, 8], lF: [12, 96, 0], lN: [112, 178, 175], r: [36, 0] };
+const DL3 = { t: -62, h: -80, aF: [55, -25], aN: [45, -20], lF: [36, 100, 0], lN: [82, 112, 10], r: [58, 0] };
+const UKS = P(MS, { aF: [40, -60], aN: [50, -80] });
+const UKL = { t: -100, h: -96, aF: [-10, -40], aN: [0, -50], lF: [92, 96, 0], lN: [104, 92, 0] };
+const UKF = { t: -150, h: -140, aF: [-60, -80], aN: [-80, -100], lF: [-30, -20, 0], lN: [-10, 10, 0] };
+NEW.push(
+  { id: 'sprawl', n: 'Sprawl', num: 'SP', d: ['mm'], lv: 1, pl: null, fx: 'hip', sum: 'Defensa de derribo: piernas atrás y cadera contra el piso.',
+    f: [{ n: 'Guardia de MMA', p: MS }, { n: 'Piernas atrás, cadera abajo', p: SPR, d: 0.28, e: 'o' }, { p: SPR, d: 0.3 }, { n: 'Vuelve a la guardia', p: MS, d: 0.45 }, G(MS, 0.25)],
+    hits: [{ f: 1, c: [{ k: 'tilt', min: 50, tol: 30, w: 2, m: 'Tira las piernas atrás y baja la cadera al piso' }, { k: 'ang', p: ['Ss', 'Sh', 'Sa'], min: 140, tol: 40, w: 1.5, m: 'Piernas estiradas hacia atrás, en puntas de pie' }] }],
+    how: ['Guardia de MMA: un poco más baja y abierta que la de boxeo, rodillas flexionadas.', 'Cuando te tiran a las piernas, patea las dos piernas hacia atrás de golpe.', 'Clava la cadera contra el piso, en puntas de pie y con las piernas abiertas: el peso cae sobre la espalda del rival.', 'Pecho pesado, cabeza arriba y manos controlando; luego vuelve rápido a la guardia.'],
+    err: ['Caer de rodillas en lugar de tirar las piernas atrás.', 'Dejar la cadera alta: el rival todavía alcanza tus piernas.', 'Juntar los pies: es fácil que te tomen una pierna.'],
+    src: 'Evolve MMA, What Is Sprawling In MMA; BJJ Fanatics, sprawl con Ben Askren' },
+  { id: 'doubleleg', n: 'Derribo a dos piernas', num: 'DL', d: ['mm'], lv: 2, pl: null, fx: 'sh', sum: 'Cambio de nivel y paso de penetración para abrazar las dos piernas y derribar.',
+    f: [{ n: 'Guardia de MMA', p: MS }, { n: 'Baja el nivel', p: DL1, d: 0.35 }, { n: 'Paso de penetración', p: DL2, d: 0.3, e: 'o' }, { p: DL2, d: 0.15 }, { n: 'Sube la pierna y empuja', p: DL3, d: 0.35 }, { p: DL3, d: 0.2 }, { n: 'Vuelve a la guardia', p: MS, d: 0.55 }, G(MS, 0.2)],
+    uke: [{ p: UKS, x: 104 }, { p: UKS, x: 104 }, { p: UKL, x: 106 }, { p: UKL, x: 108 }, { p: UKF, x: 128 }, { p: UKF, x: 132 }, { p: UKS, x: 104 }, { p: UKS, x: 104 }],
+    hits: [{ f: 2, c: [{ k: 'tilt', min: 30, tol: 25, w: 1.5, m: 'Inclina el torso con la espalda recta y la cabeza arriba' }, { k: 'ang', p: ['Lh', 'Lk', 'La'], v: 95, tol: 40, w: 1.5, m: 'Rodilla de adelante doblada a unos 90°' }, { k: 'ang', p: ['Rh', 'Rk', 'Ra'], max: 120, tol: 40, w: 1, m: 'Baja la rodilla de atrás casi al piso' }] }],
+    how: ['Desde la guardia (nunca de frente cuadrado), baja el nivel: rodillas dobladas, cadera abajo, espalda recta y cabeza arriba.', 'Paso de penetración: la pierna de adelante entra profundo entre los pies del rival y la rodilla de atrás casi toca el piso.', 'Abraza detrás de las rodillas con la cabeza pegada a su costado.', 'Sube la pierna de atrás y empuja con el hombro hacia adelante y en ángulo para derribar.'],
+    err: ['Agacharse doblando la espalda en lugar de bajar la cadera.', 'Paso corto: te quedas lejos y tienes que estirarte.', 'Bajar la cabeza: pierdes postura y te pueden hacer sprawl.'],
+    src: 'Evolve MMA, penetration step y double leg; BJJ Fanatics, Henry Cejudo' }
+);
 NEW.forEach(m => { MOVES.push(m); M[m.id] = m; });
+for (const id of ['jab', 'cross', 'hook', 'rkick', 'lowkick', 'knee', 'elbow']) if (M[id] && !M[id].d.includes('mm')) M[id].d.push('mm');
 if (M.knee && !M.knee.d.includes('km')) M.knee.d.push('km');
 Object.assign(DISC, {
   ka: { n: 'Karate', c: '#2f2f37', sub: 'Kihon: posiciones firmes, golpes con kime y patadas limpias.' },
   ju: { n: 'Judo', c: '#1f6fb2', sub: 'Caídas, desequilibrio y proyecciones, practicadas en solitario.' },
   km: { n: 'Krav Maga', c: '#56602e', sub: 'Defensa personal directa: golpes simples a zonas vulnerables.' },
   sy: { n: 'Systema', c: '#7a4b2a', sub: 'Respiración, relajación y movimiento continuo.' },
-  bj: { n: 'Jiu-Jitsu', c: '#12805c', sub: 'La base del suelo: escapes de cadera, puente y levantarse con seguridad.' }
+  bj: { n: 'Jiu-Jitsu', c: '#12805c', sub: 'La base del suelo: escapes de cadera, puente y levantarse con seguridad.' },
+  mm: { n: 'MMA', c: '#9b1c3a', sub: 'Golpes, patadas, rodillas y codos combinados con derribos y defensa de derribo.' }
 });
 SESSIONS.push(
   { id: 'ka-1', d: 'ka', n: 'Kihon de karate', lv: 1, items: [{ m: 'gyaku', n: 8 }, { m: 'maegeri', n: 6 }, { c: ['maegeri', 'gyaku'], n: 4 }] },
   { id: 'ju-1', d: 'ju', n: 'Judo en solitario', lv: 1, items: [{ m: 'ukemi', n: 5 }, { m: 'osoto', n: 6 }] },
   { id: 'km-1', d: 'km', n: 'Defensa básica', lv: 1, items: [{ m: 'kmpalm', n: 6 }, { m: 'kmgroin', n: 6 }, { m: 'knee', n: 6 }, { c: ['kmpalm', 'knee'], n: 4 }] },
   { id: 'sy-1', d: 'sy', n: 'Respira y muévete', lv: 1, items: [{ m: 'sybreathsq', n: 5 }, { m: 'syrelax', n: 8 }, { m: 'sybreathpu', n: 4 }] },
-  { id: 'bj-1', d: 'bj', n: 'Base de suelo', lv: 1, items: [{ m: 'shrimp', n: 8 }, { m: 'bridge', n: 8 }, { m: 'techstand', n: 4 }] }
+  { id: 'bj-1', d: 'bj', n: 'Base de suelo', lv: 1, items: [{ m: 'shrimp', n: 8 }, { m: 'bridge', n: 8 }, { m: 'techstand', n: 4 }] },
+  { id: 'mm-1', d: 'mm', n: 'Golpea y derriba', lv: 1, items: [{ m: 'jab', n: 6 }, { m: 'cross', n: 6 }, { c: ['jab', 'cross'], n: 4 }, { m: 'doubleleg', n: 5 }, { m: 'sprawl', n: 6 }, { c: ['jab', 'cross', 'doubleleg'], n: 3 }] },
+  { id: 'mm-2', d: 'mm', n: 'Sprawl and brawl', lv: 2, items: [{ m: 'sprawl', n: 6 }, { c: ['sprawl', 'jab', 'cross'], n: 4 }, { c: ['jab', 'cross', 'lowkick'], n: 4 }, { c: ['cross', 'knee'], n: 4 }, { c: ['jab', 'doubleleg'], n: 4 }] }
 );
 COMBOS.ka = [['gyaku'], ['maegeri'], ['maegeri', 'gyaku'], ['gyaku', 'gyaku']];
+COMBOS.mm = [['jab', 'cross'], ['jab', 'cross', 'doubleleg'], ['sprawl', 'cross'], ['jab', 'cross', 'lowkick'], ['doubleleg'], ['sprawl'], ['cross', 'knee'], ['jab', 'rkick'], ['hook', 'elbow'], ['sprawl', 'jab', 'cross']];
 COMBOS.km = [['kmpalm'], ['kmgroin'], ['kmpalm', 'knee'], ['kmgroin', 'kmpalm'], ['kmpalm', 'kmpalm', 'knee']];

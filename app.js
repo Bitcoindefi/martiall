@@ -16,7 +16,7 @@ const night = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 const starStr = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
 const PC = {}; const pic = id => PC[id + DB.set.ch] || (PC[id + DB.set.ch] = picto(M[id], DB.set.ch));
-const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { gloves: d === 'mt' || d === 'kb', mongkol: d === 'mt' && DB.set.ch === 'kai', shoes: d === 'ru', gi: d === 'ka' || d === 'ju' || d === 'bj', tac: d === 'km' || d === 'sy' }; };
+const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { gloves: d === 'mt' || d === 'kb' || d === 'mm', mongkol: d === 'mt' && DB.set.ch === 'kai', shoes: d === 'ru', gi: d === 'ka' || d === 'ju' || d === 'bj', tac: d === 'km' || d === 'sy' }; };
 
 // ---------- audio y voz ----------
 let AC = null;
@@ -159,7 +159,7 @@ function home() {
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
   bindSaved(view);
   const tiles = [...view.querySelectorAll('.dt[data-k]')].map((el, j) => {
-    const k = el.dataset.k, mv = MOVES.filter(m => m.d.includes(k) && !m.nocam), st0 = { mt: 'rkick', kb: 'sidekick', ca: 'pushup', fu: 'burpee', ru: 'highknees', ka: 'maegeri', ju: 'osoto', km: 'kmgroin', sy: 'syrelax', bj: 'shrimp' }[k], o = { el, k, mv, i: Math.max(0, mv.findIndex(m => m.id === st0)), t: -j * 0.22, vis: true, g: initStage(el.querySelector('svg'), k), lab: el.querySelector('[data-mv]') };
+    const k = el.dataset.k, mv = MOVES.filter(m => m.d.includes(k) && !m.nocam), st0 = { mt: 'rkick', kb: 'sidekick', ca: 'pushup', fu: 'burpee', ru: 'highknees', ka: 'maegeri', ju: 'osoto', km: 'kmgroin', sy: 'syrelax', bj: 'shrimp', mm: 'doubleleg' }[k], o = { el, k, mv, i: Math.max(0, mv.findIndex(m => m.id === st0)), t: -j * 0.22, vis: true, g: initStage(el.querySelector('svg'), k), lab: el.querySelector('[data-mv]') };
     o.lab.textContent = mv[o.i].n; return o;
   });
   if ('IntersectionObserver' in window) { tileIO = new IntersectionObserver(es => es.forEach(e => { const o = tiles.find(x => x.el === e.target); if (o) o.vis = e.isIntersecting; })); tiles.forEach(o => tileIO.observe(o.el)); }
@@ -248,7 +248,7 @@ function paintSaved() {
 }
 
 const PREP = 5;
-const itemName = (it, shadow) => it.sh || shadow ? { key: null, txt: 'Sombra libre' } : it.c ? { key: null, txt: it.c.map(x => M[x].n).join(', ') } : { key: it.m, txt: M[it.m].n };
+const itemName = (it, shadow) => it.sh || shadow ? null : it.c ? { keys: it.c, txt: it.c.map(x => M[x].n).join(', ') } : { key: it.m, txt: M[it.m].n };
 function timeline(items, k, shadow) {
   const steps = []; let t = 0;
   items.forEach((it, ii) => {
@@ -313,7 +313,7 @@ function tut(id) {
     <div class="phases">${phases.map(([n, i]) => `<button data-ph="${i}">${n}</button>`).join('')}</div></div>
   <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>
     <p class="vhint">Toca <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
-    <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>
+    <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>${m.src ? `<p class="vhint">Fuentes consultadas: ${m.src}.</p>` : ''}
     ${m.nocam ? `<div class="metro"><b>Metrónomo de cadencia</b><label for="spm">Pasos por minuto: <span class="num" id="spmV"></span></label><input type="range" id="spm" min="${id === 'walk' ? 100 : 150}" max="${id === 'walk' ? 140 : 190}" step="2" value="${id === 'walk' ? 120 : 170}"><button class="chip" id="spmGo" aria-pressed="false">Sonar pasos</button><span style="font-size:14px;color:var(--mute)">El coach se mueve a la misma cadencia. Practica en una caminadora o en un tramo plano.</span></div>`
       : `<h3>Lo que mide la cámara</h3><ul class="cam">${crit.map(x => `<li><i></i>${x}</li>`).join('')}</ul><p style="font-size:14px;color:var(--mute)">Se compara el ángulo de tus articulaciones con el del coach en el momento del impacto. Guardia ${DB.set.stance === 's' ? 'zurda' : 'diestra'}: cámbiala en Progreso.</p>
     <div class="sticky-cta"><button class="btn" id="tGo">Practicar: ${m.hold ? 3 : 8} repeticiones</button></div>`}
@@ -439,7 +439,9 @@ function finalize(h, s) {
   popGrade(g, msg);
 }
 function voice(key, txt) { if (!DB.set.voz) return; if (!(key && VO.callout(key))) say(txt); }
-function sayName(nm) { if (nm) voice(nm.key, nm.txt); }
+function sayName(nm) { if (!nm) return; if (nm.keys) sayCombo(nm.keys); else voice(nm.key, nm.txt); }
+// combinación: cada técnica con la voz del coach, una tras otra; si falta alguna, la voz del teléfono dice la combinación entera
+function sayCombo(ids) { if (!DB.set.voz) return; if (!VO.callout(ids[0])) { say(ids.map(x => M[x].n).join(', ')); return; } ids.slice(1).forEach((id, i) => setTimeout(() => VO.callout(id), (i + 1) * 640)); }
 function announceMod(mod) {
   const last = mod.i === mod.n - 1 && mod.n > 2;
   voice(last ? 'last' : 'd_' + mod.d, last ? 'Último módulo' : 'Ahora, ' + DISC[mod.d].n);
@@ -477,7 +479,7 @@ function tick(now) {
       $('#pName').firstChild.textContent = st.m.n; $('#pSub').textContent = st.lab; renderTrack();
       if (st.m.loop) tone(1200, 0.05, 'square', 0.1);
       // una vez dicho el nombre, se cuentan las repeticiones; en sombra se anuncia cada combinación
-      if (st.sh) { if (!st.combo || st.combo[0] === st.id) voice(st.id, st.combo ? st.combo.map(x => M[x].n).join(', ') : st.m.n); }
+      if (st.sh) { if (!st.combo || st.combo[0] === st.id) sayCombo(st.combo || [st.id]); }
       else if (!st.m.loop && (!st.combo || st.combo[0] === st.id)) voice('c' + (st.rep + 1), String(st.rep + 1));
     }
   }
