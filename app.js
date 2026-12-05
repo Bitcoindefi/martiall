@@ -247,20 +247,28 @@ function paintSaved() {
   bindSaved(e);
 }
 
+const PREP = 5;
+const itemName = (it, shadow) => it.sh || shadow ? { key: null, txt: 'Sombra libre' } : it.c ? { key: null, txt: it.c.map(x => M[x].n).join(', ') } : { key: it.m, txt: M[it.m].n };
 function timeline(items, k, shadow) {
   const steps = []; let t = 0;
   items.forEach((it, ii) => {
     if (it.rest) {
       const nx = items.slice(ii + 1).find(x => !x.rest); if (!nx || !steps.length) return;
       const id = nx.c ? nx.c[0] : nx.m;
-      steps.push({ id, m: M[id], k: 1, t0: t, T: it.rest, rest: true, d: nx.d, mod: nx.mod, lab: 'Descanso', hits: [] });
+      steps.push({ id, m: M[id], k: 1, t0: t, T: it.rest, rest: true, d: nx.d, mod: nx.mod, lab: 'Descanso', nm: itemName(nx, shadow), hits: [] });
       t += it.rest; return;
     }
     const ids = it.c || [it.m], sh = shadow || it.sh;
+    // 5 segundos para acomodarse antes de cada ejercicio (en sombra, solo antes del primer golpe del round)
+    const pv = items[ii - 1];
+    if (!(pv && pv.rest) && !(sh && pv && (pv.sh || shadow))) {
+      steps.push({ id: ids[0], m: M[ids[0]], k: 1, t0: t, T: PREP, rest: true, prep: true, d: it.d, mod: it.mod, lab: 'Prepárate', nm: itemName(it, shadow), hits: [] });
+      t += PREP;
+    }
     for (let r = 0; r < it.n; r++) {
       ids.forEach(id => {
         const m = M[id], P = prep(m), T = P.T * k;
-        steps.push({ id, m, k, t0: t, T, d: it.d, mod: it.mod, it: ii, lab: sh ? ids.map(x => M[x].n).join(' + ') : m.loop ? 'Sigue el ritmo del coach' : (ids.length > 1 ? 'Combo ' : 'Repetición ') + (r + 1) + ' de ' + it.n, combo: ids.length > 1 ? ids : null,
+        steps.push({ id, m, k, t0: t, T, d: it.d, mod: it.mod, it: ii, rep: r, sh: !!sh, lab: sh ? ids.map(x => M[x].n).join(' + ') : m.loop ? 'Sigue el ritmo del coach' : (ids.length > 1 ? 'Combo ' : 'Repetición ') + (r + 1) + ' de ' + it.n, combo: ids.length > 1 ? ids : null,
           hits: P.hitT.map((ht, hi) => ({ at: t + ht * k, c: m.hits[hi].c, hold: !!m.hold, best: null, sum: 0, cnt: 0, done: false })) });
         t += T;
       });
@@ -402,18 +410,14 @@ $('#gGo').onclick = async () => {
   PL.recOn = $('#gRec').checked; countdown();
 };
 $('#gNo').onclick = () => { ensureAudio(); TR.stopCam(); PL.cam = false; countdown(); };
-function countdown() {
-  $('#gate').hidden = true; let n = 3; const c = $('#count');
-  const step = () => { if (n > 0) { c.textContent = n; tone(660, 0.12, 'square', 0.15); if (DB.set.voz) VO.callout('n' + n); n--; setTimeout(step, 750); } else { c.textContent = '¡Ya!'; tone(990, 0.25, 'square', 0.2); if (DB.set.voz) VO.callout('fight'); setTimeout(() => { c.textContent = ''; }, 500); start(); } };
-  step();
-}
+function countdown() { $('#gate').hidden = true; start(); }
 function start() {
   PL.run = true; PL.t0 = performance.now();
   if (PL.recOn && PL.cam) startRec();
 }
 function startRec() { if (PL.rec) return; PL.rec = TR.makeRecorder(cv); if (PL.rec) { PL.rec.start(); $('#pRec').setAttribute('aria-pressed', 'true'); } }
 function renderTrack() {
-  const st = PL.tl.steps; $('#track').innerHTML = st.slice(PL.si, PL.si + 4).map((s, i) => s.rest ? `<div class="picto rest${i === 0 && PL.run ? ' now' : ''}"><span>Pausa</span></div>` : `<div class="picto${i === 0 && PL.run ? ' now' : ''}">${pic(s.id)}</div>`).join('');
+  const st = PL.tl.steps; $('#track').innerHTML = st.slice(PL.si, PL.si + 4).map((s, i) => s.rest && !s.prep ? `<div class="picto rest${i === 0 && PL.run ? ' now' : ''}"><span>Pausa</span></div>` : `<div class="picto${i === 0 && PL.run ? ' now' : ''}">${pic(s.id)}</div>`).join('');
 }
 function resize() { const r = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 function popGrade(g, msg) {
@@ -434,7 +438,8 @@ function finalize(h, s) {
   PL.res.push({ id: s.id, s: sc, g: g[2], msg });
   popGrade(g, msg);
 }
-function voice(key, txt) { if (!DB.set.voz) return; if (!VO.callout(key)) say(txt); }
+function voice(key, txt) { if (!DB.set.voz) return; if (!(key && VO.callout(key))) say(txt); }
+function sayName(nm) { if (nm) voice(nm.key, nm.txt); }
 function announceMod(mod) {
   const last = mod.i === mod.n - 1 && mod.n > 2;
   voice(last ? 'last' : 'd_' + mod.d, last ? 'Último módulo' : 'Ahora, ' + DISC[mod.d].n);
@@ -458,19 +463,32 @@ function tick(now) {
   if (PL.run && PL.announced !== PL.si) {
     PL.announced = PL.si; const prev = steps[PL.si - 1];
     if (st.mod && st.mod !== PL.lastMod && !st.rest) { PL.lastMod = st.mod; modFlash(st.mod); }
-    if (st.rest) { $('#pName').firstChild.textContent = 'Descanso'; renderTrack(); voice('rest', 'Descanso'); PL.nextAnn = false; }
-    else {
+    PL.ev = {}; $('#count').textContent = '';
+    if (st.rest) {
+      $('#pName').firstChild.textContent = st.prep ? 'Prepárate' : 'Descanso'; renderTrack();
+      if (!st.prep) voice('rest', 'Descanso');
+      else {
+        // al empezar un módulo nuevo se anuncia la disciplina y luego el ejercicio; si no, solo el ejercicio
+        const lastNonRest = steps.slice(0, PL.si).reverse().find(x => !x.rest);
+        if (st.mod && st.mod.i > 0 && lastNonRest && lastNonRest.mod !== st.mod) { announceMod(st.mod); PL.ev.name = false; }
+        else { sayName(st.nm); PL.ev.name = true; }
+      }
+    } else {
       $('#pName').firstChild.textContent = st.m.n; $('#pSub').textContent = st.lab; renderTrack();
-      // el nombre se dice una vez al empezar cada ejercicio (o cada combinación en sombra), no en cada repetición
-      const first = !prev || prev.rest || prev.it !== st.it;
-      const newMod = st.mod && st.mod.i > 0 && prev && !prev.rest && prev.mod !== st.mod;
       if (st.m.loop) tone(1200, 0.05, 'square', 0.1);
-      if (newMod) announceMod(st.mod);
-      else if (first) voice(st.id, st.combo ? st.combo.map(x => M[x].n).join(', ') : st.m.n);
+      // una vez dicho el nombre, se cuentan las repeticiones; en sombra se anuncia cada combinación
+      if (st.sh) { if (!st.combo || st.combo[0] === st.id) voice(st.id, st.combo ? st.combo.map(x => M[x].n).join(', ') : st.m.n); }
+      else if (!st.m.loop && (!st.combo || st.combo[0] === st.id)) voice('c' + (st.rep + 1), String(st.rep + 1));
     }
   }
-  if (PL.run && st.rest && st.mod && !PL.nextAnn && st.t0 + st.T - ct <= 2.3) { PL.nextAnn = true; announceMod(st.mod); }
-  if (PL.run && st.rest) $('#pSub').textContent = `Sigue: ${st.mod ? st.mod.name : st.m.n} · ${Math.max(0, Math.ceil(st.t0 + st.T - ct))} s`;
+  if (PL.run && st.rest) {
+    const rem = st.t0 + st.T - ct, ev = PL.ev || (PL.ev = {});
+    if (!st.prep && st.mod && rem <= 6.2 && !ev.mod) { ev.mod = true; announceMod(st.mod); }
+    if (!ev.name && rem <= (st.prep ? PREP - 1.5 : 4.4)) { ev.name = true; sayName(st.nm); }
+    for (const n of [3, 2, 1]) if (rem <= n && !ev['n' + n]) { ev['n' + n] = true; tone(n === 1 ? 880 : 660, 0.12, 'square', 0.15); }
+    $('#count').textContent = rem <= (st.prep ? PREP : 5) ? Math.max(1, Math.ceil(rem)) : '';
+  } else if (PL.run && PL.ev && PL.ev.n1 && !PL.ev.go) { PL.ev.go = true; $('#count').textContent = ''; }
+  if (PL.run && st.rest) $('#pSub').textContent = `${st.prep ? 'Ahora' : 'Sigue'}: ${st.nm ? st.nm.txt : st.m.n} · ${Math.max(0, Math.ceil(st.t0 + st.T - ct))} s`;
   if (PL.run && !PL.paused) {
     const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, south = DB.set.stance === 's'; let q = null;
     for (let i = Math.max(0, PL.si - 2); i <= Math.min(steps.length - 1, PL.si + 1); i++) {
