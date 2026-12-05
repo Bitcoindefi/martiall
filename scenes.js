@@ -1,7 +1,7 @@
 // Escenarios de papel por disciplina: ring, parque de barras, dojo con tatami, bosque, zona urbana en ruinas y pista.
 import { stageBack, GROUND } from './coach.js';
 
-export const SCENE = { mt: 'ring', kb: 'ring', ca: 'park', fu: 'park', ru: 'track', ka: 'dojo', ju: 'dojo', km: 'ruins', sy: 'forest', bj: 'dojo', mm: 'cage', wr: 'mat', gr: 'mat', sb: 'dagestan' };
+export const SCENE = { mt: 'ring', kb: 'ring', ca: 'park', fu: 'park', ru: 'track', ka: 'dojo', ju: 'dojo', km: 'ruins', sy: 'forest', bj: 'dojo', mm: 'cage', bx: 'ring', wr: 'mat', gr: 'mat', sb: 'dagestan' };
 const f1 = n => Math.round(n * 10) / 10;
 const pg = (pts, col, sh) => (sh ? `<polygon points="${pts}" fill="rgba(30,10,20,.18)" transform="translate(0 ${sh})"/>` : '') + `<polygon points="${pts}" fill="${col}"/>`;
 const rect = (x, y, w, h, col, sh) => pg(`${x},${y} ${x + w},${y} ${x + w},${y + h} ${x},${y + h}`, col, sh);

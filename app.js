@@ -17,7 +17,7 @@ const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].m
 const starStr = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
 const PC = {}; const pic = id => PC[id + DB.set.ch] || (PC[id + DB.set.ch] = picto(M[id], DB.set.ch));
 const OUTFIT = { wr: { singlet: '#c8211b', shoeCol: '#1d1b20' }, gr: { singlet: '#1f4fbf', shoeCol: '#1d1b20' }, sb: { giTop: true, giCol: '#c8211b', bot: '#c8211b', shoeCol: '#c8211b' } };
-const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { gloves: d === 'mt' || d === 'kb' || d === 'mm', mongkol: d === 'mt' && DB.set.ch === 'kai', shoes: d === 'ru', gi: d === 'ka' || d === 'ju' || d === 'bj', tac: d === 'km' || d === 'sy', ...(OUTFIT[d] || {}) }; };
+const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { gloves: d === 'mt' || d === 'kb' || d === 'mm' || d === 'bx', mongkol: d === 'mt' && DB.set.ch === 'kai', shoes: d === 'ru', gi: d === 'ka' || d === 'ju' || d === 'bj', tac: d === 'km' || d === 'sy', ...(OUTFIT[d] || {}) }; };
 
 // ---------- audio y voz ----------
 let AC = null;
@@ -160,7 +160,7 @@ function home() {
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
   bindSaved(view);
   const tiles = [...view.querySelectorAll('.dt[data-k]')].map((el, j) => {
-    const k = el.dataset.k, mv = MOVES.filter(m => m.d.includes(k) && !m.nocam), st0 = { mt: 'rkick', kb: 'sidekick', ca: 'pushup', fu: 'burpee', ru: 'highknees', ka: 'maegeri', ju: 'osoto', km: 'kmgroin', sy: 'syrelax', bj: 'shrimp', mm: 'doubleleg', wr: 'singleleg', gr: 'bodylock', sb: 'podsechka' }[k], o = { el, k, mv, i: Math.max(0, mv.findIndex(m => m.id === st0)), t: -j * 0.22, vis: true, g: initStage(el.querySelector('svg'), k), lab: el.querySelector('[data-mv]') };
+    const k = el.dataset.k, mv = MOVES.filter(m => m.d.includes(k) && !m.nocam), st0 = { mt: 'rkick', kb: 'sidekick', ca: 'pushup', fu: 'burpee', ru: 'highknees', ka: 'maegeri', ju: 'osoto', km: 'kmgroin', sy: 'syrelax', bj: 'shrimp', mm: 'doubleleg', bx: 'roll', wr: 'singleleg', gr: 'bodylock', sb: 'podsechka' }[k], o = { el, k, mv, i: Math.max(0, mv.findIndex(m => m.id === st0)), t: -j * 0.22, vis: true, g: initStage(el.querySelector('svg'), k), lab: el.querySelector('[data-mv]') };
     o.lab.textContent = mv[o.i].n; return o;
   });
   if ('IntersectionObserver' in window) { tileIO = new IntersectionObserver(es => es.forEach(e => { const o = tiles.find(x => x.el === e.target); if (o) o.vis = e.isIntersecting; })); tiles.forEach(o => tileIO.observe(o.el)); }

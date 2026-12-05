@@ -196,7 +196,37 @@ NEW.push(
     err: ['Paso corto: tu pierna no llega detrás de la suya.', 'Empujar solo con los brazos.', 'Quedarse erguido sin cargar el peso.'],
     src: 'Stephen Koepfer, Sacrificial Back Trip / Zadnia Podnozshka (Digitsu)' }
 );
+
+// ---------- Boxeo: pies, esquiva y agilidad ----------
+const SD1 = P(GUARD, { lF: [44, 100, 0], r: [8, 0] }), SD2 = P(GUARD, { r: [28, 0] }), SD3 = P(GUARD, { lN: [136, 100, 14], r: [20, 0] });
+const RL1 = { t: -62, h: -72, aF: [48, -62], aN: [58, -82], lF: [8, 112, 0], lN: [158, 84, 30], r: [6, 0] }, RL2 = P(GUARD, { r: [12, 0] });
+const LA1 = { t: -84, h: -88, aF: [30, -75], aN: [40, -95], lF: [86, 96, 10], lN: [62, 118, 40] };
+const LA2 = { t: -84, h: -88, aF: [30, -75], aN: [40, -95], lN: [94, 92, 10], lF: [68, 122, 40] };
+const HP1 = P(GUARD, { t: -92, lN: [92, 218, 230] }), HP2 = P(HP1, { lF: [78, 112, 20], r: [20, -18] }), HP3 = P(HP1, { lF: [68, 114, 0], r: [40, 0] }), HP4 = P(HP1, { lF: [78, 112, 20], r: [20, -18] });
+NEW.push(
+  { id: 'stepdrag', n: 'Paso y arrastre', num: 'PA', d: ['bx'], lv: 1, pl: null, fx: null, prop: { type: 'rings', at: [0, 2] }, sum: 'El paso básico del boxeo: avanzar y retroceder sin cruzar los pies.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Avanza el pie de adelante', p: SD1, d: 0.2 }, { n: 'El de atrás lo sigue', p: SD2, d: 0.2 }, { p: SD2, d: 0.15 }, { n: 'Retrocede el de atrás', p: SD3, d: 0.2 }, { n: 'El de adelante lo sigue', p: GUARD, d: 0.2 }, G(GUARD, 0.15)],
+    hits: [{ f: 2, c: [{ k: 'guard', p: 'Lw', w: 1.5, m: 'Manos arriba mientras te mueves' }, { k: 'tilt', max: 25, tol: 25, w: 1, m: 'Torso estable, sin inclinarte' }] }],
+    how: ['En guardia, pies a la distancia de los hombros y en la punta de los pies.', 'Para avanzar, sale primero el pie de adelante con un paso corto.', 'El de atrás lo sigue arrastrando la misma distancia: nunca cruces los pies.', 'Para retroceder, al revés: primero el pie de atrás y luego el de adelante.'],
+    err: ['Cruzar o juntar los pies.', 'Saltar en lugar de deslizar.', 'Bajar las manos al moverte.'] },
+  { id: 'roll', n: 'Rolido bajo la cuerda', num: 'RO', d: ['bx'], lv: 1, pl: null, fx: null, prop: { type: 'rope' }, sum: 'Esquiva en U: bajar con las rodillas, pasar la cabeza bajo la cuerda y subir del otro lado.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Baja con las rodillas', p: RL1, d: 0.35 }, { n: 'Sube del otro lado', p: RL2, d: 0.3 }, { p: RL2, d: 0.2 }, { n: 'Vuelve por debajo', p: RL1, d: 0.35 }, { n: 'Arriba', p: GUARD, d: 0.3 }, G(GUARD, 0.2)],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Lh', 'Lk', 'La'], max: 125, tol: 40, w: 2, m: 'Dobla las rodillas para pasar por debajo' }, { k: 'tilt', max: 40, tol: 25, w: 1.5, m: 'Baja con las piernas, no doblando la espalda' }, { k: 'guard', p: 'Lw', w: 1, m: 'Manos cuidando la cara' }] }],
+    how: ['Pon una cuerda o elástico a la altura de tu barbilla.', 'En guardia, dobla las rodillas y pasa la cabeza por debajo, dibujando una U.', 'Sube del otro lado mirando siempre al frente.', 'Baja con las piernas, no con la espalda, y con las manos cuidando la cara.'],
+    err: ['Agacharse doblando la cintura.', 'Bajar la mirada al piso.', 'Abrir las manos al esquivar.'] },
+  { id: 'ladder', n: 'Escalera de agilidad', num: 'EA', d: ['bx'], lv: 1, pl: null, fx: null, loop: 1, prop: { type: 'ladder' }, sum: 'Pies rápidos y livianos en la punta de los pies, con la guardia arriba.',
+    f: [{ n: 'Pies rápidos', p: LA1 }, { p: LA2, d: 0.15 }, { p: LA1, d: 0.15 }],
+    hits: [{ f: 1, c: [{ k: 'guard', p: 'Lw', w: 1.5, m: 'Manos arriba en todo momento' }, { k: 'tilt', max: 25, tol: 25, w: 1, m: 'Torso erguido' }] }],
+    how: ['Coloca una escalera en el piso, o marca casilleros con cinta.', 'Pisa cada casillero con pasos cortos y rápidos, en la punta de los pies.', 'Rodillas un poco arriba y brazos en guardia.', 'Primero limpio, después rápido.'],
+    err: ['Mirar los pies todo el tiempo.', 'Pisar los peldaños.', 'Bajar las manos por la velocidad.'] },
+  { id: 'hop', n: 'Salto en un pie', num: 'SP', d: ['bx'], lv: 2, pl: null, fx: null, prop: { type: 'rings', at: [1, 3] }, sum: 'Saltar en el pie de adelante a la marca siguiente y aterrizar estable, sin tambalear.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Apóyate en un pie', p: HP1, d: 0.3 }, { n: 'Salta', p: HP2, d: 0.18, air: 1 }, { n: 'Aterriza estable', p: HP3, d: 0.18, e: 'o' }, { p: HP3, d: 0.5 }, { n: 'Vuelve saltando', p: HP4, d: 0.18, air: 1 }, { p: HP1, d: 0.18 }, { p: HP1, d: 0.3 }, G(GUARD, 0.25)],
+    hits: [{ f: 3, c: [{ k: 'ang', p: ['Lh', 'Lk', 'La'], v: 145, tol: 30, w: 1.5, m: 'Cae con la rodilla flexionada' }, { k: 'tilt', max: 20, tol: 20, w: 1.5, m: 'Quédate quieto al aterrizar' }] }],
+    how: ['En guardia, apóyate solo en el pie de adelante.', 'Salta hacia adelante hasta la marca siguiente.', 'Cae con la rodilla flexionada y quédate quieto un segundo, sin tambalear.', 'Vuelve saltando a la marca de partida.'],
+    err: ['Caer con la pierna rígida.', 'Bajar las manos para equilibrarte.', 'Apoyar el otro pie al aterrizar.'] }
+);
 NEW.forEach(m => { MOVES.push(m); M[m.id] = m; });
+for (const id of ['jab', 'cross', 'hook', 'upper']) M[id].d.push('bx');
 for (const id of ['jab', 'cross', 'hook', 'rkick', 'lowkick', 'knee', 'elbow']) if (M[id] && !M[id].d.includes('mm')) M[id].d.push('mm');
 for (const id of ['doubleleg', 'sprawl']) M[id].d.push('wr');
 M.ukemi.d.push('sb');
@@ -208,6 +238,7 @@ Object.assign(DISC, {
   sy: { n: 'Systema', c: '#7a4b2a', sub: 'Respiración, relajación y movimiento continuo.' },
   bj: { n: 'Jiu-Jitsu', c: '#12805c', sub: 'La base del suelo: escapes de cadera, puente y levantarse con seguridad.' },
   mm: { n: 'MMA', c: '#9b1c3a', sub: 'Golpes, patadas, rodillas y codos combinados con derribos y defensa de derribo.' },
+  bx: { n: 'Boxeo', c: '#e11d48', sub: 'Pies, esquivas y combinaciones de puños: la base de todo deporte de golpeo.' },
   wr: { n: 'Wrestling', c: '#c65a12', sub: 'Lucha olímpica: derribos a las piernas y defensa con sprawl.' },
   gr: { n: 'Grecorromana', c: '#3949ab', sub: 'Lucha solo de cintura para arriba: ganchos, candados y elevaciones.' },
   sb: { n: 'Sambo', c: '#a61b1b', sub: 'La lucha nacida en la URSS, fuerte en Daguestán: barridos, zancadillas y caídas.' }
@@ -219,6 +250,8 @@ SESSIONS.push(
   { id: 'sy-1', d: 'sy', n: 'Respira y muévete', lv: 1, items: [{ m: 'sybreathsq', n: 5 }, { m: 'syrelax', n: 8 }, { m: 'sybreathpu', n: 4 }] },
   { id: 'bj-1', d: 'bj', n: 'Base de suelo', lv: 1, items: [{ m: 'shrimp', n: 8 }, { m: 'bridge', n: 8 }, { m: 'techstand', n: 4 }] },
   { id: 'mm-1', d: 'mm', n: 'Golpea y derriba', lv: 1, items: [{ m: 'jab', n: 6 }, { m: 'cross', n: 6 }, { c: ['jab', 'cross'], n: 4 }, { m: 'doubleleg', n: 5 }, { m: 'sprawl', n: 6 }, { c: ['jab', 'cross', 'doubleleg'], n: 3 }] },
+  { id: 'bx-1', d: 'bx', n: 'Pies de boxeador', lv: 1, items: [{ m: 'stepdrag', n: 8 }, { m: 'hop', n: 6 }, { m: 'ladder', n: 30 }, { m: 'roll', n: 8 }] },
+  { id: 'bx-2', d: 'bx', n: 'Progresión de combos', lv: 2, items: [{ m: 'jab', n: 3 }, { c: ['jab', 'cross'], n: 3 }, { c: ['jab', 'cross', 'jab'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross', 'hook'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross', 'hook', 'upper'], n: 2 }] },
   { id: 'wr-1', d: 'wr', n: 'Derribos de lucha', lv: 1, items: [{ m: 'sprawl', n: 6 }, { m: 'doubleleg', n: 5 }, { m: 'singleleg', n: 5 }, { c: ['sprawl', 'doubleleg'], n: 4 }] },
   { id: 'gr-1', d: 'gr', n: 'Ganchos y candado', lv: 1, items: [{ m: 'pummel', n: 10 }, { m: 'bodylock', n: 5 }, { c: ['pummel', 'bodylock'], n: 4 }] },
   { id: 'sb-1', d: 'sb', n: 'Proyecciones de sambo', lv: 1, items: [{ m: 'ukemi', n: 4 }, { m: 'podsechka', n: 6 }, { m: 'backtrip', n: 5 }, { c: ['podsechka', 'backtrip'], n: 3 }] },
@@ -226,6 +259,7 @@ SESSIONS.push(
 );
 COMBOS.ka = [['gyaku'], ['maegeri'], ['maegeri', 'gyaku'], ['gyaku', 'gyaku']];
 COMBOS.mm = [['jab', 'cross'], ['jab', 'cross', 'doubleleg'], ['sprawl', 'cross'], ['jab', 'cross', 'lowkick'], ['doubleleg'], ['sprawl'], ['cross', 'knee'], ['jab', 'rkick'], ['hook', 'elbow'], ['sprawl', 'jab', 'cross']];
+COMBOS.bx = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'hook'], ['jab', 'roll', 'cross'], ['cross', 'hook', 'cross'], ['jab', 'jab', 'cross'], ['hook', 'roll', 'hook'], ['jab', 'cross', 'jab', 'cross', 'hook']];
 COMBOS.wr = [['doubleleg'], ['singleleg'], ['sprawl'], ['sprawl', 'doubleleg'], ['sprawl', 'singleleg']];
 COMBOS.gr = [['pummel'], ['pummel', 'pummel'], ['pummel', 'bodylock']];
 COMBOS.sb = [['podsechka'], ['backtrip'], ['podsechka', 'backtrip']];

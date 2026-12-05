@@ -24,6 +24,19 @@ function star(cx, cy, r, n = 8) {
 }
 
 // Devuelve el SVG del coach con todos los detalles para el instante t (segundos de la técnica).
+// Objetos de entrenamiento dibujados en la escena: cuerda para esquivar, escalera de agilidad y marcas en el piso.
+function propOf(m) {
+  if (m._prop !== undefined) return m._prop;
+  const pr = m.prop; let s = '', front = '';
+  if (pr && pr.type === 'rope') { const J = joints(poseAt(m, 0).p, poseAt(m, 0).root), y = f1(J.hc[1] + 9);
+    s = `<rect x="-158" y="${y - 2}" width="6" height="${f1(GROUND - y + 2)}" fill="#3a3442"/><rect x="152" y="${y - 2}" width="6" height="${f1(GROUND - y + 2)}" fill="#3a3442"/>`;
+    front = `<path d="M-155,${y} Q0,${f1(y + 8)} 155,${y}" stroke="#e23b2e" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; }
+  if (pr && pr.type === 'ladder') { s = `<line x1="-170" y1="${GROUND + 1}" x2="170" y2="${GROUND + 1}" stroke="#ff3b4e" stroke-width="2"/><line x1="-176" y1="${GROUND + 12}" x2="176" y2="${GROUND + 12}" stroke="#ff3b4e" stroke-width="2.4"/>`;
+    for (let x = -160; x <= 160; x += 28) s += `<line x1="${x}" y1="${GROUND + 1}" x2="${x - 5}" y2="${GROUND + 12}" stroke="#ff3b4e" stroke-width="2"/>`; }
+  if (pr && pr.type === 'rings') for (const k of pr.at) { const q = poseAt(m, prep(m).times[k]), J = joints(q.p, q.root), x = f1(J.lF.a[0] + 4);
+    s += `<ellipse cx="${x}" cy="${GROUND + 4}" rx="17" ry="4.5" fill="none" stroke="#ff3b4e" stroke-width="2.4"/><ellipse cx="${x}" cy="${GROUND + 4}" rx="11" ry="2.6" fill="rgba(255,59,78,.25)"/>`; }
+  return (m._prop = pr ? { s, front } : null);
+}
 export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const P = prep(m), tt = clamp(t, 0, P.T), now = performance.now() / 1000;
   const lastGuard = m.f[m.f.length - 1].p === m.f[0].p ? P.times[m.f.length - 2] : P.T;
@@ -37,7 +50,8 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const target = clamp(-vh * 0.12 + vx * 0.35 - vy * 0.15, -38, 38);
   s.sw += (target - s.sw) * Math.min(1, dt * 7); s.h = J.h; s.x = J.hc[0]; s.y = J.hc[1]; s.last = now; ST.set(stage, s);
 
-  let out = '';
+  const PR = propOf(m);
+  let out = PR ? PR.s : '';
   // sombra en la lona: se encoge cuando el coach despega del suelo
   const footY = Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1]);
   const air = clamp((GROUND - 3 - footY) / 60, 0, 1), cx = (J.hip[0] * 2 + J.lN.a[0] + J.lF.a[0]) / 4;
@@ -62,5 +76,6 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
     out += `<polygon points="${star(e[0], e[1], r)}" fill="#f5b82e" fill-opacity="${f1((1 - k) * 100) / 100}"/><polygon points="${star(e[0], e[1], r * 0.55, 6)}" fill="#fff" fill-opacity="${f1((1 - k) * 100) / 100}"/>`;
     for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4, dd = 12 + k * 26, px = e[0] + Math.cos(a) * dd, py = e[1] + Math.sin(a) * dd; out += `<polygon points="${f1(px)},${f1(py - 3)} ${f1(px + 3)},${f1(py + 2)} ${f1(px - 3)},${f1(py + 2)}" fill="${i % 2 ? '#e63b2e' : '#fff'}" fill-opacity="${f1((1 - k) * 100) / 100}"/>`; }
   });
+  if (PR && PR.front) out += PR.front;
   return out;
 }
