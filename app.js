@@ -10,8 +10,7 @@ const $ = s => document.querySelector(s);
 const view = $('#view');
 const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true };
 let DB; try { DB = JSON.parse(localStorage.getItem('rdp') || '{}'); } catch (e) { DB = {}; }
-DB.set = { ...DEF, ...(DB.set || {}) };
-const VISTAS = { diag: ['Diagonal', 35], frente: ['De frente', 62], lado: ['De costado', 0] }; VIEW.yaw = (VISTAS[DB.set.vista] || VISTAS.diag)[1]; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
+DB.set = { ...DEF, ...(DB.set || {}) }; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
 const save = () => { try { localStorage.setItem('rdp', JSON.stringify(DB)); } catch (e) {} };
 const night = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -32,10 +31,19 @@ const SFX = { p: () => { tone(880, 0.12, 'triangle', 0.2); tone(1320, 0.2, 'tria
 function say(t) { if (!DB.set.voz) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
 
 // ---------- escenario ----------
-function initStage(svg, disc = 'mt') { svg.innerHTML = `<g>${sceneBack(night() ? 'night' : 'day', SCENE[disc] || 'ring')}</g><g class="fig" data-disc="${disc}"></g>`; return svg.querySelector('.fig'); }
+function initStage(el, disc = 'mt') {
+  const one = svg => { svg.innerHTML = `<g>${sceneBack(night() ? 'night' : 'day', SCENE[disc] || 'ring')}</g><g class="fig" data-disc="${disc}"></g>`; return svg.querySelector('.fig'); };
+  if (!el.classList.contains('split')) return one(el);
+  // pantalla dividida: la misma técnica en diagonal y de frente, sincronizadas
+  const [a, b] = el.querySelectorAll('svg'), g = one(a), g2 = one(b); g.dataset.yaw = SPLIT[0]; g2.dataset.yaw = SPLIT[1]; g._twin = g2; return g;
+}
+const SPLIT = [32, 74];
+const splitHTML = id => `<div class="split"${id ? ` id="${id}"` : ''}><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">Diagonal</span></div><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">De frente</span></div></div>`;
 function drawCoach(g, m, t, extra) {
-  const s = renderCoach(g, m, t, DB.set.ch, coachOpts(m, g.dataset.disc), extra);
-  g.innerHTML = DB.set.stance === 's' ? `<g transform="scale(-1 1)">${s}</g>` : s;
+  for (const x of g._twin ? [g, g._twin] : [g]) {
+    const s = renderCoach(x, m, t, DB.set.ch, coachOpts(m, g.dataset.disc), x.dataset.yaw ? { ...(extra || {}), yaw: +x.dataset.yaw } : extra);
+    x.innerHTML = DB.set.stance === 's' ? `<g transform="scale(-1 1)">${s}</g>` : s;
+  }
 }
 let anim = null;
 function animate(fn) { stopAnim(); let last = performance.now(); const loop = now => { const dt = Math.min(0.1, (now - last) / 1000); last = now; fn(dt, now); anim = requestAnimationFrame(loop); }; anim = requestAnimationFrame(loop); }
@@ -154,11 +162,9 @@ function home() {
     <div><i>1</i><b>Mira al coach</b><span>Cada técnica en cámara lenta, por fases, con la voz del coach marcando el ritmo.</span></div>
     <div><i>2</i><b>Imítalo frente a la cámara</b><span>Apoya el teléfono a 2–3 metros. La app sigue tus articulaciones, sin enviar video a ningún lado.</span></div>
     <div><i>3</i><b>Suma puntos y corrige</b><span>Perfecto, Bien, OK o Fallo en cada golpe, con la corrección exacta y tu video si quieres grabarlo.</span></div></div>
-    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div>
-    <div class="coachsel vistasel"><span>Vista del coach:</span>${Object.entries(VISTAS).map(([k, v]) => `<button data-vista="${k}" aria-pressed="${(DB.set.vista || 'diag') === k}">${v[0]}</button>`).join('')}</div></section>
+    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div></section>
   ${DB.hist.length ? `<section class="sec"><h2>Tu semana</h2><div class="kpis"><div><b>${s.wk}</b><span>sesiones en 7 días</span></div><div><b>${s.reps}</b><span>repeticiones puntuadas</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas ganadas</span></div></div></section>` : ''}`;
   view.querySelectorAll('.coachsel button[data-ch]').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
-  view.querySelectorAll('.vistasel button').forEach(b => b.onclick = () => { DB.set.vista = b.dataset.vista; VIEW.yaw = VISTAS[b.dataset.vista][1]; save(); paintCoachBtn(); route(); });
   $('#goNow').onclick = () => playPlan(SAMPLER);
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
   bindSaved(view);
@@ -312,7 +318,7 @@ function stopMetro() { clearInterval(metroT); metroT = null; }
 function tut(id) {
   const m = M[id], P = prep(m), d = m.d[0], phases = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
   const crit = [...new Set((m.hits || []).flatMap(h => h.c.map(c => c.m)))];
-  view.innerHTML = `<div class="tut"><div class="left"><div class="stage" id="ts"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div class="callout" id="tc">${phases[0][0]}<small>${m.num && (d === 'mt' || d === 'kb') ? 'Golpe ' + m.num : DISC[d].n}</small></div><div class="cueflash" id="tcf"></div></div>
+  view.innerHTML = `<div class="tut"><div class="left"><div class="stage" id="ts">${splitHTML()}<div class="callout" id="tc">${phases[0][0]}<small>${m.num && (d === 'mt' || d === 'kb') ? 'Golpe ' + m.num : DISC[d].n}</small></div><div class="cueflash" id="tcf"></div></div>
     <div class="ctl"><button class="btn voicebtn" id="tv">Escuchar al coach</button><button class="chip" id="tp" aria-pressed="false">Pausa</button>${[0.25, 0.5, 1].map(s => `<button class="chip" data-sp="${s}" aria-pressed="${s === 0.5}">${s === 1 ? 'Normal' : s === 0.5 ? 'Lento' : 'Muy lento'}</button>`).join('')}</div>
     <div class="phases">${phases.map(([n, i]) => `<button data-ph="${i}">${n}</button>`).join('')}</div></div>
   <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>
@@ -325,7 +331,7 @@ function tut(id) {
     <div class="sticky-cta"><button class="btn" id="tGo">Practicar: ${m.hold ? 3 : 8} repeticiones</button></div>`}
   </div></div>`;
   bindAdds(view);
-  const g = initStage($('#ts svg'), d); let t = 0, sp = 0.5, playing = true, k = 1;
+  const g = initStage($('#ts .split'), d); let t = 0, sp = 0.5, playing = true, k = 1;
   VO.init().then(() => { if (!VO.meta(id)) { $('#tv').hidden = true; const vh = view.querySelector('.vhint'); if (vh) vh.hidden = true; } });
   $('#tp').onclick = e => { playing = !playing; e.target.textContent = playing ? 'Pausa' : 'Seguir'; e.target.setAttribute('aria-pressed', !playing); };
   view.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { sp = +b.dataset.sp; view.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', x === b)); });

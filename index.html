@@ -156,7 +156,6 @@ main{padding-bottom:calc(84px + var(--sab))}
 .coachsel{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center}
 .coachsel>span{font-weight:600}
 .coachsel button{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;border-radius:99px}
-.vistasel button{padding:8px 14px}
 .guide{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}@media(min-width:900px){.guide{grid-template-columns:repeat(3,1fr)}}
 .guide figure{margin:0;position:relative;background:#fbf7ef;border:2px solid #1d1b20;border-radius:6px;overflow:hidden}
 .guide svg{display:block;width:100%;height:auto}
@@ -311,7 +310,12 @@ body.has-planbar .toast{bottom:calc(146px + var(--sab))}
 .play[hidden],.res[hidden],.gate[hidden]{display:none}
 @media(orientation:landscape) and (min-width:700px){.play{grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.play .pctl{grid-column:1/-1}}
 .pstage{position:relative;overflow:hidden;background:#f7c548}
-.pstage>svg{position:absolute;inset:0;width:100%;height:100%}
+.pstage>svg,.pstage>.split{position:absolute;inset:0;width:100%;height:100%}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#17151c;width:100%;height:100%}
+.stage>.split{position:absolute;inset:0}
+.split .pane{position:relative;overflow:hidden}
+.split svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.split .vlab{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(23,21,28,.78);color:#fff;font:700 12px Barlow,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:99px;pointer-events:none;white-space:nowrap}
 .pname{position:absolute;left:12px;top:10px;font:400 clamp(24px,5vw,40px)/1 Anton,sans-serif;background:#17151c;padding:8px 12px;border-radius:10px;z-index:2}
 .pname small{display:block;font:600 13px Barlow,sans-serif;color:var(--gold);margin-top:3px}
 .track{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
@@ -377,7 +381,7 @@ body.has-planbar .toast{bottom:calc(146px + var(--sab))}
 </style>
 
 <section class="play" id="play" hidden aria-label="Entrenamiento">
-  <div class="pstage"><svg id="pSvg" viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div class="pname" id="pName">Prepárate<small id="pSub"></small></div><div class="track" id="track"></div><div class="modflash" id="mf"></div><div class="count" id="count"></div></div>
+  <div class="pstage"><div class="split" id="pSvg"><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">Diagonal</span></div><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">De frente</span></div></div><div class="pname" id="pName">Prepárate<small id="pSub"></small></div><div class="track" id="track"></div><div class="modflash" id="mf"></div><div class="count" id="count"></div></div>
   <div class="pcam"><video id="vid" playsinline muted></video><canvas id="cv"></canvas>
     <div class="hud"><div class="sc"><b id="hScore" class="num">0</b><span>puntos</span></div><div class="cmb" id="hCombo">x1</div></div>
     <div class="grade" id="grade"></div><div class="fb" id="fb"></div><div class="pbar"><i id="pBar"></i></div>

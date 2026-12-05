@@ -35,24 +35,24 @@ function partnerOpts(o) {
 }
 // Devuelve el SVG del coach con todos los detalles para el instante t (segundos de la técnica).
 // Objetos de entrenamiento dibujados en la escena: cuerda para esquivar, escalera de agilidad y marcas en el piso.
-function propOf(m) {
-  if (m._prop !== undefined) return m._prop;
+function propOf(m, yaw) {
+  m._pc ||= {}; if (m._pc[yaw] !== undefined) return m._pc[yaw];
   const pr = m.prop; let s = '', front = '';
-  if (pr && pr.type === 'rope') { const J = screen(joints(poseAt(m, 0).p, poseAt(m, 0).root), { yaw: m.yaw }), y = f1(J.hc[1] + 9);
+  if (pr && pr.type === 'rope') { const J = screen(joints(poseAt(m, 0).p, poseAt(m, 0).root), { yaw }), y = f1(J.hc[1] + 9);
     s = `<rect x="-158" y="${y - 2}" width="6" height="${f1(GROUND - y + 2)}" fill="#3a3442"/><rect x="152" y="${y - 2}" width="6" height="${f1(GROUND - y + 2)}" fill="#3a3442"/>`;
     front = `<path d="M-155,${y} Q0,${f1(y + 8)} 155,${y}" stroke="#e23b2e" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; }
   if (pr && pr.type === 'ladder') { s = `<line x1="-170" y1="${GROUND + 1}" x2="170" y2="${GROUND + 1}" stroke="#ff3b4e" stroke-width="2"/><line x1="-176" y1="${GROUND + 12}" x2="176" y2="${GROUND + 12}" stroke="#ff3b4e" stroke-width="2.4"/>`;
     for (let x = -160; x <= 160; x += 28) s += `<line x1="${x}" y1="${GROUND + 1}" x2="${x - 5}" y2="${GROUND + 12}" stroke="#ff3b4e" stroke-width="2"/>`; }
-  if (pr && pr.type === 'rings') for (const k of pr.at) { const q = poseAt(m, prep(m).times[k]), J = screen(joints(q.p, q.root), { yaw: m.yaw }), x = f1(J.lF.a[0] + 4);
+  if (pr && pr.type === 'rings') for (const k of pr.at) { const q = poseAt(m, prep(m).times[k]), J = screen(joints(q.p, q.root), { yaw }), x = f1(J.lF.a[0] + 4);
     s += `<ellipse cx="${x}" cy="${GROUND + 4}" rx="17" ry="4.5" fill="none" stroke="#ff3b4e" stroke-width="2.4"/><ellipse cx="${x}" cy="${GROUND + 4}" rx="11" ry="2.6" fill="rgba(255,59,78,.25)"/>`; }
-  return (m._prop = pr ? { s, front } : null);
+  return (m._pc[yaw] = pr ? { s, front } : null);
 }
 export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const P = prep(m), tt = clamp(t, 0, P.T), now = performance.now() / 1000;
   const lastGuard = m.f[m.f.length - 1].p === m.f[0].p ? P.times[m.f.length - 2] : P.T;
   const idle = extra.idle || t >= P.T - 0.02 || (tt >= lastGuard && !m.loop) || (P.T > 0 && tt <= 0.001);
   const base = poseAt(m, tt), ip = idlePose(base.p, base.root, m, now, idle && !m.hold);
-  const yaw = m.yaw ?? VIEW.yaw, J3 = joints(ip.p, ip.root), J = screen(J3, { yaw }), SJ = (q) => screen(joints(q.p, q.root), { yaw });
+  const yaw = extra.yaw ?? m.yaw ?? VIEW.yaw, J3 = joints(ip.p, ip.root), J = screen(J3, { yaw }), SJ = (q) => screen(joints(q.p, q.root), { yaw });
   // inercia del pelo y de la cinta: reacciona a la velocidad de la cabeza y de la cadera
   const s = ST.get(stage) || { h: J.h, x: J.hc[0], y: J.hc[1], sw: 0, last: now };
   const dt = Math.max(0.008, Math.min(0.1, now - s.last));
@@ -60,7 +60,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const target = clamp(-vh * 0.12 + vx * 0.35 - vy * 0.15, -38, 38);
   s.sw += (target - s.sw) * Math.min(1, dt * 7); s.h = J.h; s.x = J.hc[0]; s.y = J.hc[1]; s.last = now; ST.set(stage, s);
 
-  const PR = propOf(m);
+  const PR = propOf(m, yaw);
   let out = PR ? PR.s : '';
   // sombra en la lona: se encoge cuando el coach despega del suelo
   const footY = Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1]);

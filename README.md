@@ -19,7 +19,7 @@ Publicada en https://martiall.vercel.app
 | --- | --- |
 | `index.html` | Interfaz, estilos y pantallas fijas (juego, resultados). |
 | `app.js` | Rutas, portada, armador, tutoriales, progreso y motor del juego. |
-| `coach.js` | Coach 2.5D low-poly: cinemática directa, contacto con el suelo, dibujo en SVG.  Cámara 2.5D giratoria (diagonal, de frente o de costado) con cuerpo en volumen. |
+| `coach.js` | Coach 2.5D low-poly: cinemática directa, contacto con el suelo, dibujo en SVG.  Cuerpo en volumen con cámara 2.5D: tutorial y juego en pantalla dividida (diagonal + de frente). |
 | `fx.js` | Detalles de animación: rebote, inercia, estela, impacto y compañero (uke). |
 | `moves.js`, `moves2.js` | Biblioteca de técnicas: poses, tiempos, criterios de la cámara, rutinas y combos. |
 | `scenes.js` | Fondos por disciplina (ring, dojo, parque, pista, ruinas, bosque, jaula, colchoneta, Daguestán, templo Shaolin) y logo. |
