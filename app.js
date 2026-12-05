@@ -260,7 +260,7 @@ function timeline(items, k, shadow) {
     for (let r = 0; r < it.n; r++) {
       ids.forEach(id => {
         const m = M[id], P = prep(m), T = P.T * k;
-        steps.push({ id, m, k, t0: t, T, d: it.d, mod: it.mod, lab: sh ? ids.map(x => M[x].n).join(' + ') : m.loop ? 'Sigue el ritmo del coach' : (ids.length > 1 ? 'Combo ' : 'Repetición ') + (r + 1) + ' de ' + it.n, combo: ids.length > 1 ? ids : null,
+        steps.push({ id, m, k, t0: t, T, d: it.d, mod: it.mod, it: ii, lab: sh ? ids.map(x => M[x].n).join(' + ') : m.loop ? 'Sigue el ritmo del coach' : (ids.length > 1 ? 'Combo ' : 'Repetición ') + (r + 1) + ' de ' + it.n, combo: ids.length > 1 ? ids : null,
           hits: P.hitT.map((ht, hi) => ({ at: t + ht * k, c: m.hits[hi].c, hold: !!m.hold, best: null, sum: 0, cnt: 0, done: false })) });
         t += T;
       });
@@ -461,11 +461,12 @@ function tick(now) {
     if (st.rest) { $('#pName').firstChild.textContent = 'Descanso'; renderTrack(); voice('rest', 'Descanso'); PL.nextAnn = false; }
     else {
       $('#pName').firstChild.textContent = st.m.n; $('#pSub').textContent = st.lab; renderTrack();
-      const same = st.m.loop && prev && prev.id === st.id && !prev.rest;
+      // el nombre se dice una vez al empezar cada ejercicio (o cada combinación en sombra), no en cada repetición
+      const first = !prev || prev.rest || prev.it !== st.it;
       const newMod = st.mod && st.mod.i > 0 && prev && !prev.rest && prev.mod !== st.mod;
       if (st.m.loop) tone(1200, 0.05, 'square', 0.1);
       if (newMod) announceMod(st.mod);
-      else if (!same && (!st.combo || st.combo[0] === st.id)) voice(st.id, st.combo ? st.combo.map(x => M[x].n).join(', ') : st.m.n);
+      else if (first) voice(st.id, st.combo ? st.combo.map(x => M[x].n).join(', ') : st.m.n);
     }
   }
   if (PL.run && st.rest && st.mod && !PL.nextAnn && st.t0 + st.T - ct <= 2.3) { PL.nextAnn = true; announceMod(st.mod); }
