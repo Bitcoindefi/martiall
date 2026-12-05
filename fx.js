@@ -81,3 +81,27 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   if (PR && PR.front) out += PR.front;
   return out;
 }
+
+// ---------- Guía paso a paso, como las de las revistas de artes marciales ----------
+// Un cuadro por fase con nombre: la pose de la fase, la anterior en transparencia y una flecha con el recorrido principal.
+export function guideFrames(m, ch, opts) {
+  const P = prep(m), yaw = m.yaw ?? VIEW.yaw, at = i => clamp(P.times[i], 0.003, P.T - 0.04);
+  const keys = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
+  const pts = i => { const q = poseAt(m, at(i)), J = screen(joints(q.p, q.root), { yaw }); return { wN: J.aN.w, wF: J.aF.w, aN: J.lN.a, aF: J.lF.a, kN: J.lN.k, kF: J.lF.k, cadera: J.hip, cabeza: J.hc }; };
+  const ukePt = i => { const U = ukeAt(m, at(i)); if (!U) return null; const J = screen(joints(U.p, [0, 0]), { yaw, mir: true, ox: U.x, oy: U.y }); return J.hip; };
+  const arrow = (a, b, col) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 9) return '';
+    const mx = (a[0] + b[0]) / 2 - dy * 0.22, my = (a[1] + b[1]) / 2 + dx * 0.22, ang = Math.atan2(b[1] - my, b[0] - mx), h = 7;
+    const p1 = [b[0] - h * Math.cos(ang - 0.5), b[1] - h * Math.sin(ang - 0.5)], p2 = [b[0] - h * Math.cos(ang + 0.5), b[1] - h * Math.sin(ang + 0.5)];
+    return `<path d="M${f1(a[0])},${f1(a[1])} Q${f1(mx)},${f1(my)} ${f1(b[0])},${f1(b[1])}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 5.5"/><path d="M${f1(b[0])},${f1(b[1])} L${f1(p1[0])},${f1(p1[1])} L${f1(p2[0])},${f1(p2[1])}z" fill="${col}"/>`; };
+  return keys.map(([n, i], k) => {
+    let ghost = '', arr = '';
+    if (k > 0) {
+      const j = keys[k - 1][1], A = pts(j), B = pts(i);
+      ghost = `<g opacity=".2">${renderCoach({}, m, at(j), ch, opts)}</g>`;
+      const best = Object.keys(A).map(key => [key, Math.hypot(B[key][0] - A[key][0], B[key][1] - A[key][1])]).sort((x, y) => y[1] - x[1])[0];
+      if (best[1] >= 9) arr += arrow(A[best[0]], B[best[0]], '#e0242f');
+      const ua = ukePt(j), ub = ukePt(i); if (ua && ub && Math.hypot(ub[0] - ua[0], ub[1] - ua[1]) > 14) arr += arrow(ua, ub, '#2563eb');
+    }
+    return { n, k: k + 1, total: keys.length, svg: `<line x1="-170" x2="170" y1="${GROUND}" y2="${GROUND}" stroke="#cdbfa6" stroke-width="2"/>${ghost}${renderCoach({}, m, at(i), ch, opts)}${arr}` };
+  });
+}

@@ -3,7 +3,7 @@ import './moves2.js';
 import { sceneBack, SCENE, LOGO } from './scenes.js';
 import { prep, poseAt, joints, figure, svgOf, stageBack, picto, portrait, phaseAt, CHARS, VIEW } from './coach.js';
 import * as TR from './track.js';
-import { renderCoach } from './fx.js';
+import { renderCoach, guideFrames } from './fx.js';
 import * as VO from './voice.js';
 
 const $ = s => document.querySelector(s);
@@ -318,6 +318,8 @@ function tut(id) {
   <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>
     <p class="vhint">Toca <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
     <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>${m.src ? `<p class="vhint">Fuentes consultadas: ${m.src}.</p>` : ''}
+    <h3>Guía paso a paso</h3><p style="font-size:14px;color:var(--mute);margin:-4px 0 10px">Cada cuadro es una fase. En transparencia, la posición anterior; la flecha roja marca el recorrido principal${m.uke ? ' y la azul, el del compañero' : ''}.</p>
+    <div class="guide">${guideFrames(m, DB.set.ch, coachOpts(m, d)).map(g => `<figure><span class="gn">${g.k}</span><svg viewBox="-150 -30 300 236" aria-hidden="true">${g.svg}</svg><figcaption>${g.n}</figcaption></figure>`).join('')}</div>
     ${m.nocam ? `<div class="metro"><b>Metrónomo de cadencia</b><label for="spm">Pasos por minuto: <span class="num" id="spmV"></span></label><input type="range" id="spm" min="${id === 'walk' ? 100 : 150}" max="${id === 'walk' ? 140 : 190}" step="2" value="${id === 'walk' ? 120 : 170}"><button class="chip" id="spmGo" aria-pressed="false">Sonar pasos</button><span style="font-size:14px;color:var(--mute)">El coach se mueve a la misma cadencia. Practica en una caminadora o en un tramo plano.</span></div>`
       : `<h3>Lo que mide la cámara</h3><ul class="cam">${crit.map(x => `<li><i></i>${x}</li>`).join('')}</ul><p style="font-size:14px;color:var(--mute)">Se compara el ángulo de tus articulaciones con el del coach en el momento del impacto. Guardia ${DB.set.stance === 's' ? 'zurda' : 'diestra'}: cámbiala en Progreso.</p>
     <div class="sticky-cta"><button class="btn" id="tGo">Practicar: ${m.hold ? 3 : 8} repeticiones</button></div>`}
