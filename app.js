@@ -54,7 +54,7 @@ function route() {
   if (tileIO) { tileIO.disconnect(); tileIO = null; }
   document.querySelectorAll('.tabbar a').forEach(x => x.setAttribute('aria-current', (x.dataset.tab === a || (a === 'd' && x.dataset.tab === 'inicio') || (a === 't' && x.dataset.tab === 'tecnicas')) ? 'page' : 'false'));
   document.body.classList.toggle('has-planbar', a === 'armar');
-  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else home();
+  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast })).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);

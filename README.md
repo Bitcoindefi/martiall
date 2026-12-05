@@ -40,3 +40,10 @@ y abre http://localhost:8000. La cámara necesita `localhost` o HTTPS.
 ## Voces
 
 Los MP3 del coach no están en el repositorio. Al publicar, `build.mjs` los descarga de los enlaces firmados de la variable de entorno `VOICE_SRC` (sensible, en Vercel) y, si un enlace ya venció, los copia de la versión publicada en martiall.vercel.app.
+
+## Comunidad (videos de combates)
+
+- Pestaña **Comunidad**: combates entre personas, login con Google o con link al mail, cada video público o privado, likes y denuncias (con 3 denuncias el video se oculta).
+- Backend: Supabase (Auth, Postgres con RLS y un bucket privado `videos`; máx. 50 MB y 3 min por video).
+- El build escribe `config.js` con la URL y la clave pública de Supabase y aplica `supabase/schema.sql` (idempotente) si encuentra `POSTGRES_URL_NON_POOLING`.
+- Configuración única en Supabase → Authentication → URL Configuration: Site URL `https://martiall.vercel.app` y Redirect URL `https://martiall.vercel.app/**`. Para Google: Authentication → Providers → Google, con un cliente OAuth de Google Cloud.

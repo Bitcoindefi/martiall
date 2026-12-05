@@ -56,7 +56,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .coachpick span.av svg{width:100%;height:100%}
 #install{border-color:var(--red);color:var(--red)}
 main{padding-bottom:calc(84px + var(--sab))}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:var(--sab)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:var(--sab)}
 .tabbar a{position:relative}
 .tabbar .bd{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:700 12px/18px Barlow,sans-serif;text-align:center}
 .tabbar .bd[hidden]{display:none}
@@ -64,6 +64,22 @@ main{padding-bottom:calc(84px + var(--sab))}
 .tabbar a svg{width:24px;height:24px}
 .tabbar a[aria-current=page]{color:var(--red)}
 @media(min-width:900px){.tabbar{position:sticky;top:58px;bottom:auto;border:0;border-bottom:1px solid var(--line);display:flex;justify-content:center;gap:24px;padding:0}.tabbar a{flex-direction:row;font-size:15px;padding:10px 6px}.tabbar .bd{position:static;margin-left:2px}main{padding-bottom:40px}}
+.soc .lead{color:var(--mute);margin-top:6px}
+.soccard{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--soft)}
+.soccard p{color:var(--mute);margin:0}
+.soccard label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15px}
+.soccard input[type=email],.soccard input:not([type]),.soccard select,.soccard input[type=file]{font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.soccard .vis{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}.soccard .vis legend{font-weight:600;margin-bottom:6px}
+.soccard .vis label,.soccard .chk{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400}
+.mailrow{display:flex;gap:8px}.mailrow input{flex:1;min-width:0}
+.socme{display:flex;align-items:center;gap:10px;margin-top:16px}.socme .av{width:36px;height:36px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700}.socme .chip{margin-left:auto}
+.soclist{display:grid;gap:18px;margin-top:16px}@media(min-width:900px){.soclist{grid-template-columns:1fr 1fr}}
+.socv{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+.socv video,.socv .novid{width:100%;aspect-ratio:4/5;max-height:70vh;background:#000;display:block;object-fit:contain}.socv .novid{display:grid;place-items:center;color:#aaa}
+.socv .meta{padding:12px 14px 4px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.socv .meta b{width:100%;font-size:17px}.socv .meta span{color:var(--mute);font-size:14px}
+.socv .dtag{color:#fff!important;font-size:12px!important;font-weight:700;padding:2px 8px;border-radius:99px}
+.socv .acts{display:flex;gap:8px;padding:8px 14px 14px;flex-wrap:wrap}
+.mute{color:var(--mute)}
 </style>
 <header class="top"><div class="wrap">
   <a class="brand" href="#inicio"><svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="4,8 20,2 36,8 36,30 20,38 4,30" fill="#d9302a"/><polygon points="20,2 36,8 20,20" fill="#f15b44"/><polygon points="4,30 20,20 20,38" fill="#a8201b"/><polygon points="13,13 26,11 29,19 26,28 14,28 11,20" fill="#f5b82e"/><polygon points="13,13 26,11 20,19" fill="#ffd36b"/></svg>Martiall</a>
@@ -75,6 +91,7 @@ main{padding-bottom:calc(84px + var(--sab))}
   <a href="#tecnicas" data-tab="tecnicas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="currentColor"/></svg>Técnicas</a>
   <a href="#armar" data-tab="armar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h10v3H3zM3 10.5h10v3H3zM3 16h7v3H3zM16 13h3v3h3v3h-3v3h-3v-3h-3v-3h3z" fill="currentColor"/></svg>Armar<span class="bd" id="tbBadge" hidden></span></a>
   <a href="#progreso" data-tab="progreso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z" fill="currentColor"/></svg>Progreso</a>
+  <a href="#comunidad" data-tab="comunidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM1.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5zm14.3 0c0-2-.7-3.9-1.9-5.3.6-.2 1.3-.3 2.1-.3 3 0 5.5 2.5 5.5 5.6z" fill="currentColor"/></svg>Comunidad</a>
 </nav>
 
 <style>
