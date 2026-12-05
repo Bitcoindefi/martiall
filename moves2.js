@@ -1,0 +1,133 @@
+// Nuevas disciplinas: karate, judo, krav maga y systema. Se suman a la biblioteca de moves.js.
+import { MOVES, M, DISC, SESSIONS, COMBOS, GUARD, STAND } from './moves.js';
+const P = (b, o = {}) => ({ ...b, ...o });
+
+const ZK0 = { t: -90, h: -90, aF: [15, 5], aN: [120, -10], lF: [40, 95, 0], lN: [125, 125, 5] };
+const ZK1 = P(ZK0, { t: -88, aN: [2, 2], aF: [120, -10] });
+const MGC = P(ZK0, { lN: [-30, 95, 30], aF: [60, -60], aN: [120, -10] });
+const MGE = P(MGC, { lN: [-5, -8, -60], t: -96 });
+const SH = { t: -90, h: -88, aF: [-15, 30], aN: [-5, 40], lF: [88, 92, 0], lN: [94, 90, 0] };
+const OS1 = P(SH, { t: -96, aF: [-25, -10], aN: [10, -60], lN: [-25, 70, 10] });
+const OS2 = P(SH, { t: -45, h: -60, lN: [150, 160, 120], aF: [-10, 20], aN: [40, -20] });
+// uke (compañero): agarra, pierde el equilibrio hacia atrás y cae cuando le siegan la pierna
+const UK0 = { t: -90, h: -88, aF: [-15, 30], aN: [-5, 40], lF: [88, 92, 0], lN: [94, 90, 0] };
+const UK1 = { t: -104, h: -98, aF: [-30, 10], aN: [-20, 20], lF: [96, 98, 0], lN: [100, 95, 0] };
+const UK2 = { t: -135, h: -120, aF: [-40, -20], aN: [-60, -40], lF: [-10, 10, 0], lN: [110, 100, 0] };
+const UK3 = { t: -162, h: -150, aF: [-80, -60], aN: [-95, -70], lF: [-30, -10, 0], lN: [-5, 20, 0] };
+const U0 = { t: -90, h: -88, aF: [-30, -30], aN: [-25, -25], lF: [90, 90, 0], lN: [90, 90, 0] };
+const U1 = { t: -60, h: -50, aF: [-20, -20], aN: [-15, -15], lF: [-5, 110, 0], lN: [0, 112, 0], r: [-27, 48] };
+const U2 = { t: -130, h: -60, aF: [-20, -10], aN: [-15, -5], lF: [-40, 20, 0], lN: [-35, 25, 0], r: [-40, 80] };
+const U3 = { t: -168, h: -115, aF: [14, 14], aN: [20, 20], lF: [-55, -40, -40], lN: [-50, -36, -40], r: [-45, 80] };
+const CROSS = P(GUARD, { t: -80, h: -82, aN: [-4, -2], aF: [42, -100], lN: [114, 106, 32], lF: [70, 95, 0] });
+const PALM = P(CROSS, { aN: [-12, -8] });
+const GK1 = P(GUARD, { t: -98, lN: [20, 120, 30], lF: [92, 92, 20] });
+const GK2 = P(GUARD, { t: -104, lN: [15, -10, 10], lF: [94, 90, 25] });
+const SY0 = { t: -90, h: -90, aF: [80, 70], aN: [95, 80], lF: [80, 92, 0], lN: [100, 92, 5] };
+const SY1 = P(SY0, { t: -86, aN: [0, 5] });
+const SQ = { t: -55, h: -72, aF: [-4, -4], aN: [0, 0], lF: [12, 112, 0], lN: [16, 112, 0] };
+const PUT = { t: -19.5, h: -22, aF: [98, 98], aN: [100, 100], lF: [160.5, 160.5, 100], lN: [160.5, 160.5, 100] };
+const PUB = { t: -5.8, h: -10, aF: [183, 77, 0.85], aN: [185, 75, 0.85], lF: [174, 174, 100], lN: [174, 174, 100] };
+const G = (p, d = 0.3) => ({ p, d });
+
+const NEW = [
+  { id: 'gyaku', n: 'Gyaku-zuki', num: 'GZ', d: ['ka'], lv: 1, pl: 'F', fx: 'wN', sum: 'Puñetazo inverso desde zenkutsu-dachi: la cadera lanza el puño.',
+    f: [{ n: 'Zenkutsu-dachi', p: ZK0 }, { n: 'Impacto (kime)', p: ZK1, d: 0.22, e: 'o' }, { p: ZK1, d: 0.12 }, { n: 'Regreso', p: ZK0, d: 0.3 }, G(ZK0)],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Rs', 'Re', 'Rw'], min: 155, tol: 35, w: 2, m: 'Extiende el brazo por completo' }, { k: 'ang', p: ['Rh', 'Rs', 'Re'], v: 80, tol: 35, w: 1, m: 'Golpea a la altura del plexo' }, { k: 'ang', p: ['Lh', 'Lk', 'La'], max: 125, tol: 35, w: 1, m: 'Flexiona más la rodilla delantera' }, { k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 160, tol: 30, w: 1, m: 'Pierna de atrás estirada' }] }],
+    how: ['Zenkutsu-dachi: paso largo, rodilla delantera sobre el pie y pierna trasera estirada.', 'Gira la cadera hacia adelante y lanza el puño trasero en línea recta, girándolo al final.', 'La otra mano vuelve a la cadera (hikite) a la vez: tira con la misma fuerza.', 'Kime: aprieta todo el cuerpo un instante en el impacto y suelta.'],
+    err: ['Golpear solo con el brazo sin girar la cadera.', 'Levantar el talón de atrás.', 'Dejar la mano de hikite suelta.'] },
+  { id: 'maegeri', n: 'Mae-geri', num: 'MG', d: ['ka'], lv: 1, pl: 'F', fx: 'aN', sum: 'Patada frontal de karate con la bola del pie.',
+    f: [{ n: 'Zenkutsu-dachi', p: ZK0 }, { n: 'Carga de rodilla', p: MGC, d: 0.22 }, { n: 'Impacto', p: MGE, d: 0.15, e: 'o' }, { p: MGE, d: 0.08 }, { n: 'Recoger', p: MGC, d: 0.18 }, G(ZK0)],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 150, tol: 40, w: 2, m: 'Extiende la pierna por completo' }, { k: 'above', p: ['Ra', 'Rh'], v: 0.1, tol: 0.5, w: 2, m: 'Pie a la altura de la cadera' }, { k: 'tilt', max: 30, tol: 25, w: 1, m: 'Torso erguido' }] }],
+    how: ['Sube la rodilla trasera alta, por delante del cuerpo.', 'Extiende la pierna y golpea con la bola del pie, dedos hacia atrás.', 'Recoge la pierna a la misma altura antes de bajarla.', 'Las manos se quedan en guardia.'],
+    err: ['Golpear con los dedos.', 'Inclinarse hacia atrás.', 'Bajar la pierna sin recoger.'] },
+  { id: 'osoto', n: 'O-soto-gari', num: 'OS', d: ['ju'], lv: 2, pl: 'F', fx: 'aN', sum: 'Gran siega exterior: desequilibra hacia atrás y siega la pierna.',
+    f: [{ n: 'Shizentai y agarre', p: SH }, { n: 'Entrada y kuzushi', p: OS1, d: 0.35 }, { n: 'Siega', p: OS2, d: 0.25, e: 'o' }, { p: OS2, d: 0.15 }, { n: 'Regreso', p: SH, d: 0.45 }, G(SH, 0.3)],
+    uke: [{ p: UK0, x: 60 }, { p: UK1, x: 57 }, { p: UK2, x: 64 }, { p: UK3, x: 74 }, { p: UK0, x: 60 }, { p: UK0, x: 60 }],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Rs', 'Rh', 'Rk'], min: 150, tol: 40, w: 2, m: 'Lleva la pierna atrás en línea con el torso' }, { k: 'above', p: ['Ra', 'Rk'], v: 0, tol: 0.4, w: 1.5, m: 'Talón alto al segar' }, { k: 'tilt', min: 30, tol: 25, w: 1, m: 'Inclina el torso adelante' }] }],
+    how: ['Kuzushi: tira de la manga y empuja la solapa para desequilibrar hacia atrás.', 'Pie de apoyo al lado del pie del compañero, cuerpo pegado.', 'Pasa la pierna por fuera y siega hacia atrás con la parte de atrás del muslo.', 'El torso baja hacia adelante mientras la pierna sube: como un balancín.'],
+    err: ['Segar sin desequilibrar antes.', 'Quedarse lejos del compañero.', 'Echar el torso atrás.'] },
+  { id: 'ukemi', n: 'Ushiro ukemi', num: 'UK', d: ['ju'], lv: 1, pl: null, fx: null, sum: 'Caída hacia atrás: la base para practicar judo sin lesiones.',
+    f: [{ n: 'De pie', p: U0 }, { n: 'Agacharse', p: U1, d: 0.5 }, { n: 'Rodar atrás', p: U2, d: 0.5 }, { n: 'Palmada', p: U3, d: 0.35, e: 'o' }, { p: U3, d: 0.4 }, { p: U2, d: 0.45 }, { p: U1, d: 0.5 }, { n: 'Arriba', p: U0, d: 0.6 }],
+    hits: [{ f: 3, c: [{ k: 'tilt', min: 60, tol: 30, w: 1.5, m: 'Rueda hasta quedar de espaldas' }, { k: 'ang', p: ['Ss', 'Se', 'Sw'], min: 150, tol: 40, w: 1.5, m: 'Brazos estirados al golpear el suelo' }, { k: 'above', p: ['N', 'Ss'], v: -0.05, tol: 0.4, w: 1, m: 'Barbilla al pecho: la cabeza no toca el suelo' }] }],
+    how: ['Brazos al frente y barbilla pegada al pecho.', 'Agáchate hasta sentarte cerca de los talones.', 'Rueda hacia atrás con la espalda redonda.', 'Golpea el suelo con los brazos estirados a unos 45° del cuerpo, palmas abajo, para repartir el impacto.'],
+    err: ['Soltar la barbilla y golpear la cabeza.', 'Caer con la espalda recta.', 'Apoyar las manos detrás en lugar de palmear.'] },
+  { id: 'kmpalm', n: 'Golpe de palma', num: 'GP', d: ['km'], lv: 1, pl: 'F', fx: 'wN', sum: 'Golpe con la base de la palma a la cara: directo y seguro para la mano.',
+    f: [{ n: 'Guardia pasiva', p: GUARD }, { n: 'Impacto', p: PALM, d: 0.18, e: 'o' }, { p: PALM, d: 0.08 }, { n: 'Regreso', p: GUARD, d: 0.22 }, G(GUARD)],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Rs', 'Re', 'Rw'], min: 150, tol: 35, w: 2, m: 'Extiende el brazo a través del objetivo' }, { k: 'ang', p: ['Rh', 'Rs', 'Re'], v: 100, tol: 35, w: 1, m: 'Apunta a la altura de la cara' }, { k: 'guard', p: 'Lw', w: 1.2, m: 'La otra mano protege la cara' }] }],
+    how: ['Manos abiertas a la altura de la cara: postura de calma, lista para actuar.', 'Gira la cadera y empuja con la base de la palma, dedos hacia arriba.', 'Golpea a través del objetivo, no sobre él.', 'Recoge rápido y sigue con más golpes o sal de la situación.'],
+    err: ['Golpear con los dedos estirados hacia adelante.', 'Echar el codo afuera.', 'Quedarse quieto tras el golpe.'] },
+  { id: 'kmgroin', n: 'Patada a la ingle', num: 'PI', d: ['km'], lv: 1, pl: 'F', fx: 'aN', sum: 'Patada corta con el empeine o la espinilla, hacia arriba.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Carga', p: GK1, d: 0.15 }, { n: 'Impacto', p: GK2, d: 0.12, e: 'o' }, { p: GK2, d: 0.08 }, { n: 'Recoger', p: GK1, d: 0.15 }, G(GUARD)],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 140, tol: 40, w: 2, m: 'Estira la pierna en el impacto' }, { k: 'above', p: ['Ra', 'Rh'], v: 0.35, tol: 0.5, w: 1.5, m: 'Sube el pie hasta la altura de la ingle' }, { k: 'guard', p: 'Lw', w: 1, m: 'Manos arriba' }] }],
+    how: ['Desde la guardia, sube la rodilla trasera un poco.', 'Lanza el pie hacia arriba, como un péndulo, con el empeine o la espinilla.', 'Recoge rápido y planta el pie en guardia.'],
+    err: ['Patear alto y lento.', 'Bajar las manos.', 'Perder el equilibrio hacia atrás.'] },
+  { id: 'syrelax', n: 'Golpe relajado', num: 'GR', d: ['sy'], lv: 1, pl: 'F', fx: 'wN', sum: 'Golpe de Systema: brazo suelto y peso del cuerpo, sin tensión.',
+    f: [{ n: 'Postura natural', p: SY0 }, { n: 'Impacto', p: SY1, d: 0.3, e: 'o' }, { p: SY1, d: 0.1 }, { n: 'Soltar', p: SY0, d: 0.45 }, G(SY0, 0.4)],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Rs', 'Re', 'Rw'], min: 150, tol: 40, w: 2, m: 'Deja que el brazo se extienda por completo' }, { k: 'tilt', max: 20, tol: 25, w: 1, m: 'Columna recta, sin inclinarte' }] }],
+    how: ['De pie, relajado, rodillas sueltas y respiración tranquila.', 'Exhala al golpear: el brazo cae hacia el objetivo con el peso del cuerpo.', 'Sin apretar el puño hasta el último instante.', 'Suelta y vuelve a la postura natural.'],
+    err: ['Tensar hombros y brazo.', 'Contener la respiración.', 'Inclinar el torso para llegar.'] },
+  { id: 'sybreathsq', n: 'Sentadilla con respiración', d: ['sy'], lv: 1, pl: 'N', fx: 'hip', sum: 'Inhala arriba, exhala al bajar: movimiento lento y continuo.',
+    f: [{ n: 'Inhala arriba', p: STAND }, { n: 'Exhala al bajar', p: SQ, d: 2 }, { p: SQ, d: 0.4 }, { n: 'Inhala al subir', p: STAND, d: 2 }, { p: STAND, d: 0.4 }],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Sh', 'Sk', 'Sa'], max: 105, tol: 40, w: 2, m: 'Baja hasta paralelo, despacio' }, { k: 'tilt', max: 45, tol: 30, w: 1, m: 'Espalda recta' }] }],
+    how: ['Inhala por la nariz de pie.', 'Exhala por la boca mientras bajas, al mismo ritmo que el movimiento.', 'Sube inhalando, sin pausas bruscas.'],
+    err: ['Aguantar el aire.', 'Ir rápido y perder el ritmo de la respiración.', 'Encorvar la espalda.'] },
+  { id: 'sybreathpu', n: 'Flexión con respiración', d: ['sy'], lv: 2, pl: 'N', fx: 'sh', sum: 'Flexión lenta guiada por la respiración, con el cuerpo en bloque.',
+    f: [{ n: 'Inhala arriba', p: PUT }, { n: 'Exhala al bajar', p: PUB, d: 2 }, { p: PUB, d: 0.4 }, { n: 'Inhala al subir', p: PUT, d: 2 }, { p: PUT, d: 0.4 }],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Ss', 'Se', 'Sw'], max: 100, tol: 40, w: 2, m: 'Baja hasta doblar el codo a 90°' }, { k: 'ang', p: ['Ss', 'Sh', 'Sa'], min: 160, tol: 30, w: 2, m: 'Cuerpo recto' }] }],
+    how: ['Plancha alta, cuerpo recto.', 'Exhala despacio mientras bajas.', 'Inhala mientras subes; el movimiento dura lo que dura la respiración.'],
+    err: ['Hundir la cadera.', 'Respirar a destiempo.', 'Rebotar abajo.'] }
+];
+
+// ---------- Jiu-Jitsu: movimientos base de suelo (en solitario) ----------
+const D2R = Math.PI / 180, dir = a => [Math.cos(a * D2R), Math.sin(a * D2R)];
+// pierna: ángulos [muslo, tibia] para poner el pie en (fx, fy) desde la cadera r, rodilla hacia delante/arriba
+function legTo(r, fx, fy = 0, ft = 0) { const dx = fx - r[0], dy = fy - r[1], d = Math.min(83.6, Math.hypot(dx, dy)), b = Math.atan2(dy, dx) / D2R, h = Math.acos(d / 84) / D2R; return [b - h, b + h, ft]; }
+// brazo: ángulos [brazo, antebrazo] para poner la mano en (hx, hy) con el torso en ángulo t
+function armTo(r, t, hx, hy, out = 1) { const s = [r[0] + 54 * dir(t)[0], r[1] + 54 * dir(t)[1]], dx = hx - s[0], dy = hy - s[1], d = Math.min(57.5, Math.hypot(dx, dy)), b = Math.atan2(dy, dx) / D2R;
+  const a1 = Math.acos((900 + d * d - 784) / (60 * d)) / D2R, ua = b + out * a1, e = [s[0] + 30 * dir(ua)[0], s[1] + 30 * dir(ua)[1]]; return [ua, Math.atan2(hy - e[1], hx - e[0]) / D2R]; }
+const R0 = [0, -5], R1 = [-30, -6];
+const SHR0 = { t: 180, h: 200, aN: [-60, -20], aF: [-52, -12], lF: legTo(R0, 50), lN: legTo(R0, 44), r: R0 };
+const SHR1 = { t: 194, h: 202, aN: [8, 14], aF: [2, 10], lF: legTo(R1, 50), lN: legTo(R1, 44), r: R1 };
+const B1 = [10, -34];
+const BR0 = { t: 180, h: 200, aN: [-70, -150], aF: [-78, -160], lF: legTo(R0, 56), lN: legTo(R0, 51), r: R0 };
+const BR1 = { t: 150, h: 205, aN: [-90, -165], aF: [-98, -172], lF: legTo(B1, 56), lN: legTo(B1, 51), r: B1 };
+const T0 = [0, -5], T1 = [-8, -36], T2 = [-4, -56], T3 = [8, -77];
+const TS0 = { t: -120, h: -105, aN: armTo(T0, -120, -62, 0, -1), aF: [10, -60], lF: legTo(T0, 52), lN: [-25, -15, 0], r: T0 };
+const TS1 = { t: -148, h: -112, aN: armTo(T1, -148, -62, 0, -1), aF: [0, -60], lF: legTo(T1, 52), lN: [120, 200, 0], r: T1 };
+const TS2 = { t: -118, h: -100, aN: [70, -40], aF: [20, -70], lF: legTo(T2, 52), lN: legTo(T2, -40), r: T2 };
+const TS3 = { t: -94, h: -88, aN: [40, -95], aF: [30, -75], lF: legTo(T3, 52), lN: legTo(T3, -38, 0, 12), r: T3 };
+NEW.push(
+  { id: 'shrimp', n: 'Camarón', num: 'CA', d: ['bj'], lv: 1, pl: null, fx: null, sum: 'Escape de cadera: empuja con el pie y saca la cadera hacia atrás para crear espacio.',
+    f: [{ n: 'De espaldas, pies plantados', p: SHR0 }, { n: 'Empuja y saca la cadera', p: SHR1, d: 0.55, e: 'o' }, { p: SHR1, d: 0.2 }, { n: 'Recoge los pies', p: SHR0, d: 0.55 }, { p: SHR0, d: 0.25 }],
+    hits: [{ f: 1, c: [{ k: 'tilt', min: 60, tol: 30, w: 1.5, m: 'Hazlo tumbado en el suelo' }, { k: 'ang', p: ['Sh', 'Sk', 'Sa'], min: 140, tol: 40, w: 2, m: 'Empuja con el pie hasta estirar la pierna' }] }],
+    how: ['Túmbate de espaldas con las rodillas dobladas y los pies apoyados.', 'Gira hacia un costado y empuja con el pie del suelo.', 'Saca la cadera hacia atrás mientras las manos empujan hacia los pies, como un marco.', 'Vuelve a recoger los pies y repite hacia el mismo lado.'],
+    err: ['Quedarse plano de espaldas sin girar.', 'Mover solo los hombros y no la cadera.', 'Brazos doblados pegados al pecho.'] },
+  { id: 'bridge', n: 'Puente (upa)', num: 'UP', d: ['bj'], lv: 1, pl: null, fx: 'hip', sum: 'Puente explosivo desde abajo para desequilibrar a quien está encima.',
+    f: [{ n: 'De espaldas, talones cerca', p: BR0 }, { n: 'Cadera arriba', p: BR1, d: 0.4, e: 'o' }, { p: BR1, d: 0.3 }, { n: 'Baja controlado', p: BR0, d: 0.5 }, { p: BR0, d: 0.2 }],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Ss', 'Sh', 'Sk'], min: 150, tol: 35, w: 2, m: 'Sube la cadera hasta alinear hombros, cadera y rodillas' }, { k: 'tilt', min: 60, tol: 35, w: 1, m: 'Hombros apoyados en el suelo' }] }],
+    how: ['De espaldas, rodillas dobladas y talones cerca de la cadera.', 'Empuja con los pies y sube la cadera de golpe, apoyado en los hombros.', 'Mira y empuja por encima de un hombro, como para tirar a alguien de encima.', 'Baja con control y repite.'],
+    err: ['Pies demasiado lejos de la cadera.', 'Empujar con la cabeza o el cuello.', 'Subir despacio, sin explosión.'] },
+  { id: 'techstand', n: 'Levantada técnica', num: 'LT', d: ['bj'], lv: 2, pl: null, fx: null, sum: 'Ponerse de pie desde el suelo sin perder la guardia ni dar la espalda.',
+    f: [{ n: 'Sentado: mano atrás, pie plantado', p: TS0 }, { n: 'Cadera arriba (trípode)', p: TS1, d: 0.5 }, { n: 'Pierna atrás por debajo', p: TS2, d: 0.45 }, { n: 'De pie en guardia', p: TS3, d: 0.45, e: 'o' }, { p: TS3, d: 0.5 }, { n: 'Vuelve a sentarte', p: TS1, d: 0.6 }, { p: TS0, d: 0.45 }],
+    hits: [{ f: 3, c: [{ k: 'tilt', max: 30, tol: 25, w: 1.5, m: 'Termina de pie con el torso erguido' }, { k: 'guard', p: 'Lw', w: 1, m: 'Manos arriba al levantarte' }] }],
+    how: ['Sentado, apoya una mano detrás y planta el pie del lado contrario.', 'La otra mano y la otra pierna se quedan delante, protegiendo.', 'Empuja con la mano y el pie y levanta la cadera.', 'Pasa la pierna libre por debajo hacia atrás y levántate en guardia, lejos del rival.'],
+    err: ['Levantarse hacia delante, hacia el rival.', 'Apoyar las dos manos y bajar la guardia.', 'Pasar la pierna por delante en lugar de por debajo.'] }
+);
+NEW.forEach(m => { MOVES.push(m); M[m.id] = m; });
+if (M.knee && !M.knee.d.includes('km')) M.knee.d.push('km');
+Object.assign(DISC, {
+  ka: { n: 'Karate', c: '#2f2f37', sub: 'Kihon: posiciones firmes, golpes con kime y patadas limpias.' },
+  ju: { n: 'Judo', c: '#1f6fb2', sub: 'Caídas, desequilibrio y proyecciones, practicadas en solitario.' },
+  km: { n: 'Krav Maga', c: '#56602e', sub: 'Defensa personal directa: golpes simples a zonas vulnerables.' },
+  sy: { n: 'Systema', c: '#7a4b2a', sub: 'Respiración, relajación y movimiento continuo.' },
+  bj: { n: 'Jiu-Jitsu', c: '#12805c', sub: 'La base del suelo: escapes de cadera, puente y levantarse con seguridad.' }
+});
+SESSIONS.push(
+  { id: 'ka-1', d: 'ka', n: 'Kihon de karate', lv: 1, items: [{ m: 'gyaku', n: 8 }, { m: 'maegeri', n: 6 }, { c: ['maegeri', 'gyaku'], n: 4 }] },
+  { id: 'ju-1', d: 'ju', n: 'Judo en solitario', lv: 1, items: [{ m: 'ukemi', n: 5 }, { m: 'osoto', n: 6 }] },
+  { id: 'km-1', d: 'km', n: 'Defensa básica', lv: 1, items: [{ m: 'kmpalm', n: 6 }, { m: 'kmgroin', n: 6 }, { m: 'knee', n: 6 }, { c: ['kmpalm', 'knee'], n: 4 }] },
+  { id: 'sy-1', d: 'sy', n: 'Respira y muévete', lv: 1, items: [{ m: 'sybreathsq', n: 5 }, { m: 'syrelax', n: 8 }, { m: 'sybreathpu', n: 4 }] },
+  { id: 'bj-1', d: 'bj', n: 'Base de suelo', lv: 1, items: [{ m: 'shrimp', n: 8 }, { m: 'bridge', n: 8 }, { m: 'techstand', n: 4 }] }
+);
+COMBOS.ka = [['gyaku'], ['maegeri'], ['maegeri', 'gyaku'], ['gyaku', 'gyaku']];
+COMBOS.km = [['kmpalm'], ['kmgroin'], ['kmpalm', 'knee'], ['kmgroin', 'kmpalm'], ['kmpalm', 'kmpalm', 'knee']];

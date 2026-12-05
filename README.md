@@ -1,0 +1,41 @@
+# Martiall
+
+App web (PWA) para aprender y entrenar artes marciales y preparación física con un coach animado. La cámara del teléfono sigue tu cuerpo y puntúa cada técnica, como un juego de baile pero peleando.
+
+Publicada en https://martiall.vercel.app
+
+## Qué incluye
+
+- 10 disciplinas: Muay Thai, kickboxing, karate, judo, Jiu-Jitsu, Krav Maga, Systema, calistenia, funcional y correr y caminar.
+- Tutoriales por fases con la voz del coach (ElevenLabs) sincronizada con la animación.
+- Juego con cámara: puntuación Perfecto / Bien / OK / Fallo por golpe, combos, estrellas y grabación de video.
+- Arma tu entrenamiento: combina módulos de cualquier disciplina (rutinas, sombra libre, cardio, técnicas sueltas) con descansos.
+- Funciona sin conexión una vez instalada (service worker) y se instala como app.
+
+## Estructura
+
+| Archivo | Qué hace |
+| --- | --- |
+| `index.html` | Interfaz, estilos y pantallas fijas (juego, resultados). |
+| `app.js` | Rutas, portada, armador, tutoriales, progreso y motor del juego. |
+| `coach.js` | Coach 2.5D low-poly: cinemática directa, contacto con el suelo, dibujo en SVG. |
+| `fx.js` | Detalles de animación: rebote, inercia, estela, impacto y compañero (uke). |
+| `moves.js`, `moves2.js` | Biblioteca de técnicas: poses, tiempos, criterios de la cámara, rutinas y combos. |
+| `scenes.js` | Fondos por disciplina (ring, dojo, parque, pista, ruinas, bosque) y logo. |
+| `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. |
+| `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
+| `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
+
+## Desarrollo local
+
+Es una app estática sin dependencias. Sirve la carpeta con cualquier servidor:
+
+```
+python3 -m http.server 8000
+```
+
+y abre http://localhost:8000. La cámara necesita `localhost` o HTTPS.
+
+## Voces
+
+Los MP3 del coach no están en el repositorio. Al publicar, `build.mjs` los descarga de los enlaces firmados de la variable de entorno `VOICE_SRC` (sensible, en Vercel) y, si un enlace ya venció, los copia de la versión publicada en martiall.vercel.app.

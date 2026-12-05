@@ -1,0 +1,222 @@
+// Coach paper low-poly 2.5D: cinemática directa + polígonos facetados en SVG.
+export const LEN = { torso: 60, neck: 7, head: 13, ua: 30, fa: 28, th: 42, sh: 42, ft: 15 };
+export const GROUND = 190;
+const RAD = Math.PI / 180;
+const dv = a => [Math.cos(a * RAD), Math.sin(a * RAD)];
+const ad = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const sc = (a, k) => [a[0] * k, a[1] * k];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const LIGHT = [0.55, -0.83];
+
+export function joints(p, root = [0, 0]) {
+  const t = dv(p.t), neck = ad(root, sc(t, LEN.torso)), sh = ad(root, sc(t, LEN.torso - 6));
+  const hc = ad(neck, sc(dv(p.h), LEN.neck + LEN.head));
+  const arm = a => { const e = ad(sh, sc(dv(a[0]), LEN.ua * (a[2] ?? 1))); const w = ad(e, sc(dv(a[1]), LEN.fa * (a[3] ?? 1))); return { e, w, fa: a[1] }; };
+  const leg = l => { const k = ad(root, sc(dv(l[0]), LEN.th)); const a = ad(k, sc(dv(l[1]), LEN.sh)); const to = ad(a, sc(dv(l[2] ?? 0), LEN.ft)); return { k, a, to }; };
+  return { hip: root, sh, neck, hc, t: p.t, h: p.h, aN: arm(p.aN), aF: arm(p.aF), lN: leg(p.lN), lF: leg(p.lF) };
+}
+const pt = (J, X) => ({ N: J.lN.a, F: J.lF.a, WN: J.aN.w, WF: J.aF.w })[X];
+export function effector(J, fx) {
+  return ({ wF: J.aF.w, wN: J.aN.w, aF: J.lF.a, aN: J.lN.a, kF: J.lF.k, kN: J.lN.k, eN: J.aN.e, hip: J.hip, sh: J.sh })[fx];
+}
+
+const lerp = (a, b, u) => a + (b - a) * u;
+const lerpArr = (a, b, u, def) => a.map((x, i) => lerp(x ?? def[i], b[i] ?? def[i], u));
+function lerpPose(a, b, u) {
+  return { t: lerp(a.t, b.t, u), h: lerp(a.h, b.h, u), aN: lerpArr([...a.aN, a.aN[2] ?? 1, a.aN[3] ?? 1].slice(0, 4), [...b.aN, b.aN[2] ?? 1, b.aN[3] ?? 1].slice(0, 4), u, [0, 0, 1, 1]),
+    aF: lerpArr([...a.aF, a.aF[2] ?? 1, a.aF[3] ?? 1].slice(0, 4), [...b.aF, b.aF[2] ?? 1, b.aF[3] ?? 1].slice(0, 4), u, [0, 0, 1, 1]),
+    lN: lerpArr([...a.lN, a.lN[2] ?? 0].slice(0, 3), [...b.lN, b.lN[2] ?? 0].slice(0, 3), u, [0, 0, 0]),
+    lF: lerpArr([...a.lF, a.lF[2] ?? 0].slice(0, 3), [...b.lF, b.lF[2] ?? 0].slice(0, 3), u, [0, 0, 0]) };
+}
+const EASE = { o: u => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2, io: u => 0.5 - Math.cos(Math.PI * u) / 2 };
+
+// Prepara una técnica: raíces por fotograma clave (pies o manos fijos), tiempos y encuadre.
+export function prep(m) {
+  if (m._p) return m._p;
+  const base = [[0, 0]], times = [0];
+  m.f.forEach((f, i) => {
+    if (!i) return;
+    times.push(times[i - 1] + f.d);
+    const pl = f.pl !== undefined ? f.pl : m.pl;
+    const pp = i > 1 ? (m.f[i - 1].pl !== undefined ? m.f[i - 1].pl : m.pl) : (m.f[0].pl !== undefined ? m.f[0].pl : m.pl);
+    if (pl && (pl === 'N' || pl === 'F') && (pp === 'N' || pp === 'F') && pp !== pl) {
+      // cambio de pie de apoyo (carrera en el sitio): la cadera no se desplaza y el nuevo pie de apoyo queda en el suelo
+      const g0 = pt(joints(m.f[0].p, base[0]), m.f[0].pl !== undefined ? m.f[0].pl : m.pl), rel = pt(joints(f.p, [0, 0]), pl);
+      base.push([base[i - 1][0], g0[1] - rel[1]]);
+    } else if (pl) {
+      const anchor = pt(joints(m.f[i - 1].p, base[i - 1]), pl), rel = pt(joints(f.p, [0, 0]), pl);
+      base.push(sub(anchor, rel));
+    } else base.push(base[i - 1]);
+  });
+  const J0 = joints(m.f[0].p, ad(base[0], m.f[0].p.r || [0, 0]));
+  const ys = [J0.lN.a[1], J0.lF.a[1], J0.lN.to[1], J0.lF.to[1], J0.aN.w[1] + 4, J0.aF.w[1] + 4];
+  const xs = [J0.hip[0], J0.hc[0], J0.lN.a[0], J0.lF.a[0], J0.lN.to[0], J0.lF.to[0]];
+  const off = [-(Math.min(...xs) + Math.max(...xs)) / 2, GROUND - Math.max(...ys) - 3];
+  const T = times[times.length - 1];
+  const hitT = (m.hits || []).map(h => times[h.f]);
+  return (m._p = { base, times, off, T, hitT });
+}
+// Punto más bajo del cuerpo (pies, manos, rodillas, cadera o cabeza apoyados): sirve para pegar el coach al suelo.
+export function lowest(J) { return Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1], J.aN.w[1], J.aF.w[1], J.lN.k[1], J.lF.k[1], J.hip[1] + 5, J.hc[1] + 8); }
+function segAt(m, t) {
+  const P = prep(m), { times } = P, n = m.f.length; t = Math.max(0, Math.min(t, P.T));
+  let k = 1; while (k < n - 1 && times[k] < t) k++;
+  const d = m.f[k].d || 1e-6, u0 = Math.max(0, Math.min(1, (t - times[k - 1]) / d));
+  return { k, u: (EASE[m.f[k].e] || EASE.io)(u0) };
+}
+export function poseAt(m, t) {
+  const P = prep(m), { base } = P, n = m.f.length;
+  let p, root;
+  if (n === 1 || P.T === 0) { p = m.f[0].p; root = ad(ad(base[0], P.off), m.f[0].p.r || [0, 0]); }
+  else {
+    const { k, u } = segAt(m, t), a = m.f[k - 1], b = m.f[k];
+    const ra = a.p.r || [0, 0], rb = b.p.r || [0, 0];
+    root = ad(ad([lerp(base[k - 1][0], base[k][0], u), lerp(base[k - 1][1], base[k][1], u)], P.off), [lerp(ra[0], rb[0], u), lerp(ra[1], rb[1], u)]);
+    p = lerpPose(a.p, b.p, u);
+    // contacto con el suelo: nada flota ni atraviesa la lona, salvo en los saltos (fotogramas air)
+    if (!m.free) { const air = lerp(a.air ? 1 : 0, b.air ? 1 : 0, u); root[1] += (1 - air) * (GROUND - 3 - lowest(joints(p, root))); }
+    return { p, root };
+  }
+  if (!m.free) root[1] += GROUND - 3 - lowest(joints(p, root));
+  return { p, root };
+}
+// Compañero (uke) para demostrar proyecciones: misma línea de tiempo que el coach, mirando hacia él.
+export function ukeAt(m, t) {
+  if (!m.uke) return null;
+  const P = prep(m), { k, u } = segAt(m, t), a = m.uke[k - 1] || m.uke[0], b = m.uke[k] || a, p = lerpPose(a.p, b.p, u);
+  const J = joints(p, [0, 0]);
+  return { p, x: lerp(a.x, b.x, u) + P.off[0], y: GROUND - 3 - lowest(J) };
+}
+export function phaseAt(m, t) { const P = prep(m); let i = 0; m.f.forEach((f, k) => { if (P.times[k] <= t + 1e-6 && f.n) i = k; }); return i; }
+
+// ---------- dibujo ----------
+function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function shade(h, f) { const [r, g, b] = hex2rgb(h); const m = c => Math.round(f > 1 ? c + (255 - c) * (f - 1) : c * f); return '#' + [m(r), m(g), m(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+const tri = h => [shade(h, 1.14), h, shade(h, 0.76)];
+export const CHARS = {
+  kai: { n: 'Kai', W: 1.12, skin: '#d29563', hair: '#1b181f', bottom: '#2346c8', band: '#f2b230', glove: '#d6262a', top: null, wrap: '#f3efe6', shoe: '#f4f4f4', tail: 0, knot: 1, abs: 1,
+    w: { ua: [15, 17, 12], fa: [12, 13, 9], th: [22, 23, 15], sh: [15, 16, 9], neck: 13 } },
+  nia: { n: 'Nia', W: 0.92, skin: '#93603d', hair: '#231a20', bottom: '#26242b', band: '#7a3fd0', glove: '#10a3a0', top: '#7a3fd0', wrap: '#10a3a0', shoe: '#f4f4f4', tail: 1, knot: 0,
+    w: { ua: [11, 12, 9], fa: [9, 10, 7], th: [19, 20, 12], sh: [13, 13.5, 8], neck: 10 } }
+};
+function palette(c, far) {
+  const s = h => far ? shade(h, 0.8) : h;
+  return { skin: tri(s(c.skin)), bottom: tri(s(c.bottom)), glove: tri(s(c.glove)), band: tri(s(c.band)), top: c.top ? tri(s(c.top)) : null, wrap: tri(s(c.wrap)), shoe: tri(s(c.shoe)), gi: tri(s('#f1eee6')), tac: tri(s('#56602e')), pant: tri(s('#2b2e33')), boot: tri(s('#1e1f22')) };
+}
+const f1 = n => Math.round(n * 10) / 10;
+const ptsStr = a => a.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
+
+function seg(out, P, Q, w, cols, frac = 0.42) {
+  const d = sub(Q, P), len = Math.hypot(d[0], d[1]) || 1, u = [d[0] / len, d[1] / len], n = [-u[1], u[0]], M = ad(P, sc(d, frac));
+  const lit = n[0] * LIGHT[0] + n[1] * LIGHT[1] > 0;
+  for (const s of [1, -1]) {
+    const nn = sc(n, s);
+    out.push([[ad(P, sc(nn, w[0] / 2)), ad(M, sc(nn, w[1] / 2)), ad(Q, sc(nn, w[2] / 2)), Q, M, P], (s === 1) === lit ? cols[0] : cols[2]]);
+  }
+}
+function oct(out, C, r, col, k = 8, rot = 0) { const a = []; for (let i = 0; i < k; i++) { const t = rot + i * 2 * Math.PI / k; a.push([C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]); } out.push([a, col]); }
+function fist(out, E, W, fa, r, cols, wrap) {
+  const u = dv(fa), n = [-u[1], u[0]], C = ad(W, sc(u, r * 0.55));
+  const P = i => { const t = (i / 6) * 2 * Math.PI; return ad(C, ad(sc(u, Math.cos(t) * r), sc(n, Math.sin(t) * r * 0.9))); };
+  const pts = [0, 1, 2, 3, 4, 5].map(P);
+  out.push([[pts[0], pts[1], pts[2], pts[3], C], cols[0]]);
+  out.push([[pts[3], pts[4], pts[5], pts[0], C], cols[2]]);
+  if (wrap) { const a = ad(W, sc(u, -3)), b = ad(W, sc(u, 2)), h = r * 0.62; out.push([[ad(a, sc(n, h)), ad(b, sc(n, h)), ad(b, sc(n, -h)), ad(a, sc(n, -h))], wrap[1]]); }
+}
+function foot(out, A, T, cols) {
+  const d = sub(T, A), L = Math.hypot(d[0], d[1]) || 1, u = [d[0] / L, d[1] / L], n = [-u[1], u[0]];
+  out.push([[ad(A, sc(u, -5)), ad(ad(A, sc(u, -5)), sc(n, 5)), ad(T, sc(n, 4)), ad(T, sc(u, 2)), ad(T, sc(n, -2)), ad(A, ad(sc(u, 4), sc(n, -5)))], cols[1]]);
+  out.push([[ad(A, sc(u, 4 - 1)), ad(A, ad(sc(u, 4), sc(n, -5))), ad(T, sc(n, -2)), ad(T, sc(u, 2))], cols[0]]);
+}
+function local(O, ang, W = 1) { const u = dv(ang), v = [-u[1], u[0]]; return ([a, b]) => ad(O, ad(sc(u, a), sc(v, b * W))); }
+
+const TORSO = { A: [0, -12], B: [0, 11], C: [22, 12], D: [38, 16], E: [49, 17], F: [56, 11], G: [60, 3], H: [60, -7], I: [52, -14], J: [30, -12], K: [14, -11], M: [28, 2], N: [47, 3] };
+const TT = [['A', 'B', 'M', 1], ['B', 'C', 'M', 0], ['C', 'D', 'M', 0], ['D', 'N', 'M', 1], ['D', 'E', 'N', 0], ['E', 'F', 'N', 0], ['F', 'G', 'N', 1], ['G', 'H', 'N', 1], ['H', 'I', 'N', 2], ['I', 'J', 'N', 2], ['J', 'M', 'N', 1], ['J', 'K', 'M', 2], ['K', 'A', 'M', 2]];
+const HEAD = [[-12, 6], [-9, -5], [-4, -11], [6, -11], [12, -2], [9, 8], [4, 11], [0, 14], [-2, 11], [-6, 11], [-10, 9]];
+
+export function figure(J, ch, opt = {}) {
+  const c = CHARS[ch] || CHARS.kai, out = [], near = palette(c, false), far = palette(c, true), w = c.w, gl = opt.gloves;
+  const fit = opt.gi ? 'gi' : opt.tac ? 'tac' : null, wide = (a, k) => a.map(x => x + k);
+  const arm = (A, pal) => {
+    const sl = fit === 'gi' ? pal.gi : fit === 'tac' ? pal.tac : null;
+    seg(out, J.sh, A.e, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin); seg(out, A.e, A.w, w.fa, pal.skin, 0.35);
+    if (fit === 'gi') { const m = ad(A.e, sc(sub(A.w, A.e), 0.62)); seg(out, A.e, m, wide(w.fa, 4), pal.gi, 0.5); }
+    oct(out, A.e, w.fa[1] / 2 + (sl ? 1.5 : 0), (sl || pal.skin)[1]);
+    fist(out, A.e, A.w, A.fa, gl ? 9.5 : 6, gl ? pal.glove : pal.skin, gl ? pal.wrap : null);
+  };
+  const leg = (L, pal) => {
+    const pt = fit === 'gi' ? pal.gi : fit === 'tac' ? pal.pant : null;
+    seg(out, J.hip, L.k, pt ? wide(w.th, 4) : w.th, pt || pal.skin); seg(out, L.k, L.a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.3); oct(out, L.k, w.sh[1] / 2 + (pt ? 2.5 : 0.5), (pt || pal.skin)[1]);
+    foot(out, L.a, L.to, fit === 'tac' ? pal.boot : opt.shoes ? pal.shoe : pal.skin);
+    if (!pt) { const sk = ad(J.hip, sc(sub(L.k, J.hip), 0.5)); seg(out, J.hip, sk, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
+  };
+  arm(J.aF, far); leg(J.lF, far);
+  const T = local(J.hip, J.t, c.W);
+  TT.forEach(([a, b, m, s]) => { const ctr = (TORSO[a][0] + TORSO[b][0] + TORSO[m][0]) / 3; const pal = fit === 'gi' ? near.gi : fit === 'tac' ? near.tac : c.top && ctr > 31 && ctr < 53 ? near.top : near.skin; out.push([[T(TORSO[a]), T(TORSO[b]), T(TORSO[m])], pal[s]]); });
+  if (fit === 'gi') { out.push([[T([20, 10]), T([58, 1]), T([56, 8]), T([24, 13])], near.gi[2]]); }
+  if (c.abs && !fit) for (let i = 0; i < 3; i++) { const a = 13 + i * 8; out.push([[T([a, 5]), T([a + 6, 6]), T([a + 6.5, 12.5]), T([a + 0.5, 12])], near.skin[i % 2 ? 1 : 0]]); out.push([[T([a, 5]), T([a + 6, 6]), T([a + 3, 3])], near.skin[2]]); }
+  if (c.abs && !fit) out.push([[T([38, 16]), T([49, 17]), T([45, 6]), T([37, 7])], near.skin[0]]);
+  out.push([[T([-3, -14]), T([7, -14]), T([7, 13]), T([-3, 12])], fit === 'gi' ? near.gi[1] : fit === 'tac' ? near.pant[1] : near.bottom[1]]);
+  out.push([[T([5, -14]), T([10, -13.5]), T([10, 13]), T([5, 13])], fit ? '#1d1b20' : near.band[0]]);
+  if (fit === 'gi') out.push([[T([8, 12]), T([-4, 15]), T([-2, 19]), T([9, 14])], '#1d1b20']);
+  seg(out, ad(J.neck, sc(dv(J.t), -4)), ad(J.hc, sc(dv(J.h), -7)), [w.neck, w.neck, w.neck - 2], near.skin);
+  const H = local(J.hc, J.h), hc = [0, 1];
+  const sw = (opt.sway || 0) * RAD, rot = (c0, pts) => pts.map(p => { const dx = p[0] - c0[0], dy = p[1] - c0[1]; return [c0[0] + dx * Math.cos(sw) - dy * Math.sin(sw), c0[1] + dx * Math.sin(sw) + dy * Math.cos(sw)]; });
+  if (c.tail) out.push([rot(H([3, -10]), [H([4, -10]), H([1, -24]), H([-12, -28]), H([-16, -24]), H([-6, -17]), H([-1, -11])]), c.hair]);
+  HEAD.forEach((p, i) => { const q = HEAD[(i + 1) % HEAD.length]; const s = (p[1] + q[1]) > 4 ? 0 : (p[1] + q[1]) < -8 ? 2 : 1; out.push([[H(hc), H(p), H(q)], near.skin[s]]); });
+  out.push([[H([13, 4]), H([14, -3]), H([12, -9]), H([7, -13]), H([0, -13]), H([-5, -12]), H([-2, -8]), H([4, -7]), H([8, -1]), H([9, 5]), H([11, 9])], c.hair]);
+  if (c.knot) oct(out, H([15, -7]), 4.5, c.hair, 6, 0.3);
+  if (!opt.mono) {
+    out.push([[H([-1, -3]), H([3, -2]), H([2, -6]), H([-2, -6])], near.skin[2]]);
+    out.push([[H([3, 8.2]), H([3.6, 10.6]), H([1.8, 10.3]), H([1.9, 8.2])], '#1a1418']);
+    out.push([[H([5.2, 6.5]), H([7, 11.8]), H([5.6, 12]), H([4.2, 7])], c.hair]);
+    if (opt.mongkol) { out.push([[H([7, -12.5]), H([10.5, -12]), H([10.5, 10.5]), H([7, 10.5])], '#f3efe6']); out.push([[H([8.3, -12.5]), H([9.3, -12.3]), H([9.3, 10.6]), H([8.3, 10.6])], '#c8211b']); out.push([rot(H([7.5, -11]), [H([8.5, -11]), H([2, -21]), H([0, -20]), H([6.5, -11])]), '#f3efe6']); }
+  }
+  leg(J.lN, near); arm(J.aN, near);
+  return out;
+}
+export function svgOf(polys, opt = {}) {
+  let s = '';
+  if (opt.shadow) s += `<g transform="translate(5 5)" fill="${opt.shadow}">` + polys.map(([p]) => `<polygon points="${ptsStr(p)}"/>`).join('') + '</g>';
+  s += polys.map(([p, c]) => { const col = opt.mono || c; return `<polygon points="${ptsStr(p)}" fill="${col}" stroke="${col}" stroke-width=".6" stroke-linejoin="round"/>`; }).join('');
+  return s;
+}
+export function bbox(polys) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; polys.forEach(([p]) => p.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); })); return [x0, y0, x1, y1]; }
+
+// Pictograma tipo videojuego: silueta en la pose de impacto + flecha del movimiento.
+export function picto(m, ch, color = '#fff', arrow = '#f5b82e') {
+  const P = prep(m), hi = m.hits?.[0] ? m.hits[0].f : Math.floor(m.f.length / 2);
+  const { p, root } = poseAt(m, P.times[hi]); const J = joints(p, root);
+  const polys = figure(J, ch, { mono: true }); const b = bbox(polys); let arr = '';
+  if (m.fx) {
+    const s0 = poseAt(m, 0), J0 = joints(s0.p, s0.root), a = effector(J0, m.fx), z = effector(J, m.fx);
+    if (Math.hypot(z[0] - a[0], z[1] - a[1]) > 8) {
+      const mx = (a[0] + z[0]) / 2 + (z[1] - a[1]) * 0.25, my = (a[1] + z[1]) / 2 - (z[0] - a[0]) * 0.25;
+      const ang = Math.atan2(z[1] - my, z[0] - mx), h = 9;
+      arr = `<path d="M${f1(a[0])} ${f1(a[1])}Q${f1(mx)} ${f1(my)} ${f1(z[0])} ${f1(z[1])}" fill="none" stroke="${arrow}" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 9"/><polygon points="${ptsStr([[z[0] + Math.cos(ang) * h, z[1] + Math.sin(ang) * h], [z[0] + Math.cos(ang + 2.5) * h, z[1] + Math.sin(ang + 2.5) * h], [z[0] + Math.cos(ang - 2.5) * h, z[1] + Math.sin(ang - 2.5) * h]])}" fill="${arrow}"/>`;
+    }
+  }
+  const pad = 12, w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2, side = Math.max(w, h);
+  const vx = (b[0] + b[2]) / 2 - side / 2, vy = (b[1] + b[3]) / 2 - side / 2;
+  return `<svg viewBox="${f1(vx)} ${f1(vy)} ${f1(side)} ${f1(side)}" aria-hidden="true">${svgOf(polys, { mono: color })}${arr}</svg>`;
+}
+export function portrait(ch) {
+  const J = joints({ t: -90, h: -88, aF: [95, 95], aN: [85, 85], lF: [90, 90, 0], lN: [90, 90, 0] }, [0, 0]);
+  const polys = figure(J, ch, {}); return `<svg viewBox="${f1(J.hc[0] - 30)} ${f1(J.hc[1] - 26)} 60 60" aria-hidden="true">${svgOf(polys)}</svg>`;
+}
+
+// Escenario de papel: rayos, montañas recortadas, ring y lona.
+export function stageBack(theme = 'day') {
+  const C = theme === 'night' ? { sky: '#2a1b3d', ray: '#35234d', m1: '#4b2a5e', m2: '#3a1f4c', floor: '#142a63', floor2: '#1b3680', edge: '#2c4fb5' } : { sky: '#f7c548', ray: '#f2b230', m1: '#ec6a3c', m2: '#d1452a', floor: '#1f3c9a', floor2: '#2648b0', edge: '#3a62d6' };
+  let rays = ''; for (let i = 0; i < 18; i += 2) { const a0 = (i / 18) * 2 * Math.PI, a1 = ((i + 1) / 18) * 2 * Math.PI; rays += `<polygon points="0,70 ${f1(Math.cos(a0) * 900)},${f1(70 + Math.sin(a0) * 900)} ${f1(Math.cos(a1) * 900)},${f1(70 + Math.sin(a1) * 900)}" fill="${C.ray}"/>`; }
+  const hills = (pts, col, dy) => `<polygon points="${pts}" fill="rgba(40,10,20,.18)" transform="translate(0 ${dy})"/><polygon points="${pts}" fill="${col}"/>`;
+  let s = 7, shards = ''; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 14; i++) { const x = -400 + rnd() * 800, y = 200 + rnd() * 110, r = 4 + rnd() * 9, a = rnd() * 6; shards += `<polygon points="${f1(x + Math.cos(a) * r)},${f1(y + Math.sin(a) * r)} ${f1(x + Math.cos(a + 2.2) * r)},${f1(y + Math.sin(a + 2.2) * r)} ${f1(x + Math.cos(a + 4.1) * r)},${f1(y + Math.sin(a + 4.1) * r)}" fill="${C.floor2}"/>`; }
+  const rope = (y, col) => `<rect x="-600" y="${y}" width="1200" height="4" fill="rgba(0,0,0,.18)" transform="translate(0 3)"/><rect x="-600" y="${y}" width="1200" height="4" fill="${col}"/>`;
+  return `<rect x="-800" y="-400" width="1600" height="1200" fill="${C.sky}"/>${rays}` +
+    hills('-800,170 -520,70 -380,120 -250,40 -120,130 0,75 120,140 240,55 360,125 480,60 800,170 800,400 -800,400', C.m1, 6) +
+    hills('-800,186 -560,120 -420,160 -300,105 -170,168 -40,130 90,172 210,118 330,165 470,110 800,186 800,400 -800,400', C.m2, 6) +
+    rope(96, '#e63b2e') + rope(122, '#f4f1ea') + rope(148, '#2f63e0') +
+    `<polygon points="-158,92 -150,92 -150,${GROUND} -158,${GROUND}" fill="#e63b2e"/><polygon points="150,92 158,92 158,${GROUND} 150,${GROUND}" fill="#2f63e0"/>` +
+    `<polygon points="-900,${GROUND - 4} 900,${GROUND - 4} 900,700 -900,700" fill="${C.floor}"/><polygon points="-900,${GROUND - 6} 900,${GROUND - 6} 900,${GROUND} -900,${GROUND}" fill="${C.edge}"/>${shards}`;
+}

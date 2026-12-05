@@ -1,0 +1,539 @@
+import { MOVES, M, DISC, SESSIONS, COMBOS } from './moves.js';
+import './moves2.js';
+import { sceneBack, SCENE, LOGO } from './scenes.js';
+import { prep, poseAt, joints, figure, svgOf, stageBack, picto, portrait, phaseAt, CHARS } from './coach.js';
+import * as TR from './track.js';
+import { renderCoach } from './fx.js';
+import * as VO from './voice.js';
+
+const $ = s => document.querySelector(s);
+const view = $('#view');
+const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true };
+let DB; try { DB = JSON.parse(localStorage.getItem('rdp') || '{}'); } catch (e) { DB = {}; }
+DB.set = { ...DEF, ...(DB.set || {}) }; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
+const save = () => { try { localStorage.setItem('rdp', JSON.stringify(DB)); } catch (e) {} };
+const night = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+const starStr = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
+const PC = {}; const pic = id => PC[id + DB.set.ch] || (PC[id + DB.set.ch] = picto(M[id], DB.set.ch));
+const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { gloves: d === 'mt' || d === 'kb', mongkol: d === 'mt' && DB.set.ch === 'kai', shoes: d === 'ru', gi: d === 'ka' || d === 'ju' || d === 'bj', tac: d === 'km' || d === 'sy' }; };
+
+// ---------- audio y voz ----------
+let AC = null;
+function ensureAudio() { VO.unlock(); if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); }
+function tone(f, d, type = 'sine', v = 0.25, t0 = 0, f2) {
+  if (!AC || !DB.set.snd) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.05); } catch (e) {}
+}
+const kick = () => tone(150, 0.18, 'sine', 0.55, 0, 45);
+const SFX = { p: () => { tone(880, 0.12, 'triangle', 0.2); tone(1320, 0.2, 'triangle', 0.18, 0.08); }, b: () => tone(988, 0.15, 'triangle', 0.18), o: () => tone(660, 0.12, 'triangle', 0.15), f: () => tone(160, 0.2, 'sawtooth', 0.1) };
+function say(t) { if (!DB.set.voz) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+
+// ---------- escenario ----------
+function initStage(svg, disc = 'mt') { svg.innerHTML = `<g>${sceneBack(night() ? 'night' : 'day', SCENE[disc] || 'ring')}</g><g class="fig" data-disc="${disc}"></g>`; return svg.querySelector('.fig'); }
+function drawCoach(g, m, t, extra) {
+  const s = renderCoach(g, m, t, DB.set.ch, coachOpts(m, g.dataset.disc), extra);
+  g.innerHTML = DB.set.stance === 's' ? `<g transform="scale(-1 1)">${s}</g>` : s;
+}
+let anim = null;
+function animate(fn) { stopAnim(); let last = performance.now(); const loop = now => { const dt = Math.min(0.1, (now - last) / 1000); last = now; fn(dt, now); anim = requestAnimationFrame(loop); }; anim = requestAnimationFrame(loop); }
+function stopAnim() { if (anim) cancelAnimationFrame(anim); anim = null; }
+
+// ---------- cabecera ----------
+function paintCoachBtn() { $('#coachAv').innerHTML = portrait(DB.set.ch); $('#coachName').textContent = CHARS[DB.set.ch].n; }
+$('#coachBtn').onclick = () => { DB.set.ch = DB.set.ch === 'kai' ? 'nia' : 'kai'; save(); paintCoachBtn(); route(); };
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#install').hidden = false; });
+$('#install').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; $('#install').hidden = true; };
+
+// ---------- rutas ----------
+function route() {
+  stopAnim(); stopMetro(); VO.stop();
+  const h = decodeURIComponent(location.hash.slice(1)) || 'inicio'; const [a, b] = h.split('/');
+  if (tileIO) { tileIO.disconnect(); tileIO = null; }
+  document.querySelectorAll('.tabbar a').forEach(x => x.setAttribute('aria-current', (x.dataset.tab === a || (a === 'd' && x.dataset.tab === 'inicio') || (a === 't' && x.dataset.tab === 'tecnicas')) ? 'page' : 'false'));
+  document.body.classList.toggle('has-planbar', a === 'armar');
+  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else home();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+function weekStats() {
+  const now = new Date(), day = 864e5, wk = DB.hist.filter(x => now - x.ts < 7 * day);
+  const days = new Set(DB.hist.map(x => new Date(x.ts).toDateString())); let st = 0, c = new Date(); if (!days.has(c.toDateString())) c = new Date(c - day);
+  while (days.has(c.toDateString())) { st++; c = new Date(c - day); }
+  return { wk: wk.length, reps: wk.reduce((a, x) => a + (x.reps || 0), 0), streak: st, stars: DB.hist.reduce((a, x) => a + (x.stars || 0), 0) };
+}
+
+// ---------- módulos y entrenamientos combinados ----------
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fmtDur = s => s < 90 ? Math.round(s) + '\u00a0s' : Math.round(s / 60) + '\u00a0min';
+const PRESETS = [
+  { id: 'peleador', n: 'Peleador completo', sub: 'Muay Thai, funcional y carrera', rest: 20, mods: [{ k: 's', id: 'mt-1' }, { k: 's', id: 'fu-1' }, { k: 'c', id: 'run', min: 2 }] },
+  { id: 'defensa', n: 'Defensa personal', sub: 'Krav Maga y Systema', rest: 20, mods: [{ k: 's', id: 'km-1' }, { k: 'sh', d: 'km', min: 1 }, { k: 's', id: 'sy-1' }] },
+  { id: 'dojo', n: 'Día de dojo', sub: 'Karate y judo', rest: 20, mods: [{ k: 's', id: 'ka-1' }, { k: 's', id: 'ju-1' }, { k: 'sh', d: 'ka', min: 1 }] },
+  { id: 'patadas', n: 'Patadas y fuerza', sub: 'Kickboxing, calistenia y cardio', rest: 20, mods: [{ k: 's', id: 'kb-2' }, { k: 's', id: 'ca-1' }, { k: 's', id: 'ru-1' }] }
+];
+const SAMPLER = { n: 'Prueba rápida', rest: 0, mods: [{ k: 't', id: 'jab', n: 6, d: 'kb' }, { k: 't', id: 'rkick', n: 4, d: 'mt' }, { k: 't', id: 'gyaku', n: 4 }, { k: 't', id: 'squat', n: 5 }, { k: 't', id: 'osoto', n: 3 }, { k: 't', id: 'kmpalm', n: 4 }, { k: 't', id: 'highknees', n: 10 }] };
+DB.draft = DB.draft && Array.isArray(DB.draft.mods) ? DB.draft : { n: '', rest: 20, mods: [] }; DB.plans = DB.plans || [];
+const clone = o => JSON.parse(JSON.stringify(o));
+function modMeta(md) {
+  if (md.k === 's') { const s = SESSIONS.find(x => x.id === md.id); return { d: s.d, name: s.n, type: 'Rutina', ids: sesInfo(s).ids }; }
+  if (md.k === 'sh') return { d: md.d, name: 'Sombra libre', type: 'Sombra', ids: [...new Set(COMBOS[md.d].flat())] };
+  if (md.k === 'c') return { d: 'ru', name: md.id === 'run' ? 'Trote en el sitio' : 'Caminata rápida', type: 'Cardio', ids: [md.id] };
+  const m = M[md.id]; return { d: md.d || m.d[0], name: m.n, type: 'Técnica', ids: [md.id] };
+}
+function shadowItems(d, min, all) {
+  const pool = COMBOS[d].filter(c => c.length <= (all ? 9 : 2)), items = []; let t = 0;
+  while (t < min * 60) { const c = pool[Math.floor(Math.random() * pool.length)]; items.push({ c, n: 1, sh: 1, d }); t += c.reduce((a, id) => a + prep(M[id]).T * DB.set.speed, 0) + 0.3 * DB.set.speed; }
+  return items;
+}
+function modItems(md) {
+  const me = modMeta(md);
+  if (md.k === 's') return SESSIONS.find(x => x.id === md.id).items.map(it => ({ ...it, d: me.d }));
+  if (md.k === 'sh') return shadowItems(md.d, md.min, 1);
+  if (md.k === 'c') return [{ m: md.id, n: Math.max(1, Math.ceil(md.min * 60 / (prep(M[md.id]).T * DB.set.speed))), d: 'ru' }];
+  return [{ m: md.id, n: md.n, d: me.d }];
+}
+const modSecs = md => md.k === 'sh' || md.k === 'c' ? md.min * 60 : timeline(modItems(md), DB.set.speed).T;
+const planSecs = p => p.mods.reduce((a, md) => a + modSecs(md), 0) + (p.rest || 0) * Math.max(0, p.mods.length - 1);
+const planDiscs = p => [...new Set(p.mods.map(md => modMeta(md).d))];
+function planItems(p) {
+  const out = [];
+  p.mods.forEach((md, i) => { const me = modMeta(md), mod = { i, n: p.mods.length, name: me.name, d: me.d }; if (i && p.rest) out.push({ rest: p.rest }); modItems(md).forEach(it => out.push({ ...it, mod })); });
+  return out;
+}
+function playPlan(p) {
+  if (!p.mods.length) return;
+  play({ id: 'plan-' + (p.id || p.pid || 'draft'), title: p.n || 'Mi entrenamiento', sub: planDiscs(p).map(d => DISC[d].n).join(' + '), disc: modMeta(p.mods[0]).d, items: planItems(p), plan: 1 });
+}
+const segs = p => `<div class="segs" aria-hidden="true">${p.mods.map(md => `<i style="background:${DISC[modMeta(md).d].c};flex:${Math.max(1, Math.round(modSecs(md)))}"></i>`).join('')}</div>`;
+function presetCard(p) {
+  return `<div class="pcard">${segs(p)}<b>${p.n}</b><span class="sub">${p.sub}</span><ol>${p.mods.map(md => { const me = modMeta(md); return `<li><i style="background:${DISC[me.d].c}"></i><span>${me.name}</span><em>${DISC[me.d].n}</em></li>`; }).join('')}</ol><div class="pf"><span class="num">unos ${fmtDur(planSecs(p))}</span><button class="chip" data-preset="${p.id}">Usar esta idea</button></div></div>`;
+}
+function addMod(md) {
+  DB.draft.mods.push(md); save(); paintBadge();
+  const n = DB.draft.mods.length;
+  toast(`Añadido: <b>${esc(modMeta(md).name)}</b>`, location.hash.startsWith('#armar') ? '' : `<a href="#armar">Ver mi entrenamiento (${n})</a>`);
+}
+function bindAdds(root) {
+  root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const [k, a, n] = b.dataset.add.split('|'), md = k === 's' ? { k, id: a } : k === 'sh' ? { k, d: a, min: 2 } : k === 'c' ? { k, id: a, min: 2 } : { k, id: a, n: +n || 8, d: b.dataset.d || undefined };
+    const top = b.getBoundingClientRect().top; addMod(md);
+    if (location.hash.startsWith('#armar')) { paintPlan(); window.scrollBy(0, b.getBoundingClientRect().top - top); }
+    b.classList.add('done'); b.textContent = '✓ Añadido'; setTimeout(() => { b.classList.remove('done'); b.textContent = '+ Añadir'; }, 1400);
+  });
+}
+function paintBadge() { const e = $('#tbBadge'); if (!e) return; const n = DB.draft.mods.length; e.textContent = n; e.hidden = !n; }
+let toastT = null;
+function toast(html, action = '') {
+  const e = $('#toast'); e.innerHTML = `<span>${html}</span>${action}`; e.hidden = false; e.classList.remove('show'); void e.offsetWidth; e.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 3400); return e;
+}
+let tileIO = null;
+
+function home() {
+  const s = weekStats(), ks = Object.keys(DISC);
+  view.innerHTML = `<section class="land"><div class="land-in">
+    <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
+    <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
+    <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
+    <div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
+    <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
+    <h2>¿Qué quieres entrenar?</h2>
+  </div></section>
+  <div class="dtiles">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length, r = SESSIONS.filter(x => x.d === k).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span></div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas · ${r} ${r === 1 ? 'rutina' : 'rutinas'}</span></div></a>`; }).join('')}
+    <a class="dt mix" href="#armar"><div class="stage mixart"><div class="stripes">${ks.map(k => `<i style="background:${DISC[k].c}"></i>`).join('')}</div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z" fill="currentColor"/></svg></div><div class="ft"><b>Mezcla a tu gusto</b><span>Combina módulos de todas</span></div></a></div>
+  <section class="sec combo"><h2>Combina disciplinas en un solo entrenamiento</h2><p class="lead2">Junta una rutina de Muay Thai, una de funcional y un trote, o cualquier mezcla. El escenario y el coach cambian en cada módulo.</p>
+    <div class="presets">${PRESETS.map(presetCard).join('')}</div>
+    <a class="btn alt" href="#armar" style="margin-top:14px">Armar desde cero</a></section>
+  ${DB.plans.length ? `<section class="sec"><h2>Tus entrenamientos</h2><div class="saved">${DB.plans.slice(-3).reverse().map(savedCard).join('')}</div></section>` : ''}
+  <section class="sec"><h2>Cómo funciona</h2><div class="how3">
+    <div><i>1</i><b>Mira al coach</b><span>Cada técnica en cámara lenta, por fases, con la voz del coach marcando el ritmo.</span></div>
+    <div><i>2</i><b>Imítalo frente a la cámara</b><span>Apoya el teléfono a 2–3 metros. La app sigue tus articulaciones, sin enviar video a ningún lado.</span></div>
+    <div><i>3</i><b>Suma puntos y corrige</b><span>Perfecto, Bien, OK o Fallo en cada golpe, con la corrección exacta y tu video si quieres grabarlo.</span></div></div>
+    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div></section>
+  ${DB.hist.length ? `<section class="sec"><h2>Tu semana</h2><div class="kpis"><div><b>${s.wk}</b><span>sesiones en 7 días</span></div><div><b>${s.reps}</b><span>repeticiones puntuadas</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas ganadas</span></div></div></section>` : ''}`;
+  view.querySelectorAll('.coachsel button').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
+  $('#goNow').onclick = () => playPlan(SAMPLER);
+  view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
+  bindSaved(view);
+  const tiles = [...view.querySelectorAll('.dt[data-k]')].map((el, j) => {
+    const k = el.dataset.k, mv = MOVES.filter(m => m.d.includes(k) && !m.nocam), st0 = { mt: 'rkick', kb: 'sidekick', ca: 'pushup', fu: 'burpee', ru: 'highknees', ka: 'maegeri', ju: 'osoto', km: 'kmgroin', sy: 'syrelax', bj: 'shrimp' }[k], o = { el, k, mv, i: Math.max(0, mv.findIndex(m => m.id === st0)), t: -j * 0.22, vis: true, g: initStage(el.querySelector('svg'), k), lab: el.querySelector('[data-mv]') };
+    o.lab.textContent = mv[o.i].n; return o;
+  });
+  if ('IntersectionObserver' in window) { tileIO = new IntersectionObserver(es => es.forEach(e => { const o = tiles.find(x => x.el === e.target); if (o) o.vis = e.isIntersecting; })); tiles.forEach(o => tileIO.observe(o.el)); }
+  let fr = 0;
+  animate(dt => {
+    fr++;
+    tiles.forEach((o, j) => {
+      o.t += dt * 0.8; let m = o.mv[o.i], T = prep(m).T;
+      if (o.t > T + 0.7) { o.t = 0; o.i = (o.i + 1) % o.mv.length; m = o.mv[o.i]; T = prep(m).T; o.lab.textContent = m.n; }
+      if (o.vis && (fr < 3 || (fr + j) % 2 === 0)) drawCoach(o.g, m, Math.max(0, Math.min(o.t, T)));
+    });
+  });
+}
+function savedCard(p) {
+  return `<div class="scard">${segs(p)}<b>${esc(p.n || 'Mi entrenamiento')}</b><span class="sub">${p.mods.length} ${p.mods.length === 1 ? 'módulo' : 'módulos'} · unos ${fmtDur(planSecs(p))} · ${planDiscs(p).map(d => DISC[d].n).join(', ')}</span><div class="row"><button class="btn" data-play="${p.id}">Jugar</button><button data-edit="${p.id}">Editar</button><button data-del="${p.id}" aria-label="Borrar ${esc(p.n || 'entrenamiento')}">Borrar</button></div></div>`;
+}
+function bindSaved(root) {
+  root.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const p = DB.plans.find(x => x.id === b.dataset.play); if (p) playPlan(p); });
+  root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const p = DB.plans.find(x => x.id === b.dataset.edit); if (!p) return; DB.draft = { ...clone(p), pid: p.id }; delete DB.draft.id; save(); paintBadge(); if (location.hash === '#armar') { builder(); } else location.hash = '#armar'; });
+  root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '¿Seguro?'; b.style.borderColor = 'var(--red)'; return; } DB.plans = DB.plans.filter(x => x.id !== b.dataset.del); save(); route(); });
+}
+
+// ---------- armar entrenamiento ----------
+let catD = 'mt', CAT = [];
+function builder(b) {
+  const pr = PRESETS.find(p => p.id === b);
+  if (pr) { const prev = clone(DB.draft); DB.draft = { n: pr.n, rest: pr.rest, mods: clone(pr.mods) }; save(); paintBadge(); history.replaceState(null, '', '#armar');
+    if (prev.mods.length) setTimeout(() => { const e = toast(`Idea cargada: <b>${pr.n}</b>`, '<button id="undo">Deshacer</button>'); e.querySelector('#undo').onclick = () => { DB.draft = prev; save(); paintBadge(); builder(); e.classList.remove('show'); }; }, 50); }
+  view.innerHTML = `<section class="sec bld" style="margin-top:18px"><h1>Arma tu entrenamiento</h1>
+    <p class="lead2">Elige módulos de cualquier disciplina y ponlos en el orden que quieras. En cada módulo cambia el escenario y el coach se viste para esa disciplina.</p>
+    <div class="planbox" id="planbox"></div>
+    <h2 style="margin-top:30px">Ideas para empezar</h2><div class="presets">${PRESETS.map(presetCard).join('')}</div>
+    <h2 style="margin-top:30px">Añadir módulos</h2><p class="lead2" style="margin-top:4px">Elige una disciplina y toca <b>+ Añadir</b>. Puedes mezclar todas las que quieras.</p>
+    <div id="cat"></div><div id="saved"></div></section>
+    <div class="planbar" id="planbar"></div>`;
+  view.querySelectorAll('[data-preset]').forEach(x => x.onclick = () => builder(x.dataset.preset));
+  paintPlan(); paintCat(); paintSaved();
+}
+function stepper(md, i) {
+  if (md.k === 'sh' || md.k === 'c') return `<div class="stp"><button data-st="${i}" data-dv="-1" aria-label="Menos minutos" ${md.min <= 1 ? 'disabled' : ''}>−</button><span class="num">${md.min} min</span><button data-st="${i}" data-dv="1" aria-label="Más minutos" ${md.min >= 10 ? 'disabled' : ''}>+</button></div>`;
+  if (md.k === 't') { const h = M[md.id].hold, lo = h ? 1 : 2, hi = h ? 6 : 30; return `<div class="stp"><button data-st="${i}" data-dv="-1" aria-label="Menos repeticiones" ${md.n <= lo ? 'disabled' : ''}>−</button><span class="num">${md.n} rep.</span><button data-st="${i}" data-dv="1" aria-label="Más repeticiones" ${md.n >= hi ? 'disabled' : ''}>+</button></div>`; }
+  return '';
+}
+const IC = { up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7l7 7-2 2-5-5-5 5-2-2z" fill="currentColor"/></svg>', dn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17l-7-7 2-2 5 5 5-5 2 2z" fill="currentColor"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z" fill="currentColor"/></svg>' };
+function paintPlan() {
+  const d = DB.draft, n = d.mods.length;
+  $('#planbox').innerHTML = `<div class="ph"><h2>Tu entrenamiento</h2>${n ? '<button class="chip" id="pClear">Vaciar</button>' : ''}</div>
+    <label class="plname"><span>Nombre</span><input id="pn" value="${esc(d.n || '')}" placeholder="Mi entrenamiento" maxlength="40" autocomplete="off"></label>
+    ${n ? `${segs(d)}<ol class="pml">${d.mods.map((md, i) => { const me = modMeta(md); return `<li class="pm" style="--c:${DISC[me.d].c}"><div class="picto">${pic(me.ids[0])}</div><div class="info"><b>${i + 1}. ${me.name}</b><span>${DISC[me.d].n} · ${me.type} · ${fmtDur(modSecs(md))}</span>${stepper(md, i)}</div><div class="ctrl"><button data-mv="${i}" data-dir="-1" aria-label="Subir ${me.name}" ${i ? '' : 'disabled'}>${IC.up}</button><button data-mv="${i}" data-dir="1" aria-label="Bajar ${me.name}" ${i < n - 1 ? '' : 'disabled'}>${IC.dn}</button><button data-rm="${i}" aria-label="Quitar ${me.name}">${IC.x}</button></div></li>`; }).join('')}</ol>
+    ${n > 1 ? `<div class="restrow"><span>Descanso entre módulos</span>${[0, 15, 30, 60].map(r => `<button class="chip" data-rest="${r}" aria-pressed="${(d.rest || 0) === r}">${r ? r + ' s' : 'Sin descanso'}</button>`).join('')}</div>` : ''}`
+    : `<div class="empty"><b>Todavía no hay módulos.</b> Usa una de las ideas de abajo o añade rutinas, sombra, cardio o técnicas sueltas de cualquier disciplina.</div>`}`;
+  const pb = $('#planbar'), secs = planSecs(d);
+  pb.innerHTML = `<div class="wrap pb-in"><div class="pbt"><b>${n ? `${n} ${n === 1 ? 'módulo' : 'módulos'} · unos ${fmtDur(secs)}` : 'Sin módulos todavía'}</b><span>${n ? planDiscs(d).map(x => DISC[x].n).join(' + ') : 'Añade al menos uno para empezar'}</span></div><button id="pSave" ${n ? '' : 'disabled'}>${d.pid ? 'Guardar cambios' : 'Guardar'}</button><button class="btn" id="pGo" ${n ? '' : 'disabled'}>Empezar</button></div>`;
+  $('#pn').oninput = e => { DB.draft.n = e.target.value; save(); };
+  const pc = $('#pClear'); if (pc) pc.onclick = () => { const prev = clone(DB.draft); DB.draft = { n: '', rest: prev.rest, mods: [] }; save(); paintBadge(); paintPlan(); const e = toast('Entrenamiento vaciado', '<button id="undo">Deshacer</button>'); e.querySelector('#undo').onclick = () => { DB.draft = prev; save(); paintBadge(); paintPlan(); e.classList.remove('show'); }; };
+  view.querySelectorAll('[data-mv]').forEach(b => { if (!b.dataset.dir) return; b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.dir, m = DB.draft.mods; [m[i], m[j]] = [m[j], m[i]]; save(); paintPlan(); const nb = view.querySelector(`[data-mv="${j}"][data-dir="${b.dataset.dir}"]`) || view.querySelector(`[data-mv="${j}"]`); if (nb) nb.focus(); }; });
+  view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const i = +b.dataset.rm, md = DB.draft.mods.splice(i, 1)[0]; save(); paintBadge(); paintPlan(); const e = toast(`Quitado: <b>${esc(modMeta(md).name)}</b>`, '<button id="undo">Deshacer</button>'); e.querySelector('#undo').onclick = () => { DB.draft.mods.splice(i, 0, md); save(); paintBadge(); paintPlan(); e.classList.remove('show'); }; });
+  view.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const md = DB.draft.mods[+b.dataset.st], dv = +b.dataset.dv; if (md.k === 't') md.n = Math.max(1, md.n + dv * (M[md.id].hold ? 1 : 2)); else md.min = Math.max(1, Math.min(10, md.min + dv)); save(); paintPlan(); });
+  view.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => { DB.draft.rest = +b.dataset.rest; save(); paintPlan(); });
+  $('#pGo').onclick = () => playPlan(DB.draft);
+  $('#pSave').onclick = () => {
+    const d = DB.draft; if (!d.n) d.n = 'Mi entrenamiento ' + (DB.plans.length + 1);
+    const ex = d.pid && DB.plans.find(x => x.id === d.pid);
+    if (ex) Object.assign(ex, { n: d.n, rest: d.rest, mods: clone(d.mods) }); else { const id = Date.now().toString(36); DB.plans.push({ id, n: d.n, rest: d.rest, mods: clone(d.mods) }); d.pid = id; }
+    save(); paintPlan(); paintSaved(); toast(`Guardado: <b>${esc(d.n)}</b>`, '<a href="#inicio">Ver en Inicio</a>');
+  };
+}
+function mcard(md) {
+  const me = modMeta(md), i = CAT.push(md) - 1, tag = md.k === 's' ? `s|${md.id}` : md.k === 'sh' ? `sh|${md.d}` : md.k === 'c' ? `c|${md.id}` : `t|${md.id}|${md.n}`;
+  return `<div class="mc" style="--c:${DISC[me.d].c}"><div class="picto">${pic(me.ids[0])}</div><div class="info"><b>${me.name}</b><span>${md.k === 's' ? `${lvDots(SESSIONS.find(x => x.id === md.id).lv)} ` : ''}${me.type} · ${md.k === 't' ? md.n + ' rep. · ' : ''}${fmtDur(modSecs(md))}${md.k === 's' ? ' · ' + me.ids.length + ' técnicas' : ''}</span></div><button class="addb" data-add="${tag}" data-d="${md.d || ''}" data-ci="${i}">+ Añadir</button></div>`;
+}
+function paintCat() {
+  const k = catD, ses = SESSIONS.filter(s => s.d === k), mv = MOVES.filter(m => m.d.includes(k) && !m.nocam); CAT = [];
+  $('#cat').innerHTML = `<div class="dchips" role="group" aria-label="Disciplina">${Object.entries(DISC).map(([x, D]) => `<button class="chip" data-cd="${x}" aria-pressed="${x === k}"><i style="background:${D.c}"></i>${D.n}</button>`).join('')}</div>
+    <div class="catg"><h3>Rutinas de ${DISC[k].n}</h3>${ses.map(s => mcard({ k: 's', id: s.id })).join('')}
+    ${COMBOS[k] ? `<h3>Sombra libre</h3>${mcard({ k: 'sh', d: k, min: 2 })}` : ''}
+    ${k === 'ru' ? `<h3>Cardio</h3>${mcard({ k: 'c', id: 'run', min: 2 })}${mcard({ k: 'c', id: 'walk', min: 2 })}` : ''}
+    <h3>Técnicas sueltas</h3>${mv.map(m => mcard({ k: 't', id: m.id, n: m.hold ? 3 : 8, d: k })).join('')}</div>`;
+  $('#cat').querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { catD = b.dataset.cd; paintCat(); const c = $('#cat .dchips [aria-pressed=true]'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+  bindAdds($('#cat'));
+}
+function paintSaved() {
+  const e = $('#saved'); if (!e) return;
+  e.innerHTML = DB.plans.length ? `<h2 style="margin-top:30px">Guardados</h2><div class="saved">${DB.plans.slice().reverse().map(savedCard).join('')}</div>` : '';
+  bindSaved(e);
+}
+
+function timeline(items, k, shadow) {
+  const steps = []; let t = 0;
+  items.forEach((it, ii) => {
+    if (it.rest) {
+      const nx = items.slice(ii + 1).find(x => !x.rest); if (!nx || !steps.length) return;
+      const id = nx.c ? nx.c[0] : nx.m;
+      steps.push({ id, m: M[id], k: 1, t0: t, T: it.rest, rest: true, d: nx.d, mod: nx.mod, lab: 'Descanso', hits: [] });
+      t += it.rest; return;
+    }
+    const ids = it.c || [it.m], sh = shadow || it.sh;
+    for (let r = 0; r < it.n; r++) {
+      ids.forEach(id => {
+        const m = M[id], P = prep(m), T = P.T * k;
+        steps.push({ id, m, k, t0: t, T, d: it.d, mod: it.mod, lab: sh ? ids.map(x => M[x].n).join(' + ') : m.loop ? 'Sigue el ritmo del coach' : (ids.length > 1 ? 'Combo ' : 'Repetición ') + (r + 1) + ' de ' + it.n, combo: ids.length > 1 ? ids : null,
+          hits: P.hitT.map((ht, hi) => ({ at: t + ht * k, c: m.hits[hi].c, hold: !!m.hold, best: null, sum: 0, cnt: 0, done: false })) });
+        t += T;
+      });
+      if (!M[ids[0]].loop) t += 0.3 * k;
+    }
+  });
+  return { steps, T: t };
+}
+const sesInfo = s => { const tl = timeline(s.items, 1); return { reps: tl.steps.length, min: Math.max(1, Math.round(tl.T / 60)), ids: [...new Set(tl.steps.map(x => x.id))] }; };
+
+function disc(d) {
+  const D = DISC[d], ses = SESSIONS.filter(s => s.d === d), mv = MOVES.filter(m => m.d.includes(d));
+  view.innerHTML = `<section class="dband" style="background:${D.c}"><div><a href="#inicio" style="color:#fff;font-weight:600;text-decoration:none">← Inicio</a><h1 style="margin-top:6px">${D.n}</h1><p>${D.sub}</p></div><div class="picto" style="background:rgba(0,0,0,.22);max-width:200px">${pic(mv[Math.min(mv.length - 1, d === 'mt' ? 5 : 0)].id)}</div></section>
+  <section class="sec"><h2>Rutinas guiadas</h2><div class="cards">${ses.map(s => { const inf = sesInfo(s), b = DB.best[s.id]; return `<div class="rcard"><div class="h"><div><b>${s.n}</b><div class="meta"><span>${lvDots(s.lv)}</span><span>${inf.reps} repeticiones</span><span>unos ${inf.min} min</span></div></div><span class="st">${starStr(b ? b.stars : 0)}</span></div><div class="strip">${inf.ids.map(id => `<div class="picto">${pic(id)}</div>`).join('')}</div><div class="row2"><button class="btn" data-s="${s.id}">Jugar</button><button class="addb" data-add="s|${s.id}">+ Añadir</button></div></div>`; }).join('')}</div></section>
+  ${COMBOS[d] ? `<section class="sec"><h2>Sombra libre</h2><div class="shadow"><p style="margin:0">El coach encadena combinaciones al azar y la cámara puntúa cada golpe y tu guardia. Como un round de sombra con alguien que te corrige.</p><div class="row"><span>Duración</span>${[1, 2, 3].map(n => `<button class="chip" data-dur="${n}" aria-pressed="${n === 2}">${n} min</button>`).join('')}</div><div class="row"><span>Combinaciones</span><button class="chip" data-cl="1" aria-pressed="true">Cortas</button><button class="chip" data-cl="3" aria-pressed="false">Todas</button></div><div class="row2"><button class="btn" id="goShadow">Empezar sombra</button><button class="addb" data-add="sh|${d}">+ Añadir a mi entrenamiento</button></div></div></section>` : ''}
+  <section class="sec"><h2>Técnicas</h2><div class="tgrid">${mv.map(tcard).join('')}</div></section>`;
+  view.querySelectorAll('[data-s]').forEach(b => b.onclick = () => playSession(SESSIONS.find(s => s.id === b.dataset.s)));
+  bindAdds(view);
+  let dur = 2, cl = 1;
+  view.querySelectorAll('[data-dur]').forEach(b => b.onclick = () => { dur = +b.dataset.dur; view.querySelectorAll('[data-dur]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  view.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => { cl = +b.dataset.cl; view.querySelectorAll('[data-cl]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  const gs = $('#goShadow'); if (gs) gs.onclick = () => {
+    const items = shadowItems(d, dur, cl !== 1);
+    play({ id: 'shadow-' + d, title: 'Sombra libre', sub: DISC[d].n + ', ' + dur + ' min', disc: d, items, shadow: 1 });
+  };
+}
+const tcard = m => `<a class="tcard" href="#t/${m.id}"><div class="picto">${pic(m.id)}${m.num ? `<span class="tag">${m.num}</span>` : ''}</div><b>${m.n}</b><span>${lvDots(m.lv)} ${DB.mast[m.id] ? Math.round(DB.mast[m.id].best * 100) + ' % mejor' : m.nocam ? 'Guía' : 'Sin jugar'}</span></a>`;
+
+function techs(f) {
+  view.innerHTML = `<section class="sec" style="margin-top:20px"><h1>Técnicas</h1><div class="filters"><a class="chip" href="#tecnicas" role="button" aria-pressed="${!f}" style="text-decoration:none;display:inline-flex;align-items:center;border:1.5px solid var(--line)">Todas</a>${Object.entries(DISC).map(([k, d]) => `<a class="chip" href="#tecnicas/${k}" aria-pressed="${f === k}" style="text-decoration:none;display:inline-flex;align-items:center;border:1.5px solid var(--line)">${d.n}</a>`).join('')}</div><div class="tgrid">${MOVES.filter(m => !f || m.d.includes(f)).map(tcard).join('')}</div></section>`;
+  view.querySelectorAll('.filters a[aria-pressed=true]').forEach(a => { a.style.background = 'var(--ink)'; a.style.color = 'var(--bg)'; });
+}
+
+// ---------- tutorial ----------
+let metroT = null;
+function stopMetro() { clearInterval(metroT); metroT = null; }
+function tut(id) {
+  const m = M[id], P = prep(m), d = m.d[0], phases = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
+  const crit = [...new Set((m.hits || []).flatMap(h => h.c.map(c => c.m)))];
+  view.innerHTML = `<div class="tut"><div class="left"><div class="stage" id="ts"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div class="callout" id="tc">${phases[0][0]}<small>${m.num && (d === 'mt' || d === 'kb') ? 'Golpe ' + m.num : DISC[d].n}</small></div><div class="cueflash" id="tcf"></div></div>
+    <div class="ctl"><button class="btn voicebtn" id="tv">Escuchar al coach</button><button class="chip" id="tp" aria-pressed="false">Pausa</button>${[0.25, 0.5, 1].map(s => `<button class="chip" data-sp="${s}" aria-pressed="${s === 0.5}">${s === 1 ? 'Normal' : s === 0.5 ? 'Lento' : 'Muy lento'}</button>`).join('')}</div>
+    <div class="phases">${phases.map(([n, i]) => `<button data-ph="${i}">${n}</button>`).join('')}</div></div>
+  <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>
+    <p class="vhint">Toca <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
+    <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>
+    ${m.nocam ? `<div class="metro"><b>Metrónomo de cadencia</b><label for="spm">Pasos por minuto: <span class="num" id="spmV"></span></label><input type="range" id="spm" min="${id === 'walk' ? 100 : 150}" max="${id === 'walk' ? 140 : 190}" step="2" value="${id === 'walk' ? 120 : 170}"><button class="chip" id="spmGo" aria-pressed="false">Sonar pasos</button><span style="font-size:14px;color:var(--mute)">El coach se mueve a la misma cadencia. Practica en una caminadora o en un tramo plano.</span></div>`
+      : `<h3>Lo que mide la cámara</h3><ul class="cam">${crit.map(x => `<li><i></i>${x}</li>`).join('')}</ul><p style="font-size:14px;color:var(--mute)">Se compara el ángulo de tus articulaciones con el del coach en el momento del impacto. Guardia ${DB.set.stance === 's' ? 'zurda' : 'diestra'}: cámbiala en Progreso.</p>
+    <div class="sticky-cta"><button class="btn" id="tGo">Practicar: ${m.hold ? 3 : 8} repeticiones</button></div>`}
+  </div></div>`;
+  bindAdds(view);
+  const g = initStage($('#ts svg'), d); let t = 0, sp = 0.5, playing = true, k = 1;
+  VO.init().then(() => { if (!VO.meta(id)) { $('#tv').hidden = true; const vh = view.querySelector('.vhint'); if (vh) vh.hidden = true; } });
+  $('#tp').onclick = e => { playing = !playing; e.target.textContent = playing ? 'Pausa' : 'Seguir'; e.target.setAttribute('aria-pressed', !playing); };
+  view.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { sp = +b.dataset.sp; view.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  view.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { t = P.times[+b.dataset.ph]; playing = false; $('#tp').textContent = 'Seguir'; });
+  const tg = $('#tGo'); if (tg) tg.onclick = () => play({ id: 'tec-' + id, title: m.n, sub: 'Práctica de técnica', disc: d, items: [{ m: id, n: m.hold ? 3 : 8 }] });
+  if (m.nocam) {
+    const r = $('#spm'), upd = () => { $('#spmV').textContent = r.value; k = (120 / +r.value) / P.T; if (metroT) { stopMetro(); startM(); } };
+    const startM = () => { ensureAudio(); metroT = setInterval(() => tone(1200, 0.05, 'square', 0.12), 60000 / +r.value); };
+    r.oninput = upd; upd(); sp = 1; view.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', x.dataset.sp === '1'));
+    $('#spmGo').onclick = e => { if (metroT) { stopMetro(); e.target.setAttribute('aria-pressed', 'false'); } else { startM(); e.target.setAttribute('aria-pressed', 'true'); } };
+  }
+  let lastPh = -1, guide = null, lastCue = -1;
+  const tv = $('#tv'), cueTxt = ({ jab: 'UNO', cross: 'DOS', hook: 'TRES', upper: 'SEIS' })[id] || (m.d.includes('ca') || ['jumpsquat', 'hinge', 'sybreathsq', 'sybreathpu'].includes(id) ? '¡ABAJO!' : '¡YA!');
+  tv.onclick = async () => {
+    if (guide) { VO.stop(); guide = null; tv.textContent = 'Escuchar al coach'; return; }
+    ensureAudio(); tv.textContent = 'Cargando voz…'; await VO.init();
+    const md = VO.meta(id), c = md ? await VO.play(id) : null;
+    if (!c) { tv.textContent = 'Voz no disponible'; return; }
+    guide = { c, cues: md.cues || [] }; lastCue = -1; playing = true; $('#tp').textContent = 'Pausa'; tv.textContent = 'Detener voz';
+  };
+  animate(dt => {
+    if (guide && VO.playing() !== guide.c) { guide = null; tv.textContent = 'Escuchar al coach'; }
+    if (guide) {
+      const at = VO.now() - guide.c.t0, cues = guide.cues, H = P.hitT.length ? P.hitT : [P.T * 0.45];
+      let i = -1; for (let j = 0; j < cues.length; j++) if (at >= cues[j] - 0.45) i = j;
+      if (i < 0) { t += dt * (m.nocam ? 1 / k : 0.5); if (t > P.T + (m.loop ? 0 : 0.5)) t = m.loop ? t - P.T : 0; }
+      else {
+        const c = cues[i], gap = (cues[i + 1] ?? c + P.T) - c, kk = Math.min(1, gap / (P.T * 0.9)); t = H[i % H.length] + (at - c) / kk;
+        if (i !== lastCue && at >= c) { lastCue = i; const f = $('#tcf'); f.textContent = cueTxt; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
+      }
+    } else if (playing) { t += dt * sp / (m.nocam ? k : 1); if (t > P.T + (m.loop ? 0 : 0.5)) t = m.loop ? t - P.T : 0; }
+    const tt = Math.min(t, P.T); drawCoach(g, m, tt);
+    const ph = phaseAt(m, tt); if (ph !== lastPh) { lastPh = ph; $('#tc').firstChild.textContent = m.f[ph].n; view.querySelectorAll('[data-ph]').forEach(b => b.classList.toggle('on', +b.dataset.ph === ph)); }
+  });
+}
+
+// ---------- progreso ----------
+function prog() {
+  const s = weekStats(), last = DB.hist.slice(-14), mv = MOVES.filter(m => DB.mast[m.id]).sort((a, b) => DB.mast[b.id].best - DB.mast[a.id].best);
+  const opt = (k, v, l) => `<button class="chip" data-k="${k}" data-v="${v}" aria-pressed="${String(DB.set[k]) === String(v)}">${l}</button>`;
+  view.innerHTML = `<section class="sec prog" style="margin-top:20px"><h1>Progreso</h1>
+    <div class="kpis" style="margin-top:14px"><div><b>${DB.hist.length}</b><span>sesiones en total</span></div><div><b>${s.wk}</b><span>en los últimos 7 días</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas</span></div></div>
+    <h2 style="margin-top:28px">Precisión por sesión</h2>${last.length ? `<div class="bars">${last.map(x => `<div style="height:${Math.max(3, Math.round((x.avg || 0) * 100))}%;background:${DISC[x.d]?.c || 'var(--red)'}" title="${x.n}"><span>${x.cam ? Math.round((x.avg || 0) * 100) : '—'}</span></div>`).join('')}</div><p style="font-size:14px;color:var(--mute)">Porcentaje medio de acierto técnico de tus últimas ${last.length} sesiones, coloreado por disciplina.</p>` : '<p class="empty">Aquí verás tu precisión cuando termines una sesión con cámara.</p>'}
+    <h2 style="margin-top:28px">Dominio de técnicas</h2>${mv.length ? `<div class="mast">${mv.map(m => `<a class="r" href="#t/${m.id}" style="text-decoration:none"><div class="picto">${pic(m.id)}</div><div><b>${m.n}</b><div class="bar"><i style="width:${Math.round(DB.mast[m.id].best * 100)}%"></i></div></div><span class="num" style="text-align:right;font-size:20px">${Math.round(DB.mast[m.id].best * 100)} %</span></a>`).join('')}</div>` : '<p class="empty">Cada técnica que practiques con cámara aparecerá aquí con tu mejor porcentaje.</p>'}
+    <h2 style="margin-top:28px">Historial</h2>${DB.hist.length ? `<div style="overflow-x:auto"><table class="hist"><thead><tr><th>Fecha</th><th>Sesión</th><th class="r">Puntos</th><th class="r">Estrellas</th></tr></thead><tbody>${DB.hist.slice(-20).reverse().map(x => `<tr><td class="num">${new Date(x.ts).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</td><td>${x.n}</td><td class="r num">${x.cam ? x.score : '—'}</td><td class="r"><span class="st" style="font-size:15px">${starStr(x.stars || 0)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Sin sesiones todavía.</p>'}
+    <h2 style="margin-top:28px">Ajustes</h2><div class="set">
+      <div class="row"><span>Coach</span>${opt('ch', 'kai', 'Kai')}${opt('ch', 'nia', 'Nia')}</div>
+      <div class="row"><span>Guardia</span>${opt('stance', 'o', 'Diestra (izquierda adelante)')}${opt('stance', 's', 'Zurda')}</div>
+      <div class="row"><span>Cámara</span>${opt('facing', 'user', 'Frontal')}${opt('facing', 'environment', 'Trasera')}</div>
+      <div class="row"><span>Ritmo</span>${opt('speed', 1.35, 'Lento')}${opt('speed', 1, 'Normal')}${opt('speed', 0.8, 'Rápido')}</div>
+      <div class="row"><span>Sonido</span>${opt('snd', true, 'Sí')}${opt('snd', false, 'No')}</div>
+      <div class="row"><span>Voz del coach</span>${opt('voz', true, 'Sí')}${opt('voz', false, 'No')}</div>
+      <div class="row"><span>Instalar</span><span style="width:auto;font-weight:400;color:var(--mute)">En iPhone: Compartir y luego "Añadir a pantalla de inicio". En Android: menú del navegador, "Instalar app".</span></div>
+      <div class="row"><span>Datos</span><button id="wipe">Borrar mi progreso</button></div>
+    </div></section>`;
+  view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; DB.set[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; save(); if (k === 'ch') paintCoachBtn(); prog(); });
+  $('#wipe').onclick = e => { if (e.target.dataset.sure) { DB.hist = []; DB.best = {}; DB.mast = {}; save(); prog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Toca otra vez para confirmar'; e.target.style.borderColor = 'var(--red)'; } };
+}
+
+// ---------- juego ----------
+const PL = {}; const cv = $('#cv'), ctx = cv.getContext('2d'), vid = $('#vid');
+const LAG = 0.15;
+function playSession(s) { play({ id: s.id, title: s.n, sub: DISC[s.d].n, disc: s.d, items: s.items }); }
+function setStat(id, cls, txt) { const e = $(id); e.className = 'stat ' + cls; e.querySelector('span').textContent = txt; }
+function play(cfg) {
+  stopAnim(); stopMetro(); ensureAudio(); VO.init().then(() => VO.loadCallouts());
+  cfg.items = cfg.items.map(it => it.rest || it.d ? it : { ...it, d: cfg.disc });
+  const tl = timeline(cfg.items, DB.set.speed, cfg.shadow);
+  Object.assign(PL, { lastMod: null, cfg, tl, si: 0, ct: 0, run: false, paused: false, score: 0, combo: 0, mult: 1, res: [], cam: false, rec: null, recOn: false, q: null, announced: -1, t0: 0, pauseAt: 0, ready: false, overlay: '' });
+  $('#play').hidden = false; document.body.style.overflow = 'hidden';
+  $('#pName').firstChild.textContent = cfg.title; $('#pSub').textContent = cfg.sub;
+  PL.g = initStage($('#pSvg'), cfg.disc); renderTrack(); $('#hScore').textContent = '0'; $('#hCombo').textContent = 'x1'; $('#fb').innerHTML = ''; $('#pBar').style.width = '0';
+  $('#gate').hidden = false; $('#gGo').textContent = 'Activar cámara'; $('#gRec').checked = false; $('#pPause').textContent = 'Pausa'; $('#pRec').setAttribute('aria-pressed', 'false');
+  setStat('#sCam', '', 'Cámara apagada'); setStat('#sPose', '', 'Detector de postura sin cargar'); setStat('#sBody', '', 'Esperando verte de cuerpo entero');
+  cancelAnimationFrame(PL.raf); PL.raf = requestAnimationFrame(tick);
+}
+async function enableCam() {
+  try { await TR.startCam(vid, DB.set.facing); setStat('#sCam', 'ok', 'Cámara activa'); }
+  catch (e) { setStat('#sCam', 'bad', e && e.name === 'NotAllowedError' ? 'Permiso de cámara denegado: actívalo en el navegador' : 'No se pudo abrir la cámara'); return false; }
+  setStat('#sPose', 'wait', 'Cargando detector de postura (unos segundos la primera vez)');
+  try { await TR.loadPose(); setStat('#sPose', 'ok', 'Detector de postura listo'); PL.cam = true; }
+  catch (e) { setStat('#sPose', 'bad', 'No se pudo cargar el detector: se practicará sin puntuación'); PL.cam = false; }
+  return true;
+}
+$('#gGo').onclick = async () => {
+  ensureAudio();
+  if (!PL.ready) { $('#gGo').disabled = true; const ok = await enableCam(); $('#gGo').disabled = false; if (ok) { PL.ready = true; $('#gGo').textContent = '¡Empezar!'; } return; }
+  PL.recOn = $('#gRec').checked; countdown();
+};
+$('#gNo').onclick = () => { ensureAudio(); TR.stopCam(); PL.cam = false; countdown(); };
+function countdown() {
+  $('#gate').hidden = true; let n = 3; const c = $('#count');
+  const step = () => { if (n > 0) { c.textContent = n; tone(660, 0.12, 'square', 0.15); if (DB.set.voz) VO.callout('n' + n); n--; setTimeout(step, 750); } else { c.textContent = '¡Ya!'; tone(990, 0.25, 'square', 0.2); if (DB.set.voz) VO.callout('fight'); setTimeout(() => { c.textContent = ''; }, 500); start(); } };
+  step();
+}
+function start() {
+  PL.run = true; PL.t0 = performance.now();
+  if (PL.recOn && PL.cam) startRec();
+}
+function startRec() { if (PL.rec) return; PL.rec = TR.makeRecorder(cv); if (PL.rec) { PL.rec.start(); $('#pRec').setAttribute('aria-pressed', 'true'); } }
+function renderTrack() {
+  const st = PL.tl.steps; $('#track').innerHTML = st.slice(PL.si, PL.si + 4).map((s, i) => s.rest ? `<div class="picto rest${i === 0 && PL.run ? ' now' : ''}"><span>Pausa</span></div>` : `<div class="picto${i === 0 && PL.run ? ' now' : ''}">${pic(s.id)}</div>`).join('');
+}
+function resize() { const r = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+function popGrade(g, msg) {
+  const e = $('#grade'); e.className = 'grade ' + g[2]; e.textContent = g[0]; void e.offsetWidth; e.classList.add('show');
+  $('#fb').innerHTML = msg ? `<span>${msg}</span>` : ''; SFX[g[2]]?.(); if (DB.set.voz) VO.callout(g[2] === 'f' ? 'again' : g[2]); PL.overlay = g[0]; PL.overlayT = performance.now();
+}
+function finalize(h, s) {
+  h.done = true;
+  if (!PL.cam) { PL.res.push({ id: s.id, s: null }); return; }
+  let sc = h.hold ? (h.cnt ? h.sum / h.cnt : null) : (h.best ? h.best.s : null), msg;
+  if (sc == null) { sc = 0; msg = 'No te veo bien: entra de cuerpo entero en el cuadro'; }
+  else { const w = h.hold ? h.last?.worst : h.best.worst; msg = sc < 0.85 && w ? w.m : ''; }
+  const g = TR.grade(sc);
+  PL.combo = g[2] === 'p' || g[2] === 'b' ? PL.combo + 1 : 0;
+  PL.mult = PL.combo >= 8 ? 3 : PL.combo >= 5 ? 2 : PL.combo >= 3 ? 1.5 : 1;
+  PL.score += Math.round(g[1] * PL.mult);
+  $('#hScore').textContent = PL.score; $('#hCombo').textContent = 'x' + PL.mult;
+  PL.res.push({ id: s.id, s: sc, g: g[2], msg });
+  popGrade(g, msg);
+}
+function voice(key, txt) { if (!DB.set.voz) return; if (!VO.callout(key)) say(txt); }
+function announceMod(mod) {
+  const last = mod.i === mod.n - 1 && mod.n > 2;
+  voice(last ? 'last' : 'd_' + mod.d, last ? 'Último módulo' : 'Ahora, ' + DISC[mod.d].n);
+}
+function modFlash(mod) {
+  const e = $('#mf'); if (!e) return;
+  e.innerHTML = `<small>Módulo ${mod.i + 1} de ${mod.n} · ${DISC[mod.d].n}</small>${esc(mod.name)}`; e.style.background = DISC[mod.d].c;
+  e.classList.remove('show'); void e.offsetWidth; e.classList.add('show');
+}
+function tick(now) {
+  if ($('#play').hidden) return;
+  PL.raf = requestAnimationFrame(tick); resize();
+  const live = TR.camOn(); let lms = null;
+  if (live && PL.cam !== null) lms = TR.detect(vid, now);
+  if (PL.run && !PL.paused) PL.ct = (now - PL.t0) / 1000;
+  const steps = PL.tl.steps, ct = PL.ct;
+  if (PL.run) while (PL.si < steps.length - 1 && ct >= steps[PL.si + 1].t0) PL.si++;
+  const st = steps[PL.si], lt = PL.run ? (ct - st.t0) / st.k : 0;
+  if (st.d && st.d !== PL.g.dataset.disc) PL.g = initStage($('#pSvg'), st.d);
+  drawCoach(PL.g, st.m, st.rest ? 0 : Math.max(0, Math.min(lt, prep(st.m).T)));
+  if (PL.run && PL.announced !== PL.si) {
+    PL.announced = PL.si; const prev = steps[PL.si - 1];
+    if (st.mod && st.mod !== PL.lastMod && !st.rest) { PL.lastMod = st.mod; modFlash(st.mod); }
+    if (st.rest) { $('#pName').firstChild.textContent = 'Descanso'; renderTrack(); voice('rest', 'Descanso'); PL.nextAnn = false; }
+    else {
+      $('#pName').firstChild.textContent = st.m.n; $('#pSub').textContent = st.lab; renderTrack();
+      const same = st.m.loop && prev && prev.id === st.id && !prev.rest;
+      const newMod = st.mod && st.mod.i > 0 && prev && !prev.rest && prev.mod !== st.mod;
+      if (st.m.loop) tone(1200, 0.05, 'square', 0.1);
+      if (newMod) announceMod(st.mod);
+      else if (!same && (!st.combo || st.combo[0] === st.id)) voice(st.id, st.combo ? st.combo.map(x => M[x].n).join(', ') : st.m.n);
+    }
+  }
+  if (PL.run && st.rest && st.mod && !PL.nextAnn && st.t0 + st.T - ct <= 2.3) { PL.nextAnn = true; announceMod(st.mod); }
+  if (PL.run && st.rest) $('#pSub').textContent = `Sigue: ${st.mod ? st.mod.name : st.m.n} · ${Math.max(0, Math.ceil(st.t0 + st.T - ct))} s`;
+  if (PL.run && !PL.paused) {
+    const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, south = DB.set.stance === 's'; let q = null;
+    for (let i = Math.max(0, PL.si - 2); i <= Math.min(steps.length - 1, PL.si + 1); i++) {
+      const s = steps[i];
+      for (const h of s.hits) {
+        if (h.done) continue;
+        if (!h.beat && ct >= h.at) { h.beat = true; kick(); }
+        if (h.hold) {
+          const a = s.t0 + 0.6 * s.k, b = s.t0 + s.T - 0.3;
+          if (ct >= a && ct <= b) { if (lms) { const r = TR.scoreFrame(lms, h.c, vw, vh, south); if (r) { h.sum += r.s; h.cnt++; h.last = r; q = r.s; } } }
+          else if (ct > b) finalize(h, s);
+        } else {
+          const c0 = h.at + LAG, hw = (s.m.d.includes('ca') || s.m.d.includes('fu') ? 0.6 : 0.45) * Math.max(1, s.k);
+          if (Math.abs(ct - c0) <= hw) { if (lms) { const r = TR.scoreFrame(lms, h.c, vw, vh, south); if (r) { q = r.s; if (!h.best || r.s > h.best.s) h.best = r; } } }
+          else if (ct > c0 + hw) finalize(h, s);
+        }
+      }
+    }
+    PL.q = q;
+    $('#pBar').style.width = Math.min(100, (ct / PL.tl.T) * 100) + '%';
+    if (ct > PL.tl.T + 0.8) { finish(); return; }
+  }
+  if (live) {
+    TR.drawCam(ctx, vid, lms, DB.set.facing === 'user', PL.q);
+    if (!PL.run) { const v = TR.bodyVisible(lms); if (v > 0.6) setStat('#sBody', 'ok', 'Te veo de cuerpo entero'); else if (lms) setStat('#sBody', 'wait', 'Aléjate un poco: necesito verte de pies a cabeza'); }
+    if (PL.rec) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, cv.width, 54 * (cv.width / 600)); ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(28 * cv.width / 600)}px Barlow, sans-serif`; ctx.fillText(`${PL.cfg.title}   ${PL.score} pts   ${st.m.n}${PL.overlay && now - PL.overlayT < 700 ? '   ' + PL.overlay : ''}`, 12, 38 * (cv.width / 600)); ctx.restore(); }
+  } else {
+    ctx.fillStyle = '#16131b'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#8f8899'; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(cv.width / 26)}px Barlow, sans-serif`;
+    ctx.fillText(PL.run ? 'Modo práctica: sigue al coach' : 'Cámara apagada', cv.width / 2, cv.height / 2); ctx.textAlign = 'start';
+  }
+}
+$('#pPause').onclick = () => { if (!PL.run) return; if (PL.paused) { PL.t0 += performance.now() - PL.pauseAt; PL.paused = false; $('#pPause').textContent = 'Pausa'; } else { PL.paused = true; PL.pauseAt = performance.now(); $('#pPause').textContent = 'Seguir'; } };
+$('#pRec').onclick = async () => { if (!TR.camOn()) { $('#fb').innerHTML = '<span>Activa la cámara para grabar</span>'; return; } if (PL.rec) return; if (PL.run) startRec(); else { $('#gRec').checked = !$('#gRec').checked; $('#pRec').setAttribute('aria-pressed', $('#gRec').checked); } };
+$('#pFlip').onclick = async () => { DB.set.facing = DB.set.facing === 'user' ? 'environment' : 'user'; save(); if (TR.camOn()) { try { await TR.startCam(vid, DB.set.facing); } catch (e) { setStat('#sCam', 'bad', 'No se pudo cambiar de cámara'); } } };
+$('#pX').onclick = async () => { closePlay(); if (PL.rec) { try { await PL.rec.stop(); } catch (e) {} PL.rec = null; } };
+function closePlay() { PL.run = false; cancelAnimationFrame(PL.raf); TR.stopCam(); $('#play').hidden = true; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) {} route(); }
+
+async function finish() {
+  PL.run = false; cancelAnimationFrame(PL.raf);
+  let blob = null; if (PL.rec) { try { blob = await PL.rec.stop(); } catch (e) {} PL.rec = null; }
+  TR.stopCam(); $('#play').hidden = true; if (DB.set.voz) VO.callout('end');
+  const scored = PL.res.filter(r => r.s != null), avg = scored.length ? scored.reduce((a, r) => a + r.s, 0) / scored.length : 0, stars = PL.cam ? TR.stars(avg) : 0;
+  const cnt = { p: 0, b: 0, o: 0, f: 0 }; scored.forEach(r => cnt[r.g]++);
+  const per = {}; PL.res.forEach(r => { const o = per[r.id] || (per[r.id] = { n: 0, sum: 0, k: 0, msgs: {} }); o.n++; if (r.s != null) { o.sum += r.s; o.k++; if (r.msg) o.msgs[r.msg] = (o.msgs[r.msg] || 0) + 1; } });
+  const c = PL.cfg;
+  DB.hist.push({ ts: Date.now(), id: c.id, n: c.title, d: c.disc, score: PL.score, avg: PL.cam ? avg : 0, stars, reps: PL.res.length, cam: PL.cam });
+  if (PL.cam) {
+    if (!DB.best[c.id] || PL.score > DB.best[c.id].score) DB.best[c.id] = { score: PL.score, stars };
+    Object.entries(per).forEach(([id, o]) => { if (!o.k) return; const a = o.sum / o.k, mm = DB.mast[id] || { best: 0, n: 0 }; DB.mast[id] = { best: Math.max(mm.best, a), last: a, n: mm.n + o.n }; });
+  }
+  save();
+  const url = blob ? URL.createObjectURL(blob) : null, ext = blob && /mp4/.test(blob.type) ? 'mp4' : 'webm';
+  const lead = Object.keys(per)[0] || (PL.tl.steps.find(x => !x.rest) || PL.tl.steps[0]).id;
+  $('#resIn').innerHTML = `<div class="big"><div class="picto">${pic(lead)}</div><div><p style="margin:0;color:var(--mute);font-weight:600">${c.title}, ${c.sub}</p><div class="score">${PL.cam ? PL.score : PL.res.length}<span style="font-size:22px;margin-left:6px">${PL.cam ? 'puntos' : 'repeticiones'}</span></div>${PL.cam ? `<div class="stars" aria-label="${stars} de 5 estrellas">${starStr(stars)}</div><p style="margin:4px 0 0">Precisión técnica media: <b class="num">${Math.round(avg * 100)} %</b></p>` : '<p style="margin:4px 0 0">Sesión sin cámara: no hay puntuación, pero cuenta para tu racha.</p>'}</div></div>
+    ${PL.cam ? `<div class="counts"><div style="background:#35e0ff"><b>${cnt.p}</b><span>Perfecto</span></div><div style="background:#f5b82e"><b>${cnt.b}</b><span>Bien</span></div><div style="background:#ff9a3d"><b>${cnt.o}</b><span>OK</span></div><div style="background:#ff6b5f"><b>${cnt.f}</b><span>Fallo</span></div></div>` : ''}
+    <h2>Por técnica</h2><div class="per">${Object.entries(per).map(([id, o]) => { const tip = Object.entries(o.msgs).sort((a, b) => b[1] - a[1])[0]; return `<a class="r" href="#t/${id}" style="text-decoration:none"><div class="picto">${pic(id)}</div><div><b>${M[id].n}</b><small>${o.k ? (tip ? 'A corregir: ' + tip[0] : 'Técnica limpia en todas las repeticiones') : o.n + ' repeticiones'}</small></div><span class="num" style="text-align:right;font-size:22px">${o.k ? Math.round(o.sum / o.k * 100) + ' %' : '—'}</span></a>`; }).join('')}</div>
+    ${url ? `<h2>Tu video</h2><video src="${url}" controls playsinline></video><div class="row"><a class="btn alt" href="${url}" download="martiall-${new Date().toISOString().slice(0, 10)}.${ext}">Descargar video</a>${navigator.canShare ? '<button id="share">Compartir</button>' : ''}</div>` : ''}
+    <div class="row"><button class="btn" id="again">Repetir</button><button id="back">Volver</button></div>`;
+  $('#res').hidden = false; $('#res').scrollTop = 0; document.body.style.overflow = 'hidden';
+  $('#again').onclick = () => { $('#res').hidden = true; play(c); };
+  $('#back').onclick = () => { $('#res').hidden = true; document.body.style.overflow = ''; if (url) URL.revokeObjectURL(url); route(); };
+  const sh = $('#share'); if (sh) sh.onclick = async () => { try { const f = new File([blob], `martiall.${ext}`, { type: blob.type }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Martiall' }); } catch (e) {} };
+  if (stars >= 4) { SFX.p(); }
+}
+
+$('.brand svg').outerHTML = LOGO; paintCoachBtn(); paintBadge(); VO.init().then(() => { if (location.hash.startsWith('#t/')) route(); }); route();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

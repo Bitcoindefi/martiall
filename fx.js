@@ -1,0 +1,66 @@
+// Capa de detalle de animación: rebote de guardia, respiración, inercia de pelo, sombra en la lona, estela del golpe y estallido de impacto.
+import { prep, poseAt, joints, figure, svgOf, effector, GROUND, ukeAt } from './coach.js';
+
+const ST = new WeakMap();
+const f1 = n => Math.round(n * 10) / 10;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+function idlePose(p, root, m, now, idle) {
+  if (!idle) return { p, root };
+  const fight = m.d.includes('mt') || m.d.includes('kb');
+  if (fight) {
+    const b = Math.sin(now * 2 * Math.PI * 1.7), b2 = Math.sin(now * 2 * Math.PI * 1.7 + 0.9);
+    return { root: [root[0] + b2 * 0.8, root[1] + Math.abs(b) * -2.2], p: { ...p, t: p.t + b * 1.2, h: p.h + b2 * 1.5,
+      aF: [p.aF[0] + b * 3, p.aF[1] - b * 3, ...p.aF.slice(2)], aN: [p.aN[0] - b2 * 2, p.aN[1] + b2 * 2, ...p.aN.slice(2)],
+      lF: [p.lF[0] + b * 1.5, p.lF[1] - b * 1.5, ...p.lF.slice(2)], lN: [p.lN[0] - b * 1.2, p.lN[1] + b * 1.2, ...p.lN.slice(2)] } };
+  }
+  const br = Math.sin(now * 2 * Math.PI * 0.35);
+  return { root: [root[0], root[1] + br * 0.8], p: { ...p, t: p.t + br * 0.8, h: p.h + br * 0.6 } };
+}
+
+function star(cx, cy, r, n = 8) {
+  const a = []; for (let i = 0; i < n * 2; i++) { const t = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.42 : r; a.push(f1(cx + Math.cos(t) * rr) + ',' + f1(cy + Math.sin(t) * rr)); }
+  return a.join(' ');
+}
+
+// Devuelve el SVG del coach con todos los detalles para el instante t (segundos de la técnica).
+export function renderCoach(stage, m, t, ch, opts, extra = {}) {
+  const P = prep(m), tt = clamp(t, 0, P.T), now = performance.now() / 1000;
+  const lastGuard = m.f[m.f.length - 1].p === m.f[0].p ? P.times[m.f.length - 2] : P.T;
+  const idle = extra.idle || t >= P.T - 0.02 || (tt >= lastGuard && !m.loop) || (P.T > 0 && tt <= 0.001);
+  const base = poseAt(m, tt), ip = idlePose(base.p, base.root, m, now, idle && !m.hold);
+  const J = joints(ip.p, ip.root);
+  // inercia del pelo y de la cinta: reacciona a la velocidad de la cabeza y de la cadera
+  const s = ST.get(stage) || { h: J.h, x: J.hc[0], y: J.hc[1], sw: 0, last: now };
+  const dt = Math.max(0.008, Math.min(0.1, now - s.last));
+  const vh = (J.h - s.h) / dt, vx = (J.hc[0] - s.x) / dt, vy = (J.hc[1] - s.y) / dt;
+  const target = clamp(-vh * 0.12 + vx * 0.35 - vy * 0.15, -38, 38);
+  s.sw += (target - s.sw) * Math.min(1, dt * 7); s.h = J.h; s.x = J.hc[0]; s.y = J.hc[1]; s.last = now; ST.set(stage, s);
+
+  let out = '';
+  // sombra en la lona: se encoge cuando el coach despega del suelo
+  const footY = Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1]);
+  const air = clamp((GROUND - 3 - footY) / 60, 0, 1), cx = (J.hip[0] * 2 + J.lN.a[0] + J.lF.a[0]) / 4;
+  const span = Math.abs(J.lN.a[0] - J.lF.a[0]) + 40;
+  out += `<ellipse cx="${f1(cx)}" cy="${GROUND - 1}" rx="${f1(Math.min(120, span) * (1 - air * 0.5) / 2 + 8)}" ry="${f1(5 * (1 - air * 0.4))}" fill="rgba(8,10,40,${f1(0.28 * (1 - air * 0.6) * 100) / 100})"/>`;
+  // estela del golpe: puntos previos del efector, solo cuando se mueve rápido
+  if (m.fx && !idle) {
+    const pts = []; for (let i = 0; i < 7; i++) { const q = poseAt(m, Math.max(0, tt - i * 0.024)); pts.push(effector(joints(q.p, q.root), m.fx)); }
+    const len = pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+    if (len > 14) for (let i = 0; i < pts.length - 1; i++) {
+      const k = 1 - i / (pts.length - 1);
+      out += `<line x1="${f1(pts[i][0])}" y1="${f1(pts[i][1])}" x2="${f1(pts[i + 1][0])}" y2="${f1(pts[i + 1][1])}" stroke="#fff" stroke-opacity="${f1(k * 0.75 * 100) / 100}" stroke-width="${f1(3 + k * 9)}" stroke-linecap="round"/>`;
+    }
+  }
+  const U = ukeAt(m, tt);
+  if (U) { const JU = joints(U.p, [0, 0]); out += `<g transform="translate(${f1(U.x)} ${f1(U.y)}) scale(-1 1)" opacity=".62">${svgOf(figure(JU, ch === 'kai' ? 'nia' : 'kai', opts), { shadow: 'rgba(40,10,30,.18)' })}</g>`; }
+  out += svgOf(figure(J, ch, { ...opts, sway: s.sw }), { shadow: 'rgba(40,10,30,.22)' });
+  // estallido de papel en el instante del impacto
+  if (m.fx && !m.hold) (P.hitT || []).forEach(ht => {
+    const d = tt - ht; if (d < -0.02 || d > 0.2) return;
+    const q = poseAt(m, ht), e = effector(joints(q.p, q.root), m.fx), k = clamp(d / 0.2, 0, 1), r = 10 + k * 16;
+    out += `<polygon points="${star(e[0], e[1], r)}" fill="#f5b82e" fill-opacity="${f1((1 - k) * 100) / 100}"/><polygon points="${star(e[0], e[1], r * 0.55, 6)}" fill="#fff" fill-opacity="${f1((1 - k) * 100) / 100}"/>`;
+    for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4, dd = 12 + k * 26, px = e[0] + Math.cos(a) * dd, py = e[1] + Math.sin(a) * dd; out += `<polygon points="${f1(px)},${f1(py - 3)} ${f1(px + 3)},${f1(py + 2)} ${f1(px - 3)},${f1(py + 2)}" fill="${i % 2 ? '#e63b2e' : '#fff'}" fill-opacity="${f1((1 - k) * 100) / 100}"/>`; }
+  });
+  return out;
+}
