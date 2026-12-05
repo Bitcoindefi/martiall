@@ -1,7 +1,7 @@
 // Nuevas disciplinas: karate, judo, krav maga y systema. Se suman a la biblioteca de moves.js.
 import { MOVES, M, DISC, SESSIONS, COMBOS, GUARD, STAND } from './moves.js';
 const P = (b, o = {}) => ({ ...b, ...o });
-import { duo, body } from './duo.js';
+import { duo, body, armTo as reach } from './duo.js';
 
 const ZK0 = { t: -90, h: -90, aF: [15, 5], aN: [120, -10], lF: [40, 95, 0], lN: [125, 125, 5] };
 const ZK1 = P(ZK0, { t: -88, aN: [2, 2], aF: [120, -10] });
@@ -373,6 +373,62 @@ NEW.push(
     src: 'China Hand (Peter Kwok), 8 Basic Stances of Shaolin: Rooster' }
 );
 
+
+// ---------- Yoga: saludo al sol y posturas básicas (se ven mejor en diagonal o de frente) ----------
+const YA = (b, hx, hy, hx2, hy2) => { const r = b.r, p = { ...b }; p.aN = reach(r, b.t, hx, hy); p.aF = reach(r, b.t, hx2 ?? hx, hy2 ?? hy); return p; };
+const Y_TAD = YA(body({ t: -90, h: -90, hip: [0, -83], fN: [3, 0], fF: [-2, 0] }), 14, -112);
+const Y_UH = body({ t: -95, h: -104, hip: [0, -83], fN: [3, 0], fF: [-2, 0], aN: [-98, -100], aF: [-96, -98] });
+const Y_UT = YA(body({ t: 58, h: 78, hip: [-10, -80], fN: [4, 0], fF: [1, 0] }), 18, -2, 15, -2);
+const Y_AU = YA(body({ t: 10, h: -4, hip: [-8, -82], fN: [4, 0], fF: [1, 0] }), 10, -30, 8, -32);
+const Y_PL = YA(body({ t: -14, h: -18, hip: [-56, -44], lN: [152, 152, 100], lF: [151, 151, 100] }), -2, 0);
+const Y_CH = YA(body({ t: -4, h: -8, hip: [-52, -20], lN: [167, 167, 100], lF: [166, 166, 100] }), -2, 0);
+const Y_CO = YA(body({ t: -40, h: -58, hip: [-48, -10], lN: [177, 179, 182], lF: [176, 178, 182] }), 0, 0);
+const Y_DOG = YA(body({ t: 44, h: 60, hip: [-70, -70], fN: [-118, 0, 0], fF: [-121, 0, 0] }), 0, 0);
+const Y_TAB = YA(body({ t: -2, h: -10, hip: [-52, -46], lN: [90, 180, 180], lF: [91, 180, 180] }), 2, 0);
+const Y_CHILD = YA(body({ t: 5, h: 20, hip: [-46, -20], lN: [26, 184, 184], lF: [27, 184, 184] }), 56, 0);
+const Y_PRONE = YA(body({ t: -2, h: -10, hip: [-50, -8], lN: [178, 180, 182], lF: [177, 179, 182] }), -6, 0);
+const Y_COB = YA(body({ t: -34, h: -56, hip: [-50, -8], lN: [178, 180, 182], lF: [177, 179, 182] }), -2, 0);
+const Y_W1a = body({ t: -90, h: -90, hip: [0, -64], fF: [38, 0], fN: [-52, 0, -20], aN: [110, -30], aF: [108, -30] });
+const Y_W1 = body({ t: -93, h: -102, hip: [2, -60], fF: [42, 0], fN: [-52, 0, -20], aN: [-96, -98], aF: [-94, -96] });
+const Y_TR0 = { ...Y_TAD };
+const Y_TR = { ...body({ t: -90, h: -90, hip: [0, -83], fF: [1, 0], lN: [90, 90, 0], aN: [-94, -92], aF: [-92, -90] }), ab: { lN: [62, -86] } };
+const YOGA_SRC = 'Yoga Journal, guías de postura (Adho Mukha Svanasana, Virabhadrasana I, Vrksasana, Bhujangasana, Balasana, Surya Namaskar A)';
+NEW.push(
+  { id: 'saludo', n: 'Saludo al sol', num: 'SS', d: ['yo'], lv: 1, pl: 'F', fx: null, yaw: 40, sum: 'Surya Namaskar A: una vuelta completa encadenando posturas con la respiración.',
+    f: [{ n: 'De pie, manos al pecho', p: Y_TAD }, { n: 'Inhala: brazos arriba', p: Y_UH, d: 1.1 }, { n: 'Exhala: flexión adelante', p: Y_UT, d: 1.3 }, { n: 'Inhala: media elevación', p: Y_AU, d: 0.9 },
+      { n: 'Exhala: pies atrás, plancha', p: Y_PL, d: 1.1, pl: 'WN' }, { n: 'Baja despacio (chaturanga)', p: Y_CH, d: 0.9, pl: 'WN' }, { n: 'Inhala: cobra', p: Y_CO, d: 1, pl: 'WN' },
+      { n: 'Exhala: perro boca abajo', p: Y_DOG, d: 1.2, pl: 'WN' }, { n: 'Tres respiraciones', p: Y_DOG, d: 2.6, pl: 'WN' }, { n: 'Camina los pies a las manos', p: Y_AU, d: 1.3, pl: 'WN' },
+      { n: 'Exhala: flexión', p: Y_UT, d: 0.9, pl: 'F' }, { n: 'Inhala: sube con los brazos', p: Y_UH, d: 1.3, pl: 'F' }, { n: 'Exhala: manos al pecho', p: Y_TAD, d: 1, pl: 'F' }, G(Y_TAD, 0.6)],
+    hits: [{ f: 7, c: [{ k: 'tilt', min: 30, tol: 30, w: 1.5, m: 'Cadera arriba, forma una V invertida' }, { k: 'ang', p: ['Lh', 'Lk', 'La'], min: 150, tol: 40, w: 1, m: 'Estira las piernas sin bloquear las rodillas' }] }],
+    how: ['De pie, manos juntas al pecho. Inhala y sube los brazos.', 'Exhala y flexiona adelante desde la cadera; inhala a media elevación con la espalda larga.', 'Exhala: pies atrás a plancha y baja despacio. Inhala a cobra.', 'Exhala a perro boca abajo y quédate tres respiraciones. Camina los pies a las manos, sube con los brazos arriba y vuelve a las manos al pecho.'],
+    err: ['Aguantar la respiración.', 'Hundir la zona lumbar en la plancha.', 'Apurar las transiciones.'], src: YOGA_SRC },
+  { id: 'perro', n: 'Perro boca abajo', num: 'PB', d: ['yo'], lv: 1, pl: 'WN', fx: null, yaw: 40, sum: 'Adho Mukha Svanasana: cadera arriba y atrás, una V invertida.',
+    f: [{ n: 'Manos y rodillas', p: Y_TAB }, { n: 'Exhala: sube la cadera', p: Y_DOG, d: 1.4 }, { n: 'Talones hacia el piso, respira', p: Y_DOG, d: 2.4 }, { n: 'Baja las rodillas', p: Y_TAB, d: 1.2 }, G(Y_TAB, 0.6)],
+    hits: [{ f: 2, c: [{ k: 'tilt', min: 30, tol: 30, w: 1.5, m: 'Cadera arriba y atrás' }, { k: 'ang', p: ['Lh', 'Lk', 'La'], min: 145, tol: 40, w: 1, m: 'Estira las piernas; si cuesta, dobla un poco las rodillas' }] }],
+    how: ['Empieza en manos y rodillas, manos al ancho de los hombros.', 'Exhala y levanta la cadera hacia arriba y atrás, formando una V invertida.', 'Espalda larga, talones hacia el piso y cuello relajado; si hace falta, dobla un poco las rodillas.', 'Respira con calma y baja las rodillas al terminar.'],
+    err: ['Redondear la espalda.', 'Cargar el peso en las muñecas.', 'Encoger los hombros hacia las orejas.'], src: YOGA_SRC },
+  { id: 'guerrero', n: 'Guerrero I', num: 'G1', d: ['yo'], lv: 1, pl: 'F', fx: null, yaw: 40, sum: 'Virabhadrasana I: rodilla adelante sobre el tobillo, pierna de atrás firme y brazos arriba.',
+    f: [{ n: 'De pie', p: Y_TAD }, { n: 'Paso largo atrás, manos en la cadera', p: Y_W1a, d: 1.2 }, { n: 'Inhala: brazos arriba', p: Y_W1, d: 1.1 }, { n: 'Sostén y respira', p: Y_W1, d: 2.4 }, { n: 'Exhala: baja los brazos', p: Y_W1a, d: 1 }, { n: 'Vuelve a juntar los pies', p: Y_TAD, d: 1.1 }, G(Y_TAD, 0.5)],
+    hits: [{ f: 3, c: [{ k: 'ang', p: ['Lh', 'Lk', 'La'], max: 125, tol: 35, w: 1.5, m: 'Dobla la rodilla de adelante sobre el tobillo' }, { k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 160, tol: 30, w: 1, m: 'Pierna de atrás firme' }, { k: 'above', p: ['Lw', 'Ls'], v: 0.3, tol: 0.4, w: 1, m: 'Brazos arriba' }] }],
+    how: ['Desde de pie, da un paso largo hacia atrás.', 'Rodilla de adelante doblada sobre el tobillo; pierna de atrás firme con el talón apoyado y el pie un poco hacia afuera.', 'Cadera mirando al frente. Inhala y sube los brazos, con los hombros lejos de las orejas.', 'Sostén unas respiraciones y vuelve con control.'],
+    err: ['Rodilla de adelante pasando la punta del pie.', 'Levantar el talón de atrás.', 'Arquear demasiado la zona lumbar.'], src: YOGA_SRC },
+  { id: 'arbol', n: 'El árbol', num: 'AR', d: ['yo'], lv: 1, pl: 'F', fx: null, yaw: 58, sum: 'Vrksasana: equilibrio en un pie con la planta del otro en el muslo y los brazos arriba.',
+    f: [{ n: 'De pie, manos al pecho', p: Y_TR0 }, { n: 'Planta del pie al muslo y brazos arriba', p: Y_TR, d: 1.3 }, { n: 'Mira un punto fijo y crece', p: Y_TR, d: 2.6 }, { n: 'Baja con control', p: Y_TR0, d: 1.1 }, G(Y_TR0, 0.5)],
+    hits: [{ f: 2, c: [{ k: 'tilt', max: 12, tol: 15, w: 1.5, m: 'Torso erguido y quieto' }, { k: 'above', p: ['Lw', 'Ls'], v: 0.3, tol: 0.4, w: 1, m: 'Brazos arriba' }] }],
+    how: ['Apoya el peso en un pie y mira un punto fijo.', 'Lleva la planta del otro pie al interior del muslo o de la pantorrilla, nunca sobre la rodilla.', 'La rodilla abre hacia el costado; manos juntas arriba, como ramas.', 'Crece hacia el techo, respira y baja con control. Repite del otro lado.'],
+    err: ['Apoyar el pie sobre la rodilla.', 'Sacar la cadera hacia un costado.', 'Aguantar la respiración.'], src: YOGA_SRC },
+  { id: 'cobra', n: 'La cobra', num: 'CO', d: ['yo'], lv: 1, pl: 'WN', fx: null, yaw: 40, sum: 'Bhujangasana: boca abajo, despega el pecho con la cadera apoyada.',
+    f: [{ n: 'Boca abajo, manos bajo los hombros', p: Y_PRONE }, { n: 'Inhala: despega el pecho', p: Y_COB, d: 1.4 }, { n: 'Hombros lejos de las orejas', p: Y_COB, d: 1.8 }, { n: 'Exhala: baja despacio', p: Y_PRONE, d: 1.3 }, G(Y_PRONE, 0.6)],
+    hits: [{ f: 2, c: [{ k: 'tilt', min: 20, tol: 25, w: 1.5, m: 'Despega el pecho del piso' }] }],
+    how: ['Boca abajo, piernas estiradas y empeines en el piso.', 'Manos debajo de los hombros y codos pegados al cuerpo.', 'Inhala y despega el pecho empujando suave con las manos; la cadera sigue apoyada.', 'Hombros lejos de las orejas; exhala y baja despacio.'],
+    err: ['Estirar los brazos del todo y comprimir la zona lumbar.', 'Levantar la cadera del piso.', 'Echar la cabeza muy atrás.'], src: YOGA_SRC },
+  { id: 'nino', n: 'Postura del niño', num: 'PN', d: ['yo'], lv: 1, pl: 'WN', fx: null, yaw: 40, sum: 'Balasana: cadera a los talones y frente al piso, una postura de descanso.',
+    f: [{ n: 'Manos y rodillas', p: Y_TAB }, { n: 'Cadera hacia los talones', p: Y_CHILD, d: 1.6 }, { n: 'Frente al piso, respira hacia la espalda', p: Y_CHILD, d: 2.6 }, { n: 'Vuelve a manos y rodillas', p: Y_TAB, d: 1.4 }, G(Y_TAB, 0.6)],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Lh', 'Lk', 'La'], max: 60, tol: 40, w: 1.5, m: 'Siéntate sobre los talones' }] }],
+    how: ['Desde manos y rodillas, junta los dedos gordos de los pies.', 'Lleva la cadera hacia los talones.', 'Apoya la frente en el piso con los brazos estirados al frente.', 'Suelta los hombros y respira hacia la espalda.'],
+    err: ['Forzar si duelen las rodillas: pon una manta debajo.', 'Tensar el cuello.', 'Despegar la cadera de los talones.'], src: YOGA_SRC }
+);
+
 for (const [id, K, hit] of [['podsechka', PSK, 3], ['backtrip', BTK, 4], ['doubleleg', DLK, 2], ['singleleg', SLK, 2], ['bodylock', BLK, 3], ['sprawl', SPK, 2]]) { const mv = NEW.find(x => x.id === id); mv.f = K.f; mv.uke = K.uke; mv.pl = null; mv.hits[0].f = hit; }
 NEW.forEach(m => { MOVES.push(m); M[m.id] = m; });
 for (const id of ['jab', 'cross', 'hook', 'upper']) M[id].d.push('bx');
@@ -387,6 +443,7 @@ Object.assign(DISC, {
   sy: { n: 'Systema', c: '#7a4b2a', sub: 'Respiración, relajación y movimiento continuo.' },
   bj: { n: 'Jiu-Jitsu', c: '#12805c', sub: 'La base del suelo: escapes de cadera, puente y levantarse con seguridad.' },
   mm: { n: 'MMA', c: '#9b1c3a', sub: 'Golpes, patadas, rodillas y codos combinados con derribos y defensa de derribo.' },
+  yo: { n: 'Yoga', c: '#2a9d8f', sub: 'Saludo al sol y posturas básicas para movilidad, equilibrio y calma.' },
   kf: { n: 'Kung Fu', c: '#b7791f', sub: 'Posturas de Shaolin, patadas y los puños en cadena de Wing Chun.' },
   bx: { n: 'Boxeo', c: '#e11d48', sub: 'Pies, esquivas y combinaciones de puños: la base de todo deporte de golpeo.' },
   wr: { n: 'Wrestling', c: '#c65a12', sub: 'Lucha olímpica: derribos a las piernas y defensa con sprawl.' },
@@ -400,6 +457,7 @@ SESSIONS.push(
   { id: 'sy-1', d: 'sy', n: 'Respira y muévete', lv: 1, items: [{ m: 'sybreathsq', n: 5 }, { m: 'syrelax', n: 8 }, { m: 'sybreathpu', n: 4 }] },
   { id: 'bj-1', d: 'bj', n: 'Base de suelo', lv: 1, items: [{ m: 'shrimp', n: 8 }, { m: 'bridge', n: 8 }, { m: 'techstand', n: 4 }] },
   { id: 'mm-1', d: 'mm', n: 'Golpea y derriba', lv: 1, items: [{ m: 'jab', n: 6 }, { m: 'cross', n: 6 }, { c: ['jab', 'cross'], n: 4 }, { m: 'doubleleg', n: 5 }, { m: 'sprawl', n: 6 }, { c: ['jab', 'cross', 'doubleleg'], n: 3 }] },
+  { id: 'yo-1', d: 'yo', n: 'Yoga para empezar', lv: 1, items: [{ m: 'saludo', n: 2 }, { m: 'perro', n: 3 }, { m: 'guerrero', n: 2 }, { m: 'arbol', n: 2 }, { m: 'cobra', n: 3 }, { m: 'nino', n: 2 }] },
   { id: 'kf-1', d: 'kf', n: 'Kung Fu básico', lv: 1, items: [{ m: 'mabu', n: 8 }, { m: 'gongbu', n: 6 }, { m: 'dengtui', n: 6 }, { m: 'linwan', n: 30 }, { m: 'grulla', n: 3 }] },
   { id: 'bx-1', d: 'bx', n: 'Pies de boxeador', lv: 1, items: [{ m: 'stepdrag', n: 8 }, { m: 'hop', n: 6 }, { m: 'ladder', n: 30 }, { m: 'roll', n: 8 }] },
   { id: 'bx-2', d: 'bx', n: 'Progresión de combos', lv: 2, items: [{ m: 'jab', n: 3 }, { c: ['jab', 'cross'], n: 3 }, { c: ['jab', 'cross', 'jab'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross', 'hook'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross', 'hook', 'upper'], n: 2 }] },

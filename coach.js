@@ -7,13 +7,33 @@ const ad = (a, b) => [a[0] + b[0], a[1] + b[1]];
 const sc = (a, k) => [a[0] * k, a[1] * k];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const LIGHT = [0.55, -0.83];
+// Cámara 2.5D: giro (yaw) alrededor del eje vertical. 0 = de costado, ~35 = diagonal, ~70 = casi de frente.
+export const HW = { sh: 13, hip: 8, torso: 12, head: 8.5 };
+export const VIEW = { yaw: 35 };
+const camOf = yaw => { const r = (yaw ?? VIEW.yaw) * RAD; return { C: Math.cos(r), S: Math.sin(r) }; };
+// Proyecta las articulaciones a la pantalla (para efectos, sombras y objetos). o = { yaw, mir, ox, oy }
+export function screen(J, o = {}) {
+  const { C, S } = camOf(o.yaw), X = (p, z) => { const x = o.mir ? (o.ox || 0) - p[0] : p[0] + (o.ox || 0); return [x * C - z * S, p[1] + (o.oy || 0)]; };
+  const A = a => ({ e: X(a.e, a.ze ?? 0), w: X(a.w, a.zw ?? 0), fa: a.fa }), L = l => ({ k: X(l.k, l.zk ?? 0), a: X(l.a, l.za ?? 0), to: X(l.to, l.zt ?? 0) });
+  return { hip: X(J.hip, 0), sh: X(J.sh, 0), neck: X(J.neck, 0), hc: X(J.hc, 0), t: J.t, h: J.h, aN: A(J.aN), aF: A(J.aF), lN: L(J.lN), lF: L(J.lF) };
+}
 
 export function joints(p, root = [0, 0]) {
   const t = dv(p.t), neck = ad(root, sc(t, LEN.torso)), sh = ad(root, sc(t, LEN.torso - 6));
   const hc = ad(neck, sc(dv(p.h), LEN.neck + LEN.head));
-  const arm = a => { const e = ad(sh, sc(dv(a[0]), LEN.ua * (a[2] ?? 1))); const w = ad(e, sc(dv(a[1]), LEN.fa * (a[3] ?? 1))); return { e, w, fa: a[1] }; };
-  const leg = l => { const k = ad(root, sc(dv(l[0]), LEN.th)); const a = ad(k, sc(dv(l[1]), LEN.sh)); const to = ad(a, sc(dv(l[2] ?? 0), LEN.ft)); return { k, a, to }; };
-  return { hip: root, sh, neck, hc, t: p.t, h: p.h, aN: arm(p.aN), aF: arm(p.aF), lN: leg(p.lN), lF: leg(p.lF) };
+  // ab: abducción (grados) fuera del plano lateral, para posturas de frente (yoga, guardias abiertas).
+  // Un número gira todo el miembro; [a1, a2] gira por separado el segmento de arriba y el de abajo.
+  const AB = p.ab || {};
+  const rot = (v, ab, s) => { if (!ab) return [v[0], v[1], 0]; const r = ab * RAD; return [v[0], v[1] * Math.cos(r), s * v[1] * Math.sin(r)]; };
+  const chain = (O, z0, v1, v2, v3, ab, s) => {
+    const a1 = Array.isArray(ab) ? ab[0] : ab, a2 = Array.isArray(ab) ? ab[1] : ab;
+    const r1 = rot(v1, a1, s), r2 = rot(v2, a2, s), r3 = v3 ? rot(v3, a2, s) : null;
+    const P1 = [O[0] + r1[0], O[1] + r1[1]], z1 = z0 + r1[2], P2 = [P1[0] + r2[0], P1[1] + r2[1]], z2 = z1 + r2[2];
+    return r3 ? [P1, z1, P2, z2, [P2[0] + r3[0], P2[1] + r3[1]], z2 + r3[2]] : [P1, z1, P2, z2];
+  };
+  const arm = (a, s, ab) => { const zs = s * HW.sh, [e, ze, w, zw] = chain(sh, zs, sc(dv(a[0]), LEN.ua * (a[2] ?? 1)), sc(dv(a[1]), LEN.fa * (a[3] ?? 1)), null, ab, s); return { e, w, fa: a[1], ze, zw, zs }; };
+  const leg = (l, s, ab) => { const zh = s * HW.hip, [k, zk, a, za, to, zt] = chain(root, zh, sc(dv(l[0]), LEN.th), sc(dv(l[1]), LEN.sh), sc(dv(l[2] ?? 0), LEN.ft), ab, s); return { k, a, to, zk, za, zt, zh }; };
+  return { hip: root, sh, neck, hc, t: p.t, h: p.h, aN: arm(p.aN, 1, AB.aN), aF: arm(p.aF, -1, AB.aF), lN: leg(p.lN, 1, AB.lN), lF: leg(p.lF, -1, AB.lF) };
 }
 const pt = (J, X) => ({ N: J.lN.a, F: J.lF.a, WN: J.aN.w, WF: J.aF.w })[X];
 export function effector(J, fx) {
@@ -22,11 +42,16 @@ export function effector(J, fx) {
 
 const lerp = (a, b, u) => a + (b - a) * u;
 const lerpArr = (a, b, u, def) => a.map((x, i) => lerp(x ?? def[i], b[i] ?? def[i], u));
+function lerpAb(A, B, u) {
+  if (!A && !B) return undefined; const o = {};
+  for (const k of ['aN', 'aF', 'lN', 'lF']) { const x = A?.[k] ?? 0, y = B?.[k] ?? 0; if (!x && !y) continue; const xa = Array.isArray(x) ? x : [x, x], ya = Array.isArray(y) ? y : [y, y]; o[k] = [lerp(xa[0], ya[0], u), lerp(xa[1], ya[1], u)]; }
+  return o;
+}
 function lerpPose(a, b, u) {
   return { t: lerp(a.t, b.t, u), h: lerp(a.h, b.h, u), aN: lerpArr([...a.aN, a.aN[2] ?? 1, a.aN[3] ?? 1].slice(0, 4), [...b.aN, b.aN[2] ?? 1, b.aN[3] ?? 1].slice(0, 4), u, [0, 0, 1, 1]),
     aF: lerpArr([...a.aF, a.aF[2] ?? 1, a.aF[3] ?? 1].slice(0, 4), [...b.aF, b.aF[2] ?? 1, b.aF[3] ?? 1].slice(0, 4), u, [0, 0, 1, 1]),
     lN: lerpArr([...a.lN, a.lN[2] ?? 0].slice(0, 3), [...b.lN, b.lN[2] ?? 0].slice(0, 3), u, [0, 0, 0]),
-    lF: lerpArr([...a.lF, a.lF[2] ?? 0].slice(0, 3), [...b.lF, b.lF[2] ?? 0].slice(0, 3), u, [0, 0, 0]) };
+    lF: lerpArr([...a.lF, a.lF[2] ?? 0].slice(0, 3), [...b.lF, b.lF[2] ?? 0].slice(0, 3), u, [0, 0, 0]), ab: lerpAb(a.ab, b.ab, u) };
 }
 const EASE = { o: u => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2, io: u => 0.5 - Math.cos(Math.PI * u) / 2 };
 
@@ -136,46 +161,77 @@ const TT = [['A', 'B', 'M', 1], ['B', 'C', 'M', 0], ['C', 'D', 'M', 0], ['D', 'N
 const HEAD = [[-12, 6], [-9, -5], [-4, -11], [6, -11], [12, -2], [9, 8], [4, 11], [0, 14], [-2, 11], [-6, 11], [-10, 9]];
 
 export function figure(J, ch, opt = {}) {
-  const c = CHARS[ch] || CHARS.kai, out = [], near = palette(c, false, opt), far = palette(c, true, opt), w = c.w, gl = opt.gloves;
-  // gi: kimono completo; giTop: chaqueta de sambo con pantalón corto; singlet: malla de lucha
+  const c = CHARS[ch] || CHARS.kai, near = palette(c, false, opt), far = palette(c, true, opt), w = c.w, gl = opt.gloves;
+  const { C, S } = camOf(opt.yaw), mir = !!opt.mir, ox = opt.ox || 0, oy = opt.oy || 0;
+  // figura en 3D: (x, y) del plano lateral + profundidad z; se proyecta con la cámara y se ordena por profundidad
+  const wx = x => mir ? ox - x : x + ox, P3 = (p, z) => [wx(p[0]) * C - z * S, p[1] + oy], depth = (p, z) => wx(p[0]) * S + z * C;
+  const parts = [], part = (d, fn) => { const out = []; fn(out); parts.push([d, out]); };
   const fit = opt.gi || opt.giTop ? 'gi' : opt.tac ? 'tac' : null, wide = (a, k) => a.map(x => x + k);
-  const arm = (A, pal) => {
+  const arm = (A, pal, zs) => part((depth(J.sh, zs) + depth(A.e, A.ze) + depth(A.w, A.zw)) / 3, out => {
+    const s = P3(J.sh, zs), e = P3(A.e, A.ze), wr = P3(A.w, A.zw), fa = Math.atan2(wr[1] - e[1], wr[0] - e[0]) / RAD;
     const sl = fit === 'gi' ? pal.gi : fit === 'tac' ? pal.tac : null;
-    seg(out, J.sh, A.e, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin); seg(out, A.e, A.w, w.fa, pal.skin, 0.35);
-    if (fit === 'gi') { const m = ad(A.e, sc(sub(A.w, A.e), 0.62)); seg(out, A.e, m, wide(w.fa, 4), pal.gi, 0.5); }
-    oct(out, A.e, w.fa[1] / 2 + (sl ? 1.5 : 0), (sl || pal.skin)[1]);
-    fist(out, A.e, A.w, A.fa, gl ? 9.5 : 6, gl ? pal.glove : pal.skin, gl ? pal.wrap : null);
-  };
-  const leg = (L, pal) => {
+    seg(out, s, e, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin); seg(out, e, wr, w.fa, pal.skin, 0.35);
+    if (fit === 'gi') { const m = ad(e, sc(sub(wr, e), 0.62)); seg(out, e, m, wide(w.fa, 4), pal.gi, 0.5); }
+    oct(out, e, w.fa[1] / 2 + (sl ? 1.5 : 0), (sl || pal.skin)[1]);
+    fist(out, e, wr, fa, gl ? 9.5 : 6, gl ? pal.glove : pal.skin, gl ? pal.wrap : null);
+  });
+  const leg = (L, pal) => part((depth(J.hip, L.zh) + depth(L.k, L.zk) + depth(L.a, L.za)) / 3 + (L.zh > 0 ? 0.5 : -0.5), out => {
+    const h = P3(J.hip, L.zh), k = P3(L.k, L.zk), a = P3(L.a, L.za), to = P3(L.to, L.zt);
     const pt = fit === 'gi' && !opt.giTop ? pal.gi : fit === 'tac' ? pal.pant : null;
-    seg(out, J.hip, L.k, pt ? wide(w.th, 4) : w.th, pt || pal.skin); seg(out, L.k, L.a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.3); oct(out, L.k, w.sh[1] / 2 + (pt ? 2.5 : 0.5), (pt || pal.skin)[1]);
-    foot(out, L.a, L.to, fit === 'tac' ? pal.boot : opt.shoes || opt.shoeCol ? pal.shoe : pal.skin);
-    if (!pt) { const sk = ad(J.hip, sc(sub(L.k, J.hip), 0.5)); seg(out, J.hip, sk, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
+    seg(out, h, k, pt ? wide(w.th, 4) : w.th, pt || pal.skin); seg(out, k, a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.3); oct(out, k, w.sh[1] / 2 + (pt ? 2.5 : 0.5), (pt || pal.skin)[1]);
+    foot(out, a, to, fit === 'tac' ? pal.boot : opt.shoes || opt.shoeCol ? pal.shoe : pal.skin);
+    if (!pt) { const sk = ad(h, sc(sub(k, h), 0.5)); seg(out, h, sk, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
+  });
+  // prisma: un perfil del plano lateral extruido en profundidad; caras visibles + tapa cercana
+  const prism = (out, pts, hw, colOf, cap) => {
+    const n = pts.length, cx = pts.reduce((s, p) => s + p[0], 0) / n, cy = pts.reduce((s, p) => s + p[1], 0) / n;
+    if (S > 0.02) for (let i = 0; i < n; i++) {
+      const p = pts[i], q = pts[(i + 1) % n], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; let nx = q[1] - p[1], ny = -(q[0] - p[0]);
+      if (nx * (mx - cx) + ny * (my - cy) < 0) { nx = -nx; ny = -ny; }
+      const nwx = mir ? -nx : nx; if (nwx * S <= 0) continue;
+      const L = Math.hypot(nx, ny) || 1, lit = (nwx * LIGHT[0] + ny * LIGHT[1]) / L;
+      out.push([[P3(p, hw), P3(q, hw), P3(q, -hw), P3(p, -hw)], colOf(i, mx, my, lit)]);
+    }
+    if (cap) cap(out, hw);
   };
-  arm(J.aF, far); leg(J.lF, far);
-  const T = local(J.hip, J.t, c.W);
-  TT.forEach(([a, b, m, s]) => { const ctr = (TORSO[a][0] + TORSO[b][0] + TORSO[m][0]) / 3; const pal = fit === 'gi' ? near.gi : fit === 'tac' ? near.tac : near.sing ? near.sing : c.top && ctr > 31 && ctr < 53 ? near.top : near.skin; out.push([[T(TORSO[a]), T(TORSO[b]), T(TORSO[m])], pal[s]]); });
-  if (fit === 'gi') { out.push([[T([20, 10]), T([58, 1]), T([56, 8]), T([24, 13])], near.gi[2]]); }
-  if (c.abs && !fit && !near.sing) for (let i = 0; i < 3; i++) { const a = 13 + i * 8; out.push([[T([a, 5]), T([a + 6, 6]), T([a + 6.5, 12.5]), T([a + 0.5, 12])], near.skin[i % 2 ? 1 : 0]]); out.push([[T([a, 5]), T([a + 6, 6]), T([a + 3, 3])], near.skin[2]]); }
-  if (c.abs && !fit && !near.sing) out.push([[T([38, 16]), T([49, 17]), T([45, 6]), T([37, 7])], near.skin[0]]);
-  out.push([[T([-3, -14]), T([7, -14]), T([7, 13]), T([-3, 12])], fit === 'gi' && !opt.giTop ? near.gi[1] : fit === 'tac' ? near.pant[1] : near.bottom[1]]);
-  out.push([[T([5, -14]), T([10, -13.5]), T([10, 13]), T([5, 13])], fit ? '#1d1b20' : near.band[0]]);
-  if (fit === 'gi') out.push([[T([8, 12]), T([-4, 15]), T([-2, 19]), T([9, 14])], '#1d1b20']);
-  seg(out, ad(J.neck, sc(dv(J.t), -4)), ad(J.hc, sc(dv(J.h), -7)), [w.neck, w.neck, w.neck - 2], near.skin);
-  const H = local(J.hc, J.h), hc = [0, 1];
-  const sw = (opt.sway || 0) * RAD, rot = (c0, pts) => pts.map(p => { const dx = p[0] - c0[0], dy = p[1] - c0[1]; return [c0[0] + dx * Math.cos(sw) - dy * Math.sin(sw), c0[1] + dx * Math.sin(sw) + dy * Math.cos(sw)]; });
-  if (c.tail) out.push([rot(H([3, -10]), [H([4, -10]), H([1, -24]), H([-12, -28]), H([-16, -24]), H([-6, -17]), H([-1, -11])]), c.hair]);
-  HEAD.forEach((p, i) => { const q = HEAD[(i + 1) % HEAD.length]; const s = (p[1] + q[1]) > 4 ? 0 : (p[1] + q[1]) < -8 ? 2 : 1; out.push([[H(hc), H(p), H(q)], near.skin[s]]); });
-  out.push([[H([13, 4]), H([14, -3]), H([12, -9]), H([7, -13]), H([0, -13]), H([-5, -12]), H([-2, -8]), H([4, -7]), H([8, -1]), H([9, 5]), H([11, 9])], c.hair]);
-  if (c.knot) oct(out, H([15, -7]), 4.5, c.hair, 6, 0.3);
-  if (!opt.mono) {
-    out.push([[H([-1, -3]), H([3, -2]), H([2, -6]), H([-2, -6])], near.skin[2]]);
-    out.push([[H([3, 8.2]), H([3.6, 10.6]), H([1.8, 10.3]), H([1.9, 8.2])], '#1a1418']);
-    out.push([[H([5.2, 6.5]), H([7, 11.8]), H([5.6, 12]), H([4.2, 7])], c.hair]);
-    if (opt.mongkol) { out.push([[H([7, -12.5]), H([10.5, -12]), H([10.5, 10.5]), H([7, 10.5])], '#f3efe6']); out.push([[H([8.3, -12.5]), H([9.3, -12.3]), H([9.3, 10.6]), H([8.3, 10.6])], '#c8211b']); out.push([rot(H([7.5, -11]), [H([8.5, -11]), H([2, -21]), H([0, -20]), H([6.5, -11])]), '#f3efe6']); }
-  }
-  leg(J.lN, near); arm(J.aN, near);
-  return out;
+  const T = local(J.hip, J.t, c.W), torsoPal = ctr => fit === 'gi' ? near.gi : fit === 'tac' ? near.tac : near.sing ? near.sing : c.top && ctr > 31 && ctr < 53 ? near.top : near.skin;
+  const OUT = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'], tl = OUT.map(k => TORSO[k]);
+  part(depth(T([30, 0]), 0), out => {
+    const zz = HW.torso * c.W;
+    prism(out, tl.map(T), zz, (i, mx, my, lit) => { const pal = torsoPal((tl[i][0] + tl[(i + 1) % tl.length][0]) / 2); return pal[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2]; }, (o, hw) => {
+      const Q = p => P3(T(p), hw);
+      TT.forEach(([a, b, m, s]) => { const ctr = (TORSO[a][0] + TORSO[b][0] + TORSO[m][0]) / 3; o.push([[Q(TORSO[a]), Q(TORSO[b]), Q(TORSO[m])], torsoPal(ctr)[s]]); });
+      if (fit === 'gi') o.push([[Q([20, 10]), Q([58, 1]), Q([56, 8]), Q([24, 13])], near.gi[2]]);
+      if (c.abs && !fit && !near.sing) { for (let i = 0; i < 3; i++) { const a = 13 + i * 8; o.push([[Q([a, 5]), Q([a + 6, 6]), Q([a + 6.5, 12.5]), Q([a + 0.5, 12])], near.skin[i % 2 ? 1 : 0]]); o.push([[Q([a, 5]), Q([a + 6, 6]), Q([a + 3, 3])], near.skin[2]]); } o.push([[Q([38, 16]), Q([49, 17]), Q([45, 6]), Q([37, 7])], near.skin[0]]); }
+    });
+    // pantalón corto y cinturón alrededor de la cadera
+    const shorts = [[-3, -14], [7, -14], [7, 13], [-3, 12]].map(T), bc = fit === 'gi' && !opt.giTop ? near.gi : fit === 'tac' ? near.pant : near.bottom;
+    prism(out, shorts, zz + 1, (i, mx, my, lit) => bc[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2], (o, hw) => o.push([shorts.map(p => P3(p, hw)), bc[1]]));
+    const belt = [[5, -14], [10, -13.5], [10, 13], [5, 13]].map(T), beltC = fit ? '#1d1b20' : near.band[0];
+    prism(out, belt, zz + 1.6, () => beltC, (o, hw) => { o.push([belt.map(p => P3(p, hw)), beltC]); if (fit === 'gi') o.push([[[8, 12], [-4, 15], [-2, 19], [9, 14]].map(p => P3(T(p), hw)), '#1d1b20']); });
+  });
+  part(depth(J.hc, 0) + 1, out => {
+    seg(out, P3(ad(J.neck, sc(dv(J.t), -4)), 0), P3(ad(J.hc, sc(dv(J.h), -7)), 0), [w.neck, w.neck, w.neck - 2], near.skin);
+    const H = local(J.hc, J.h), hz = HW.head;
+    const sw = (opt.sway || 0) * RAD, rot = (c0, pts) => pts.map(p => { const dx = p[0] - c0[0], dy = p[1] - c0[1]; return [c0[0] + dx * Math.cos(sw) - dy * Math.sin(sw), c0[1] + dx * Math.sin(sw) + dy * Math.cos(sw)]; });
+    const Q = p => P3(H(p), hz);
+    if (c.tail) out.push([rot(P3(H([3, -10]), 0), [H([4, -10]), H([1, -24]), H([-12, -28]), H([-16, -24]), H([-6, -17]), H([-1, -11])].map(p => P3(p, 0))), c.hair]);
+    prism(out, HEAD.map(H), hz, (i, mx, my, lit) => { const p = HEAD[i], q = HEAD[(i + 1) % HEAD.length], ma = (p[0] + q[0]) / 2, mb = (p[1] + q[1]) / 2; return ma > 5 || mb < -7 ? c.hair : near.skin[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2]; }, () => {
+      HEAD.forEach((p, i) => { const q = HEAD[(i + 1) % HEAD.length]; const s = (p[1] + q[1]) > 4 ? 0 : (p[1] + q[1]) < -8 ? 2 : 1; out.push([[Q([0, 1]), Q(p), Q(q)], near.skin[s]]); });
+      out.push([[[13, 4], [14, -3], [12, -9], [7, -13], [0, -13], [-5, -12], [-2, -8], [4, -7], [8, -1], [9, 5], [11, 9]].map(Q), c.hair]);
+      if (c.knot) oct(out, P3(H([15, -7]), 0), 4.5, c.hair, 6, 0.3);
+      if (!opt.mono) {
+        out.push([[[-1, -3], [3, -2], [2, -6], [-2, -6]].map(Q), near.skin[2]]);
+        out.push([[[3, 8.2], [3.6, 10.6], [1.8, 10.3], [1.9, 8.2]].map(Q), '#1a1418']);
+        out.push([[[5.2, 6.5], [7, 11.8], [5.6, 12], [4.2, 7]].map(Q), c.hair]);
+        if (S > 0.3) out.push([[[3, 8.2], [3.6, 10.6], [1.8, 10.3], [1.9, 8.2]].map(p => P3(H(p), -hz * 0.2)), '#1a1418']);
+        if (opt.mongkol) { out.push([[[7, -12.5], [10.5, -12], [10.5, 10.5], [7, 10.5]].map(Q), '#f3efe6']); out.push([[[8.3, -12.5], [9.3, -12.3], [9.3, 10.6], [8.3, 10.6]].map(Q), '#c8211b']); out.push([[[8.5, -11], [2, -21], [0, -20], [6.5, -11]].map(Q), '#f3efe6']); }
+      }
+    });
+  });
+  arm(J.aF, far, J.aF.zs ?? -HW.sh); leg(J.lF, far); leg(J.lN, near); arm(J.aN, near, J.aN.zs ?? HW.sh);
+  parts.sort((x, y) => x[0] - y[0]);
+  return parts.flatMap(p => p[1]);
 }
 export function svgOf(polys, opt = {}) {
   let s = '';
@@ -191,7 +247,7 @@ export function picto(m, ch, color = '#fff', arrow = '#f5b82e') {
   const { p, root } = poseAt(m, P.times[hi]); const J = joints(p, root);
   const polys = figure(J, ch, { mono: true }); const b = bbox(polys); let arr = '';
   if (m.fx) {
-    const s0 = poseAt(m, 0), J0 = joints(s0.p, s0.root), a = effector(J0, m.fx), z = effector(J, m.fx);
+    const s0 = poseAt(m, 0), J0 = joints(s0.p, s0.root), a = effector(screen(J0), m.fx), z = effector(screen(J), m.fx);
     if (Math.hypot(z[0] - a[0], z[1] - a[1]) > 8) {
       const mx = (a[0] + z[0]) / 2 + (z[1] - a[1]) * 0.25, my = (a[1] + z[1]) / 2 - (z[0] - a[0]) * 0.25;
       const ang = Math.atan2(z[1] - my, z[0] - mx), h = 9;
@@ -204,7 +260,7 @@ export function picto(m, ch, color = '#fff', arrow = '#f5b82e') {
 }
 export function portrait(ch) {
   const J = joints({ t: -90, h: -88, aF: [95, 95], aN: [85, 85], lF: [90, 90, 0], lN: [90, 90, 0] }, [0, 0]);
-  const polys = figure(J, ch, {}); return `<svg viewBox="${f1(J.hc[0] - 30)} ${f1(J.hc[1] - 26)} 60 60" aria-hidden="true">${svgOf(polys)}</svg>`;
+  const polys = figure(J, ch, { yaw: Math.min(VIEW.yaw, 30) }); return `<svg viewBox="${f1(J.hc[0] - 30)} ${f1(J.hc[1] - 26)} 60 60" aria-hidden="true">${svgOf(polys)}</svg>`;
 }
 
 // Escenario de papel: rayos, montañas recortadas, ring y lona.

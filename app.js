@@ -1,7 +1,7 @@
 import { MOVES, M, DISC, SESSIONS, COMBOS } from './moves.js';
 import './moves2.js';
 import { sceneBack, SCENE, LOGO } from './scenes.js';
-import { prep, poseAt, joints, figure, svgOf, stageBack, picto, portrait, phaseAt, CHARS } from './coach.js';
+import { prep, poseAt, joints, figure, svgOf, stageBack, picto, portrait, phaseAt, CHARS, VIEW } from './coach.js';
 import * as TR from './track.js';
 import { renderCoach } from './fx.js';
 import * as VO from './voice.js';
@@ -10,13 +10,14 @@ const $ = s => document.querySelector(s);
 const view = $('#view');
 const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true };
 let DB; try { DB = JSON.parse(localStorage.getItem('rdp') || '{}'); } catch (e) { DB = {}; }
-DB.set = { ...DEF, ...(DB.set || {}) }; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
+DB.set = { ...DEF, ...(DB.set || {}) };
+const VISTAS = { diag: ['Diagonal', 35], frente: ['De frente', 62], lado: ['De costado', 0] }; VIEW.yaw = (VISTAS[DB.set.vista] || VISTAS.diag)[1]; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
 const save = () => { try { localStorage.setItem('rdp', JSON.stringify(DB)); } catch (e) {} };
 const night = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 const starStr = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
-const PC = {}; const pic = id => PC[id + DB.set.ch] || (PC[id + DB.set.ch] = picto(M[id], DB.set.ch));
-const OUTFIT = { wr: { singlet: '#c8211b', shoeCol: '#1d1b20' }, gr: { singlet: '#1f4fbf', shoeCol: '#1d1b20' }, sb: { giTop: true, giCol: '#c8211b', bot: '#c8211b', shoeCol: '#c8211b' }, kf: { gi: true, giCol: '#1f1c24', shoeCol: '#1f1c24' } };
+const PC = {}; const pic = id => { const k = id + DB.set.ch + VIEW.yaw; return PC[k] || (PC[k] = picto(M[id], DB.set.ch)); };
+const OUTFIT = { wr: { singlet: '#c8211b', shoeCol: '#1d1b20' }, gr: { singlet: '#1f4fbf', shoeCol: '#1d1b20' }, sb: { giTop: true, giCol: '#c8211b', bot: '#c8211b', shoeCol: '#c8211b' }, kf: { gi: true, giCol: '#1f1c24', shoeCol: '#1f1c24' }, yo: { singlet: '#2a9d8f' } };
 const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { gloves: d === 'mt' || d === 'kb' || d === 'mm' || d === 'bx', mongkol: d === 'mt' && DB.set.ch === 'kai', shoes: d === 'ru', gi: d === 'ka' || d === 'ju' || d === 'bj', tac: d === 'km' || d === 'sy', ...(OUTFIT[d] || {}) }; };
 
 // ---------- audio y voz ----------
@@ -153,14 +154,16 @@ function home() {
     <div><i>1</i><b>Mira al coach</b><span>Cada técnica en cámara lenta, por fases, con la voz del coach marcando el ritmo.</span></div>
     <div><i>2</i><b>Imítalo frente a la cámara</b><span>Apoya el teléfono a 2–3 metros. La app sigue tus articulaciones, sin enviar video a ningún lado.</span></div>
     <div><i>3</i><b>Suma puntos y corrige</b><span>Perfecto, Bien, OK o Fallo en cada golpe, con la corrección exacta y tu video si quieres grabarlo.</span></div></div>
-    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div></section>
+    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div>
+    <div class="coachsel vistasel"><span>Vista del coach:</span>${Object.entries(VISTAS).map(([k, v]) => `<button data-vista="${k}" aria-pressed="${(DB.set.vista || 'diag') === k}">${v[0]}</button>`).join('')}</div></section>
   ${DB.hist.length ? `<section class="sec"><h2>Tu semana</h2><div class="kpis"><div><b>${s.wk}</b><span>sesiones en 7 días</span></div><div><b>${s.reps}</b><span>repeticiones puntuadas</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas ganadas</span></div></div></section>` : ''}`;
-  view.querySelectorAll('.coachsel button').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
+  view.querySelectorAll('.coachsel button[data-ch]').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
+  view.querySelectorAll('.vistasel button').forEach(b => b.onclick = () => { DB.set.vista = b.dataset.vista; VIEW.yaw = VISTAS[b.dataset.vista][1]; save(); paintCoachBtn(); route(); });
   $('#goNow').onclick = () => playPlan(SAMPLER);
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
   bindSaved(view);
   const tiles = [...view.querySelectorAll('.dt[data-k]')].map((el, j) => {
-    const k = el.dataset.k, mv = MOVES.filter(m => m.d.includes(k) && !m.nocam), st0 = { mt: 'rkick', kb: 'sidekick', ca: 'pushup', fu: 'burpee', ru: 'highknees', ka: 'maegeri', ju: 'osoto', km: 'kmgroin', sy: 'syrelax', bj: 'shrimp', mm: 'doubleleg', bx: 'roll', kf: 'gongbu', wr: 'singleleg', gr: 'bodylock', sb: 'podsechka' }[k], o = { el, k, mv, i: Math.max(0, mv.findIndex(m => m.id === st0)), t: -j * 0.22, vis: true, g: initStage(el.querySelector('svg'), k), lab: el.querySelector('[data-mv]') };
+    const k = el.dataset.k, mv = MOVES.filter(m => m.d.includes(k) && !m.nocam), st0 = { mt: 'rkick', kb: 'sidekick', ca: 'pushup', fu: 'burpee', ru: 'highknees', ka: 'maegeri', ju: 'osoto', km: 'kmgroin', sy: 'syrelax', bj: 'shrimp', mm: 'doubleleg', bx: 'roll', kf: 'gongbu', yo: 'perro', wr: 'singleleg', gr: 'bodylock', sb: 'podsechka' }[k], o = { el, k, mv, i: Math.max(0, mv.findIndex(m => m.id === st0)), t: -j * 0.22, vis: true, g: initStage(el.querySelector('svg'), k), lab: el.querySelector('[data-mv]') };
     o.lab.textContent = mv[o.i].n; return o;
   });
   if ('IntersectionObserver' in window) { tileIO = new IntersectionObserver(es => es.forEach(e => { const o = tiles.find(x => x.el === e.target); if (o) o.vis = e.isIntersecting; })); tiles.forEach(o => tileIO.observe(o.el)); }
