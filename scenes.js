@@ -1,7 +1,7 @@
 // Escenarios de papel por disciplina: ring, parque de barras, dojo con tatami, bosque, zona urbana en ruinas y pista.
 import { stageBack, GROUND } from './coach.js';
 
-export const SCENE = { mt: 'ring', kb: 'ring', ca: 'park', fu: 'park', ru: 'track', ka: 'dojo', ju: 'dojo', km: 'ruins', sy: 'forest', bj: 'dojo', mm: 'cage' };
+export const SCENE = { mt: 'ring', kb: 'ring', ca: 'park', fu: 'park', ru: 'track', ka: 'dojo', ju: 'dojo', km: 'ruins', sy: 'forest', bj: 'dojo', mm: 'cage', wr: 'mat', gr: 'mat', sb: 'dagestan' };
 const f1 = n => Math.round(n * 10) / 10;
 const pg = (pts, col, sh) => (sh ? `<polygon points="${pts}" fill="rgba(30,10,20,.18)" transform="translate(0 ${sh})"/>` : '') + `<polygon points="${pts}" fill="${col}"/>`;
 const rect = (x, y, w, h, col, sh) => pg(`${x},${y} ${x + w},${y} ${x + w},${y + h} ${x},${y + h}`, col, sh);
@@ -84,8 +84,37 @@ function cage(n) {
   for (let x = -900; x < 900; x += 140) s += rect(x, GROUND - 4, 70, 700, C.mat2);
   return s + rect(-900, GROUND - 6, 1800, 4, C.edge);
 }
+function mat(n) {
+  const C = n ? { wall: '#1a2233', ban: ['#7a1f1f', '#1f3f7a', '#7a5a1f'], seat: '#232c40', seat2: '#1d2536', mat: '#1d3f8f', zone: '#c26a12', ring: '#b8901a', edge: '#0f1a33' }
+    : { wall: '#2f4f86', ban: ['#d23b2e', '#2a62c9', '#e3a21a'], seat: '#3b5b92', seat2: '#33507f', mat: '#2a5bd6', zone: '#f08c1c', ring: '#f2c230', edge: '#17306f' };
+  let s = rect(-800, -400, 1600, 1200, C.wall);
+  for (let y = 30; y < GROUND - 20; y += 16) s += rect(-800, y, 1600, 9, y % 32 ? C.seat : C.seat2);
+  [-240, -60, 120, 300].forEach((x, i) => { s += pg(`${x},-30 ${x + 50},-30 ${x + 50},20 ${x + 25},34 ${x},20`, C.ban[i % 3], 3); });
+  // colchoneta de lucha: zona central azul, zona de pasividad naranja y borde
+  s += rect(-900, GROUND - 4, 1800, 700, C.mat) + rect(-900, GROUND - 4, 1800, 7, C.zone) + rect(-900, GROUND + 3, 1800, 3, C.ring);
+  for (const x of [-420, 420]) s += rect(x - 40, GROUND - 4, 80, 700, C.zone);
+  return s + rect(-900, GROUND - 6, 1800, 3, C.edge);
+}
+function dagestan(n) {
+  const C = n ? { sky: '#121a2e', sky2: '#1c2742', moon: '#e9e4cf', m1: '#2b3550', m2: '#232c44', m3: '#1b2338', snow: '#c9d2e4', stone: '#4a4438', stone2: '#3b362c', win: '#f2c25a', roof: '#2e2a22', grass: '#1f3324', mat: '#7a1d1d', mat2: '#1d3a7a' }
+    : { sky: '#9cc7ea', sky2: '#d8ecf7', moon: '#fff6d8', m1: '#8a97ad', m2: '#6f7f96', m3: '#56667e', snow: '#ffffff', stone: '#b9a688', stone2: '#9c8a6d', win: '#3b2f22', roof: '#7a6448', grass: '#7aa35a', mat: '#c62d24', mat2: '#2457c4' };
+  let s = rect(-800, -400, 1600, 1200, C.sky) + rect(-800, 40, 1600, 120, C.sky2) + `<circle cx="-150" cy="-8" r="16" fill="${C.moon}"/>`;
+  // cordillera del Cáucaso con nieve en las cumbres
+  const peaks = (pts, col, snow) => { s += pg(pts.map(p => p.join(',')).join(' ') + ' 900,400 -900,400', col, 0); if (snow) pts.forEach((p, i) => { if (i && i < pts.length - 1 && p[1] < pts[i - 1][1] && p[1] < pts[i + 1][1]) s += pg(`${p[0]},${p[1]} ${p[0] + 16},${p[1] + 18} ${p[0] + 5},${p[1] + 14} ${p[0] - 4},${p[1] + 20} ${p[0] - 15},${p[1] + 17}`, C.snow); }); };
+  peaks([[-900, 120], [-640, 10], [-520, 60], [-360, -20], [-220, 50], [-60, -34], [90, 40], [230, -12], [380, 56], [540, 0], [700, 64], [900, 30]], C.m1, true);
+  peaks([[-900, 150], [-700, 80], [-480, 120], [-300, 70], [-120, 112], [60, 76], [260, 118], [460, 74], [640, 120], [900, 96]], C.m2, false);
+  // aul de piedra escalonado en la ladera
+  peaks([[-900, 170], [-500, 120], [-250, 104], [-60, 132], [200, 150], [500, 160], [900, 172]], C.m3, false);
+  const r = rng(5); let houses = '';
+  for (let i = 0; i < 16; i++) { const x = -330 + i * 26 + r() * 8, base = 112 + Math.abs(i - 5) * 3.5 + r() * 6, w = 18 + r() * 8, h = 12 + r() * 9;
+    houses += rect(x, base - h, w, h, i % 2 ? C.stone : C.stone2, 2) + rect(x - 1, base - h - 2, w + 2, 2.5, C.roof) + rect(x + w * 0.35, base - h * 0.62, 3.5, 4.5, C.win); }
+  s += houses + rect(-900, GROUND - 26, 1800, 30, C.grass);
+  // colchoneta de sambo roja y azul sobre la meseta
+  s += rect(-900, GROUND - 4, 1800, 700, C.mat2) + rect(-300, GROUND - 4, 600, 700, C.mat) + rect(-900, GROUND - 6, 1800, 3, n ? '#0e0e14' : '#5a4632');
+  return s;
+}
 export function sceneBack(theme, scene) {
   const n = theme === 'night';
-  return scene === 'park' ? park(n) : scene === 'dojo' ? dojo(n) : scene === 'forest' ? forest(n) : scene === 'ruins' ? ruins(n) : scene === 'track' ? track(n) : scene === 'cage' ? cage(n) : stageBack(theme);
+  return scene === 'park' ? park(n) : scene === 'dojo' ? dojo(n) : scene === 'forest' ? forest(n) : scene === 'ruins' ? ruins(n) : scene === 'track' ? track(n) : scene === 'cage' ? cage(n) : scene === 'mat' ? mat(n) : scene === 'dagestan' ? dagestan(n) : stageBack(theme);
 }
 export const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,1.5 59,17 59,47 32,62.5 5,47 5,17" fill="#d9302a"/><polygon points="32,1.5 59,17 32,32" fill="#f15b44"/><polygon points="59,17 59,47 32,32" fill="#c4271f"/><polygon points="5,47 32,62.5 32,32" fill="#a8201b"/><polygon points="5,17 32,1.5 32,32" fill="#e23a2f"/><polygon points="17.968,22.08 19.312,17.04 23.68,17.04 25.024,22.08" fill="#ffd36b"/><polygon points="17.968,22.08 25.024,22.08 25.024,27.54 17.968,27.54" fill="#f5b82e"/><polygon points="22.672,22.08 25.024,22.08 25.024,27.54 23.344,27.54" fill="#d99400"/><polygon points="25.192,19.98 26.536,14.94 30.904,14.94 32.248,19.98" fill="#ffd36b"/><polygon points="25.192,19.98 32.248,19.98 32.248,27.54 25.192,27.54" fill="#f5b82e"/><polygon points="29.896,19.98 32.248,19.98 32.248,27.54 30.568,27.54" fill="#d99400"/><polygon points="32.416,20.652 33.76,15.612 38.128,15.612 39.472,20.652" fill="#ffd36b"/><polygon points="32.416,20.652 39.472,20.652 39.472,27.54 32.416,27.54" fill="#f5b82e"/><polygon points="37.12,20.652 39.472,20.652 39.472,27.54 37.792,27.54" fill="#d99400"/><polygon points="39.64,22.5 40.984,17.46 45.352,17.46 46.696,22.5" fill="#ffd36b"/><polygon points="39.64,22.5 46.696,22.5 46.696,27.54 39.64,27.54" fill="#f5b82e"/><polygon points="44.344,22.5 46.696,22.5 46.696,27.54 45.016,27.54" fill="#d99400"/><polygon points="17.968,27.54 46.864,27.54 46.528,33.84 18.64,33.84" fill="#d99400"/><polygon points="24.436,27.54 25.948,27.54 25.192,32.16" fill="#b47700"/><polygon points="31.66,27.54 33.172,27.54 32.416,32.16" fill="#b47700"/><polygon points="38.884,27.54 40.396,27.54 39.64,32.16" fill="#b47700"/><polygon points="16.96,33.42 47.2,32.16 47.62,40.14 44.26,45.6 20.32,45.6 16.54,40.14" fill="#d99400"/><polygon points="32.08,38.46 47.2,32.16 47.62,40.14 44.26,45.6" fill="#b47700"/><polygon points="14.44,29.64 21.58,27.12 36.7,30.9 39.22,35.1 35.44,38.88 18.64,37.62 14.02,33.84" fill="#f5b82e"/><polygon points="14.44,29.64 21.58,27.12 36.7,30.9 28.72,33 15.28,32.58" fill="#ffd36b"/><polygon points="28.72,33 36.7,30.9 39.22,35.1 35.44,38.88" fill="#d99400"/><polygon points="20.32,45.6 44.26,45.6 43.42,52.74 21.16,52.74" fill="#f6f1e6"/><polygon points="25.36,45.6 29.14,45.6 26.62,52.74 22.84,52.74" fill="#d9d1c0"/><polygon points="34.6,45.6 38.38,45.6 35.86,52.74 32.08,52.74" fill="#d9d1c0"/></svg>';

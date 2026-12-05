@@ -138,8 +138,68 @@ NEW.push(
     err: ['Agacharse doblando la espalda en lugar de bajar la cadera.', 'Paso corto: te quedas lejos y tienes que estirarte.', 'Bajar la cabeza: pierdes postura y te pueden hacer sprawl.'],
     src: 'Evolve MMA, penetration step y double leg; BJJ Fanatics, Henry Cejudo' }
 );
+
+// ---------- Wrestling, lucha grecorromana y sambo ----------
+const WS = { t: -78, h: -96, aF: [62, -22], aN: [72, -32], lF: [56, 108, 0], lN: [124, 100, 15] };
+const SL2 = { t: -50, h: -68, aF: [34, 46], aN: [24, 38], lF: [12, 96, 0], lN: [112, 178, 175], r: [36, 0] };
+const SL3 = { t: -84, h: -90, aF: [62, -42], aN: [52, -52], lF: [70, 100, 0], lN: [104, 96, 10], r: [40, 0] };
+const SL4 = { t: -56, h: -70, aF: [40, -10], aN: [30, -14], lF: [40, 100, 0], lN: [128, 104, 30], r: [58, 0] };
+const UWS = P(WS, { t: -84 });
+const UKSL = { t: -98, h: -92, aF: [-20, -40], aN: [-10, -50], lF: [18, 40, 0], lN: [92, 94, 0] };
+const PM0 = { t: -86, h: -84, aN: [-22, -78], aF: [16, 72], lF: [70, 100, 0], lN: [110, 96, 10] };
+const PM1 = { t: -86, h: -84, aN: [16, 72], aF: [-22, -78], lF: [70, 100, 0], lN: [110, 96, 10] };
+const BL1 = { t: -80, h: -78, aN: [8, 22], aF: [2, 18], lF: [62, 106, 0], lN: [116, 100, 12], r: [10, 0] };
+const BL2 = { t: -102, h: -98, aN: [-14, 4], aF: [-20, 0], lF: [80, 96, 0], lN: [102, 94, 6], r: [12, 0] };
+const BL3 = { t: -124, h: -132, aN: [-40, -20], aF: [-46, -26], lF: [72, 108, 0], lN: [108, 100, 6], r: [6, 0] };
+const UBL = { t: -80, h: -70, aN: [10, 30], aF: [4, 26], lF: [100, 100, 0], lN: [84, 92, 0] };
+const SB = { t: -90, h: -88, aF: [-12, 10], aN: [0, 22], lF: [84, 92, 0], lN: [96, 90, 0] };
+const PS1 = { t: -95, h: -90, aF: [40, -20], aN: [30, -10], lF: [88, 94, 0], lN: [104, 92, 10] };
+const PS2 = { t: -100, h: -92, aF: [62, -8], aN: [82, 2], lF: [94, 96, 0], lN: [22, 42, -12] };
+const BT1 = { t: -80, h: -84, aF: [-6, -4], aN: [-12, 2], lF: [44, 100, 0], lN: [120, 100, 20], r: [30, 0] };
+const BT2 = { t: -62, h: -70, aF: [-22, -12], aN: [-28, -6], lF: [66, 112, 0], lN: [-6, 80, 0], r: [34, 0] };
+const UFL = { t: -125, h: -118, aF: [-40, -60], aN: [-55, -75], lF: [-28, -8, 0], lN: [100, 96, 0] };
+const UF2 = { t: -160, h: -150, aF: [-70, -90], aN: [-90, -110], lF: [-40, -20, 0], lN: [-10, 10, 0] };
+NEW.push(
+  { id: 'singleleg', n: 'Derribo a una pierna', num: 'SL', d: ['wr'], lv: 2, pl: null, fx: 'sh', sum: 'Paso de penetración a la pierna adelantada, cabeza adentro, y terminar empujando hacia el costado.',
+    f: [{ n: 'Guardia de lucha', p: WS }, { n: 'Baja el nivel', p: DL1, d: 0.35 }, { n: 'Paso de penetración', p: SL2, d: 0.3, e: 'o' }, { p: SL2, d: 0.15 }, { n: 'Levántate con la pierna', p: SL3, d: 0.4 }, { n: 'Empuja al costado', p: SL4, d: 0.35 }, { p: SL4, d: 0.15 }, { n: 'Vuelve a la guardia', p: WS, d: 0.55 }, G(WS, 0.2)],
+    uke: [{ p: UWS, x: 104 }, { p: UWS, x: 104 }, { p: UKL, x: 106 }, { p: UKL, x: 106 }, { p: UKSL, x: 98 }, { p: UKF, x: 126 }, { p: UKF, x: 130 }, { p: UWS, x: 104 }, { p: UWS, x: 104 }],
+    hits: [{ f: 2, c: [{ k: 'tilt', min: 30, tol: 25, w: 1.5, m: 'Espalda recta y cabeza arriba al entrar' }, { k: 'ang', p: ['Lh', 'Lk', 'La'], v: 95, tol: 40, w: 1.5, m: 'Rodilla de adelante doblada a unos 90°' }, { k: 'ang', p: ['Rh', 'Rk', 'Ra'], max: 120, tol: 40, w: 1, m: 'Baja la rodilla de atrás casi al piso' }] }],
+    how: ['Guardia de lucha: baja, rodillas dobladas y manos adelante.', 'Baja el nivel y da un paso de penetración profundo hacia la pierna adelantada del rival.', 'Cabeza adentro y arriba, espalda recta y cadera pegada: abraza la pierna con las dos manos.', 'Levántate con la pierna entre las tuyas y empuja con la cabeza y el hombro hacia un costado para derribar.'],
+    err: ['Agacharse doblando la espalda.', 'Dejar la cabeza afuera de la pierna: te pueden encerrar el cuello.', 'Tirar de la pierna sin acercar la cadera.'],
+    src: 'USA Wrestling (Erin Vandiver, vía Dick’s Pro Tips); Evolve MMA; BJJ Fanatics (Rustam Chsiev)' },
+  { id: 'pummel', n: 'Pummeling', num: 'PU', d: ['gr'], lv: 1, pl: 'F', fx: 'wN', sum: 'Lucha por los ganchos: un brazo por debajo y otro por encima, alternando.',
+    f: [{ n: 'Gancho derecho', p: PM0 }, { n: 'Cambia', p: PM1, d: 0.38 }, { p: PM1, d: 0.12 }, { n: 'Cambia otra vez', p: PM0, d: 0.38 }, { p: PM0, d: 0.12 }],
+    uke: [{ p: PM1, x: 52 }, { p: PM0, x: 52 }, { p: PM0, x: 52 }, { p: PM1, x: 52 }, { p: PM1, x: 52 }],
+    hits: [{ f: 1, c: [{ k: 'tilt', max: 25, tol: 25, w: 1.5, m: 'Pecho arriba y cadera cerca, sin agacharte' }, { k: 'ang', p: ['Rs', 'Re', 'Rw'], max: 130, tol: 40, w: 1, m: 'Codos doblados y pegados al cuerpo' }] }],
+    how: ['Pecho contra pecho, cadera cerca y codos adentro.', 'Mete un brazo por debajo del brazo del rival (gancho) mientras el otro queda por encima.', 'Cambia: el brazo de abajo sale por fuera y el de arriba entra por dentro.', 'Acerca el cuerpo antes de cerrar las manos y sigue el ritmo sin pausa.'],
+    err: ['Buscar cerrar las manos con la cadera lejos.', 'Abrir los codos.', 'Agacharse y perder la postura.'],
+    src: 'USA Wrestling, currículo de grecorromana nivel 2; Matt Lindland y Andy Bisek (Five Point Move)' },
+  { id: 'bodylock', n: 'Candado de cuerpo', num: 'CC', d: ['gr'], lv: 2, pl: null, fx: 'hip', sum: 'Cerrar las manos a la cintura, meter la cadera y levantar arqueando.',
+    f: [{ n: 'Ganchos', p: PM0 }, { n: 'Cierra el candado', p: BL1, d: 0.35 }, { n: 'Cadera abajo y levanta', p: BL2, d: 0.35, e: 'o' }, { n: 'Arquea', p: BL3, d: 0.3 }, { p: BL3, d: 0.15 }, { n: 'Vuelve a los ganchos', p: PM0, d: 0.6 }, G(PM0, 0.2)],
+    uke: [{ p: PM1, x: 52 }, { p: UBL, x: 48 }, { p: UBL, x: 44, up: 20 }, { p: UF2, x: 34, up: 26 }, { p: UF2, x: 32, up: 18 }, { p: PM1, x: 52 }, { p: PM1, x: 52 }],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Sh', 'Sk', 'Sa'], min: 140, tol: 40, w: 1.5, m: 'Estira las piernas para levantar' }, { k: 'tilt', max: 30, tol: 25, w: 1.5, m: 'Pecho arriba: levanta con la cadera, no con la espalda' }] }],
+    how: ['Desde los ganchos, acerca la cadera y cierra las manos alrededor de la cintura del rival.', 'Cabeza pegada a su pecho y codos apretados.', 'Dobla las rodillas, mete tu cadera debajo de la suya y levanta estirando las piernas.', 'Arquea la espalda para sacarlo de equilibrio. Las proyecciones, solo con compañero y en colchoneta.'],
+    err: ['Cerrar las manos con la cadera atrás.', 'Levantar con la espalda doblada.', 'Proyectar sin colchoneta ni compañero entrenado.'],
+    src: 'USA Wrestling, currículo de grecorromana; Pat Smith (BJJ Fanatics)' },
+  { id: 'podsechka', n: 'Podsechka', num: 'PS', d: ['sb'], lv: 2, pl: 'F', fx: 'aN', sum: 'Barrido de pie: barrer el pie que el rival adelanta mientras se tira de sus brazos.',
+    f: [{ n: 'Agarre de manga y solapa', p: SB }, { n: 'Mueve al rival', p: PS1, d: 0.35 }, { n: 'Barre el pie', p: PS2, d: 0.2, e: 'o' }, { p: PS2, d: 0.2 }, { n: 'Vuelve al agarre', p: SB, d: 0.5 }, G(SB, 0.25)],
+    uke: [{ p: SB, x: 62 }, { p: P(SB, { lF: [70, 96, 0] }), x: 60 }, { p: UFL, x: 66 }, { p: UF2, x: 74 }, { p: SB, x: 62 }, { p: SB, x: 62 }],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 140, tol: 40, w: 1.5, m: 'Pierna casi recta al barrer' }, { k: 'above', p: ['Ra', 'Lk'], v: -0.3, tol: 0.4, w: 1, m: 'Barrido bajo, a la altura del tobillo' }, { k: 'tilt', max: 25, tol: 25, w: 1, m: 'Torso erguido mientras tiras de los brazos' }] }],
+    how: ['Agarra la manga y la solapa del rival.', 'Muévelo para que adelante un pie.', 'Justo cuando apoya el peso, barre ese pie con la planta de tu pie, bajo y rápido.', 'A la vez tira de sus brazos hacia abajo y en círculo, como girando un volante.'],
+    err: ['Barrer cuando el pie ya tiene todo el peso.', 'Patear alto en lugar de barrer.', 'Barrer sin tirar de los brazos.'],
+    src: 'Stephen Koepfer, Sambo: Grip to Sub (Digitsu); Ivan Vasylchuk, Devastating Sambo Throws (BJJ Fanatics)' },
+  { id: 'backtrip', n: 'Zancadilla por detrás', num: 'ZD', d: ['sb'], lv: 2, pl: null, fx: 'sh', sum: 'Zadnia podnozhka: paso profundo, pierna detrás de la del rival y empujar hacia atrás.',
+    f: [{ n: 'Agarre de manga y solapa', p: SB }, { n: 'Paso profundo por fuera', p: BT1, d: 0.35 }, { n: 'Pierna detrás y empuja', p: BT2, d: 0.3, e: 'o' }, { p: BT2, d: 0.2 }, { n: 'Vuelve al agarre', p: SB, d: 0.6 }, G(SB, 0.2)],
+    uke: [{ p: SB, x: 74 }, { p: P(SB, { t: -96 }), x: 74 }, { p: UFL, x: 80 }, { p: UF2, x: 88 }, { p: SB, x: 74 }, { p: SB, x: 74 }],
+    hits: [{ f: 2, c: [{ k: 'tilt', min: 20, tol: 25, w: 1.5, m: 'Inclínate hacia adelante para empujar' }, { k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 140, tol: 40, w: 1.5, m: 'Pierna de atrás estirada detrás del rival' }] }],
+    how: ['Agarra la manga y la solapa.', 'Da un paso profundo por fuera del rival, pasando más allá de su pie.', 'Pon tu pierna detrás de la suya, estirada.', 'Empuja con el pecho y los brazos hacia atrás y abajo para que caiga por encima de tu pierna.'],
+    err: ['Paso corto: tu pierna no llega detrás de la suya.', 'Empujar solo con los brazos.', 'Quedarse erguido sin cargar el peso.'],
+    src: 'Stephen Koepfer, Sacrificial Back Trip / Zadnia Podnozshka (Digitsu)' }
+);
 NEW.forEach(m => { MOVES.push(m); M[m.id] = m; });
 for (const id of ['jab', 'cross', 'hook', 'rkick', 'lowkick', 'knee', 'elbow']) if (M[id] && !M[id].d.includes('mm')) M[id].d.push('mm');
+for (const id of ['doubleleg', 'sprawl']) M[id].d.push('wr');
+M.ukemi.d.push('sb');
 if (M.knee && !M.knee.d.includes('km')) M.knee.d.push('km');
 Object.assign(DISC, {
   ka: { n: 'Karate', c: '#2f2f37', sub: 'Kihon: posiciones firmes, golpes con kime y patadas limpias.' },
@@ -147,7 +207,10 @@ Object.assign(DISC, {
   km: { n: 'Krav Maga', c: '#56602e', sub: 'Defensa personal directa: golpes simples a zonas vulnerables.' },
   sy: { n: 'Systema', c: '#7a4b2a', sub: 'Respiración, relajación y movimiento continuo.' },
   bj: { n: 'Jiu-Jitsu', c: '#12805c', sub: 'La base del suelo: escapes de cadera, puente y levantarse con seguridad.' },
-  mm: { n: 'MMA', c: '#9b1c3a', sub: 'Golpes, patadas, rodillas y codos combinados con derribos y defensa de derribo.' }
+  mm: { n: 'MMA', c: '#9b1c3a', sub: 'Golpes, patadas, rodillas y codos combinados con derribos y defensa de derribo.' },
+  wr: { n: 'Wrestling', c: '#c65a12', sub: 'Lucha olímpica: derribos a las piernas y defensa con sprawl.' },
+  gr: { n: 'Grecorromana', c: '#3949ab', sub: 'Lucha solo de cintura para arriba: ganchos, candados y elevaciones.' },
+  sb: { n: 'Sambo', c: '#a61b1b', sub: 'La lucha nacida en la URSS, fuerte en Daguestán: barridos, zancadillas y caídas.' }
 });
 SESSIONS.push(
   { id: 'ka-1', d: 'ka', n: 'Kihon de karate', lv: 1, items: [{ m: 'gyaku', n: 8 }, { m: 'maegeri', n: 6 }, { c: ['maegeri', 'gyaku'], n: 4 }] },
@@ -156,8 +219,14 @@ SESSIONS.push(
   { id: 'sy-1', d: 'sy', n: 'Respira y muévete', lv: 1, items: [{ m: 'sybreathsq', n: 5 }, { m: 'syrelax', n: 8 }, { m: 'sybreathpu', n: 4 }] },
   { id: 'bj-1', d: 'bj', n: 'Base de suelo', lv: 1, items: [{ m: 'shrimp', n: 8 }, { m: 'bridge', n: 8 }, { m: 'techstand', n: 4 }] },
   { id: 'mm-1', d: 'mm', n: 'Golpea y derriba', lv: 1, items: [{ m: 'jab', n: 6 }, { m: 'cross', n: 6 }, { c: ['jab', 'cross'], n: 4 }, { m: 'doubleleg', n: 5 }, { m: 'sprawl', n: 6 }, { c: ['jab', 'cross', 'doubleleg'], n: 3 }] },
+  { id: 'wr-1', d: 'wr', n: 'Derribos de lucha', lv: 1, items: [{ m: 'sprawl', n: 6 }, { m: 'doubleleg', n: 5 }, { m: 'singleleg', n: 5 }, { c: ['sprawl', 'doubleleg'], n: 4 }] },
+  { id: 'gr-1', d: 'gr', n: 'Ganchos y candado', lv: 1, items: [{ m: 'pummel', n: 10 }, { m: 'bodylock', n: 5 }, { c: ['pummel', 'bodylock'], n: 4 }] },
+  { id: 'sb-1', d: 'sb', n: 'Proyecciones de sambo', lv: 1, items: [{ m: 'ukemi', n: 4 }, { m: 'podsechka', n: 6 }, { m: 'backtrip', n: 5 }, { c: ['podsechka', 'backtrip'], n: 3 }] },
   { id: 'mm-2', d: 'mm', n: 'Sprawl and brawl', lv: 2, items: [{ m: 'sprawl', n: 6 }, { c: ['sprawl', 'jab', 'cross'], n: 4 }, { c: ['jab', 'cross', 'lowkick'], n: 4 }, { c: ['cross', 'knee'], n: 4 }, { c: ['jab', 'doubleleg'], n: 4 }] }
 );
 COMBOS.ka = [['gyaku'], ['maegeri'], ['maegeri', 'gyaku'], ['gyaku', 'gyaku']];
 COMBOS.mm = [['jab', 'cross'], ['jab', 'cross', 'doubleleg'], ['sprawl', 'cross'], ['jab', 'cross', 'lowkick'], ['doubleleg'], ['sprawl'], ['cross', 'knee'], ['jab', 'rkick'], ['hook', 'elbow'], ['sprawl', 'jab', 'cross']];
+COMBOS.wr = [['doubleleg'], ['singleleg'], ['sprawl'], ['sprawl', 'doubleleg'], ['sprawl', 'singleleg']];
+COMBOS.gr = [['pummel'], ['pummel', 'pummel'], ['pummel', 'bodylock']];
+COMBOS.sb = [['podsechka'], ['backtrip'], ['podsechka', 'backtrip']];
 COMBOS.km = [['kmpalm'], ['kmgroin'], ['kmpalm', 'knee'], ['kmgroin', 'kmpalm'], ['kmpalm', 'kmpalm', 'knee']];

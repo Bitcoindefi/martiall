@@ -85,7 +85,7 @@ export function ukeAt(m, t) {
   if (!m.uke) return null;
   const P = prep(m), { k, u } = segAt(m, t), a = m.uke[k - 1] || m.uke[0], b = m.uke[k] || a, p = lerpPose(a.p, b.p, u);
   const J = joints(p, [0, 0]);
-  return { p, x: lerp(a.x, b.x, u) + P.off[0], y: GROUND - 3 - lowest(J) };
+  return { p, x: lerp(a.x, b.x, u) + P.off[0], y: GROUND - 3 - lowest(J) - lerp(a.up || 0, b.up || 0, u) };
 }
 export function phaseAt(m, t) { const P = prep(m); let i = 0; m.f.forEach((f, k) => { if (P.times[k] <= t + 1e-6 && f.n) i = k; }); return i; }
 
@@ -99,9 +99,9 @@ export const CHARS = {
   nia: { n: 'Nia', W: 0.92, skin: '#93603d', hair: '#231a20', bottom: '#26242b', band: '#7a3fd0', glove: '#10a3a0', top: '#7a3fd0', wrap: '#10a3a0', shoe: '#f4f4f4', tail: 1, knot: 0,
     w: { ua: [11, 12, 9], fa: [9, 10, 7], th: [19, 20, 12], sh: [13, 13.5, 8], neck: 10 } }
 };
-function palette(c, far) {
+function palette(c, far, o = {}) {
   const s = h => far ? shade(h, 0.8) : h;
-  return { skin: tri(s(c.skin)), bottom: tri(s(c.bottom)), glove: tri(s(c.glove)), band: tri(s(c.band)), top: c.top ? tri(s(c.top)) : null, wrap: tri(s(c.wrap)), shoe: tri(s(c.shoe)), gi: tri(s('#f1eee6')), tac: tri(s('#56602e')), pant: tri(s('#2b2e33')), boot: tri(s('#1e1f22')) };
+  return { skin: tri(s(c.skin)), bottom: tri(s(o.bot || o.singlet || c.bottom)), glove: tri(s(c.glove)), band: tri(s(o.singlet || c.band)), top: c.top ? tri(s(c.top)) : null, wrap: tri(s(c.wrap)), shoe: tri(s(o.shoeCol || c.shoe)), gi: tri(s(o.giCol || '#f1eee6')), sing: o.singlet ? tri(s(o.singlet)) : null, tac: tri(s('#56602e')), pant: tri(s('#2b2e33')), boot: tri(s('#1e1f22')) };
 }
 const f1 = n => Math.round(n * 10) / 10;
 const ptsStr = a => a.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
@@ -135,8 +135,9 @@ const TT = [['A', 'B', 'M', 1], ['B', 'C', 'M', 0], ['C', 'D', 'M', 0], ['D', 'N
 const HEAD = [[-12, 6], [-9, -5], [-4, -11], [6, -11], [12, -2], [9, 8], [4, 11], [0, 14], [-2, 11], [-6, 11], [-10, 9]];
 
 export function figure(J, ch, opt = {}) {
-  const c = CHARS[ch] || CHARS.kai, out = [], near = palette(c, false), far = palette(c, true), w = c.w, gl = opt.gloves;
-  const fit = opt.gi ? 'gi' : opt.tac ? 'tac' : null, wide = (a, k) => a.map(x => x + k);
+  const c = CHARS[ch] || CHARS.kai, out = [], near = palette(c, false, opt), far = palette(c, true, opt), w = c.w, gl = opt.gloves;
+  // gi: kimono completo; giTop: chaqueta de sambo con pantalón corto; singlet: malla de lucha
+  const fit = opt.gi || opt.giTop ? 'gi' : opt.tac ? 'tac' : null, wide = (a, k) => a.map(x => x + k);
   const arm = (A, pal) => {
     const sl = fit === 'gi' ? pal.gi : fit === 'tac' ? pal.tac : null;
     seg(out, J.sh, A.e, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin); seg(out, A.e, A.w, w.fa, pal.skin, 0.35);
@@ -145,18 +146,18 @@ export function figure(J, ch, opt = {}) {
     fist(out, A.e, A.w, A.fa, gl ? 9.5 : 6, gl ? pal.glove : pal.skin, gl ? pal.wrap : null);
   };
   const leg = (L, pal) => {
-    const pt = fit === 'gi' ? pal.gi : fit === 'tac' ? pal.pant : null;
+    const pt = fit === 'gi' && !opt.giTop ? pal.gi : fit === 'tac' ? pal.pant : null;
     seg(out, J.hip, L.k, pt ? wide(w.th, 4) : w.th, pt || pal.skin); seg(out, L.k, L.a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.3); oct(out, L.k, w.sh[1] / 2 + (pt ? 2.5 : 0.5), (pt || pal.skin)[1]);
-    foot(out, L.a, L.to, fit === 'tac' ? pal.boot : opt.shoes ? pal.shoe : pal.skin);
+    foot(out, L.a, L.to, fit === 'tac' ? pal.boot : opt.shoes || opt.shoeCol ? pal.shoe : pal.skin);
     if (!pt) { const sk = ad(J.hip, sc(sub(L.k, J.hip), 0.5)); seg(out, J.hip, sk, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
   };
   arm(J.aF, far); leg(J.lF, far);
   const T = local(J.hip, J.t, c.W);
-  TT.forEach(([a, b, m, s]) => { const ctr = (TORSO[a][0] + TORSO[b][0] + TORSO[m][0]) / 3; const pal = fit === 'gi' ? near.gi : fit === 'tac' ? near.tac : c.top && ctr > 31 && ctr < 53 ? near.top : near.skin; out.push([[T(TORSO[a]), T(TORSO[b]), T(TORSO[m])], pal[s]]); });
+  TT.forEach(([a, b, m, s]) => { const ctr = (TORSO[a][0] + TORSO[b][0] + TORSO[m][0]) / 3; const pal = fit === 'gi' ? near.gi : fit === 'tac' ? near.tac : near.sing ? near.sing : c.top && ctr > 31 && ctr < 53 ? near.top : near.skin; out.push([[T(TORSO[a]), T(TORSO[b]), T(TORSO[m])], pal[s]]); });
   if (fit === 'gi') { out.push([[T([20, 10]), T([58, 1]), T([56, 8]), T([24, 13])], near.gi[2]]); }
-  if (c.abs && !fit) for (let i = 0; i < 3; i++) { const a = 13 + i * 8; out.push([[T([a, 5]), T([a + 6, 6]), T([a + 6.5, 12.5]), T([a + 0.5, 12])], near.skin[i % 2 ? 1 : 0]]); out.push([[T([a, 5]), T([a + 6, 6]), T([a + 3, 3])], near.skin[2]]); }
-  if (c.abs && !fit) out.push([[T([38, 16]), T([49, 17]), T([45, 6]), T([37, 7])], near.skin[0]]);
-  out.push([[T([-3, -14]), T([7, -14]), T([7, 13]), T([-3, 12])], fit === 'gi' ? near.gi[1] : fit === 'tac' ? near.pant[1] : near.bottom[1]]);
+  if (c.abs && !fit && !near.sing) for (let i = 0; i < 3; i++) { const a = 13 + i * 8; out.push([[T([a, 5]), T([a + 6, 6]), T([a + 6.5, 12.5]), T([a + 0.5, 12])], near.skin[i % 2 ? 1 : 0]]); out.push([[T([a, 5]), T([a + 6, 6]), T([a + 3, 3])], near.skin[2]]); }
+  if (c.abs && !fit && !near.sing) out.push([[T([38, 16]), T([49, 17]), T([45, 6]), T([37, 7])], near.skin[0]]);
+  out.push([[T([-3, -14]), T([7, -14]), T([7, 13]), T([-3, 12])], fit === 'gi' && !opt.giTop ? near.gi[1] : fit === 'tac' ? near.pant[1] : near.bottom[1]]);
   out.push([[T([5, -14]), T([10, -13.5]), T([10, 13]), T([5, 13])], fit ? '#1d1b20' : near.band[0]]);
   if (fit === 'gi') out.push([[T([8, 12]), T([-4, 15]), T([-2, 19]), T([9, 14])], '#1d1b20']);
   seg(out, ad(J.neck, sc(dv(J.t), -4)), ad(J.hc, sc(dv(J.h), -7)), [w.neck, w.neck, w.neck - 2], near.skin);
