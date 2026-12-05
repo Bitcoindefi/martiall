@@ -51,6 +51,7 @@ export function prep(m) {
   const J0 = joints(m.f[0].p, ad(base[0], m.f[0].p.r || [0, 0]));
   const ys = [J0.lN.a[1], J0.lF.a[1], J0.lN.to[1], J0.lF.to[1], J0.aN.w[1] + 4, J0.aF.w[1] + 4];
   const xs = [J0.hip[0], J0.hc[0], J0.lN.a[0], J0.lF.a[0], J0.lN.to[0], J0.lF.to[0]];
+  if (m.uke) xs.push(m.uke[0].x + 18);
   const off = [-(Math.min(...xs) + Math.max(...xs)) / 2, GROUND - Math.max(...ys) - 3];
   const T = times[times.length - 1];
   const hitT = (m.hits || []).map(h => times[h.f]);

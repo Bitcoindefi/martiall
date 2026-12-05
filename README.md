@@ -6,7 +6,7 @@ Publicada en https://martiall.vercel.app
 
 ## Qué incluye
 
-- 15 disciplinas: boxeo, Muay Thai, kickboxing, MMA, wrestling, lucha grecorromana, sambo, karate, judo, Jiu-Jitsu, Krav Maga, Systema, calistenia, funcional y correr y caminar.
+- 16 disciplinas: kung fu, boxeo, Muay Thai, kickboxing, MMA, wrestling, lucha grecorromana, sambo, karate, judo, Jiu-Jitsu, Krav Maga, Systema, calistenia, funcional y correr y caminar.
 - Boxeo con trabajo de pies: paso y arrastre, rolido bajo la cuerda, escalera de agilidad, salto en un pie y progresión de combos (jab, jab-cross, ... hasta seis golpes).
 - Tutoriales por fases con la voz del coach (ElevenLabs) sincronizada con la animación.
 - Juego con cámara: puntuación Perfecto / Bien / OK / Fallo por golpe, combos, estrellas y grabación de video.
@@ -22,7 +22,8 @@ Publicada en https://martiall.vercel.app
 | `coach.js` | Coach 2.5D low-poly: cinemática directa, contacto con el suelo, dibujo en SVG. |
 | `fx.js` | Detalles de animación: rebote, inercia, estela, impacto y compañero (uke). |
 | `moves.js`, `moves2.js` | Biblioteca de técnicas: poses, tiempos, criterios de la cámara, rutinas y combos. |
-| `scenes.js` | Fondos por disciplina (ring, dojo, parque, pista, ruinas, bosque) y logo. |
+| `scenes.js` | Fondos por disciplina (ring, dojo, parque, pista, ruinas, bosque, jaula, colchoneta, Daguestán, templo Shaolin) y logo. |
+| `duo.js` | Técnicas en pareja: agarres pegados al cuerpo del compañero en cada fase (derribos y proyecciones). |
 | `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. |
 | `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
 | `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
