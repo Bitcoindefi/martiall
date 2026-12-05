@@ -127,7 +127,7 @@ export const CHARS = {
 };
 function palette(c, far, o = {}) {
   const s = h => far ? shade(h, 0.8) : h;
-  return { skin: tri(s(c.skin)), bottom: tri(s(o.bot || o.singlet || c.bottom)), glove: tri(s(c.glove)), band: tri(s(o.singlet || c.band)), top: c.top ? tri(s(c.top)) : null, wrap: tri(s(c.wrap)), shoe: tri(s(o.shoeCol || c.shoe)), gi: tri(s(o.giCol || '#f1eee6')), sing: o.singlet ? tri(s(o.singlet)) : null, tac: tri(s('#56602e')), pant: tri(s('#2b2e33')), boot: tri(s('#1e1f22')) };
+  return { skin: tri(s(c.skin)), bottom: tri(s(o.bot || o.singlet || c.bottom)), glove: tri(s(o.gloveCol || c.glove)), band: tri(s(o.singlet || c.band)), top: c.top ? tri(s(c.top)) : null, wrap: tri(s(c.wrap)), shoe: tri(s(o.shoeCol || c.shoe)), gi: tri(s(o.giCol || '#f1eee6')), sing: o.singlet ? tri(s(o.singlet)) : null, tac: tri(s('#56602e')), pant: tri(s('#2b2e33')), boot: tri(s('#1e1f22')) };
 }
 const f1 = n => Math.round(n * 10) / 10;
 const ptsStr = a => a.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');

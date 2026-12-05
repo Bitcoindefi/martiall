@@ -316,7 +316,7 @@ NEW.push(
     how: ['Pon una cuerda o elástico a la altura de tu barbilla.', 'En guardia, dobla las rodillas y pasa la cabeza por debajo, dibujando una U.', 'Sube del otro lado mirando siempre al frente.', 'Baja con las piernas, no con la espalda, y con las manos cuidando la cara.'],
     err: ['Agacharse doblando la cintura.', 'Bajar la mirada al piso.', 'Abrir las manos al esquivar.'] },
   { id: 'ladder', n: 'Escalera de agilidad', num: 'EA', d: ['bx'], lv: 1, pl: null, fx: null, loop: 1, prop: { type: 'ladder' }, sum: 'Pies rápidos y livianos en la punta de los pies, con la guardia arriba.',
-    f: [{ n: 'Pies rápidos', p: LA1 }, { p: LA2, d: 0.15 }, { p: LA1, d: 0.15 }],
+    f: [{ n: 'Un pie en el casillero', p: LA1 }, { n: 'El otro pie, rápido', p: LA2, d: 0.15 }, { n: 'Sigue al siguiente casillero', p: LA1, d: 0.15 }],
     hits: [{ f: 1, c: [{ k: 'guard', p: 'Lw', w: 1.5, m: 'Manos arriba en todo momento' }, { k: 'tilt', max: 25, tol: 25, w: 1, m: 'Torso erguido' }] }],
     how: ['Coloca una escalera en el piso, o marca casilleros con cinta.', 'Pisa cada casillero con pasos cortos y rápidos, en la punta de los pies.', 'Rodillas un poco arriba y brazos en guardia.', 'Primero limpio, después rápido.'],
     err: ['Mirar los pies todo el tiempo.', 'Pisar los peldaños.', 'Bajar las manos por la velocidad.'] },
@@ -329,7 +329,7 @@ NEW.push(
 
 // ---------- Kung Fu: posturas de Shaolin, patada de talón, puños en cadena de Wing Chun y la grulla ----------
 const WAIST = [115, -12];
-const MB = body({ t: -90, h: -88, hip: [0, -52], lN: [8, 92, 0], lF: [4, 90, 0], aN: WAIST, aF: [112, -14] });
+const MB = { t: -90, h: -88, lN: [90, 90, 0], lF: [90, 90, 0], aN: WAIST, aF: [112, -14], r: [0, -49], ab: { lN: [76, 0], lF: [76, 0] } };
 const MBN = P(MB, { aN: [4, 2] }), MBF = P(MB, { aF: [2, 0] });
 const GB = body({ t: -88, h: -88, hip: [8, -64], fF: [52, 0], fN: [-46, 0, 10], aN: WAIST, aF: [112, -14] });
 const GBP = P(GB, { t: -84, aN: [2, 0] });
@@ -383,7 +383,7 @@ const Y_AU = YA(body({ t: 10, h: -4, hip: [-8, -82], fN: [4, 0], fF: [1, 0] }), 
 const Y_PL = YA(body({ t: -14, h: -18, hip: [-56, -44], lN: [152, 152, 100], lF: [151, 151, 100] }), -2, 0);
 const Y_CH = YA(body({ t: -4, h: -8, hip: [-52, -20], lN: [167, 167, 100], lF: [166, 166, 100] }), -2, 0);
 const Y_CO = YA(body({ t: -40, h: -58, hip: [-48, -10], lN: [177, 179, 182], lF: [176, 178, 182] }), 0, 0);
-const Y_DOG = YA(body({ t: 44, h: 60, hip: [-70, -70], fN: [-118, 0, 0], fF: [-121, 0, 0] }), 0, 0);
+const Y_DOG = YA(body({ t: 40, h: 58, hip: [-80, -66], fN: [-130, 0, 0], fF: [-133, 0, 0] }), 0, 0);
 const Y_TAB = YA(body({ t: -2, h: -10, hip: [-52, -46], lN: [90, 180, 180], lF: [91, 180, 180] }), 2, 0);
 const Y_CHILD = YA(body({ t: 5, h: 20, hip: [-46, -20], lN: [26, 184, 184], lF: [27, 184, 184] }), 56, 0);
 const Y_PRONE = YA(body({ t: -2, h: -10, hip: [-50, -8], lN: [178, 180, 182], lF: [177, 179, 182] }), -6, 0);

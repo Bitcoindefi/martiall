@@ -8,7 +8,7 @@ export const STAND = { t: -90, h: -90, aF: [94, 96], aN: [86, 84], lF: [87, 92, 
 
 const JAB = P(GUARD, { t: -90, h: -86, aF: [-6, -3] });
 const CROSS = P(GUARD, { t: -80, h: -82, aN: [-4, -2], aF: [42, -100], lN: [114, 106, 32], lF: [70, 95, 0] });
-const HOOK = P(GUARD, { t: -86, h: -86, aF: [-8, 12, 0.72, 0.78], lF: [74, 98, -12] });
+const HOOK = P(GUARD, { t: -86, h: -86, aF: [28, 90], lF: [74, 98, -12], ab: { aF: [86, -90] } });
 const UPL = P(GUARD, { t: -88, aN: [62, -100], lN: [110, 112, 15], lF: [62, 108, 0] });
 const UPP = P(GUARD, { t: -80, h: -84, aN: [75, -55], aF: [38, -100], lN: [114, 106, 32], lF: [64, 102, 0] });
 const TCH = P(GUARD, { t: -100, h: -90, lF: [-12, 88, 10], lN: [94, 92, 8] });
@@ -18,7 +18,7 @@ const RKI = P(GUARD, { t: -125, h: -100, lN: [-6, -8, 5], lF: [96, 90, 30], aN: 
 const LKI = P(RKI, { t: -112, h: -95, lN: [38, 34, 15], aN: [110, 120] });
 const CLI = P(GUARD, { t: -95, aF: [-12, 42], aN: [-8, 46] });
 const KNE = P(GUARD, { t: -112, h: -92, lN: [-42, 108, 72], lF: [98, 92, 32], aF: [-12, 42], aN: [-8, 46] });
-const ELB = P(GUARD, { t: -80, h: -84, aN: [-8, 178, 1, 0.85], aF: [28, -102], lN: [114, 106, 32], lF: [70, 95, 0] });
+const ELB = P(GUARD, { t: -80, h: -84, aN: [38, 162], aF: [28, -102], lN: [114, 106, 32], lF: [70, 95, 0], ab: { aN: [-88, 90] } });
 const CHK = P(GUARD, { t: -96, h: -90, lF: [-25, 98, 15], lN: [96, 92, 10], aF: [20, -95], aN: [38, -98] });
 const FCH = P(GUARD, { t: -100, lN: [-12, 88, 10], lF: [94, 92, 10] });
 const FEX = P(GUARD, { t: -110, h: -94, lN: [-8, -6, -80], lF: [96, 90, 10] });
@@ -138,7 +138,7 @@ export const MOVES = [
     how: ['Antebrazos bajo los hombros.', 'Línea recta de cabeza a talones.', 'Aprieta glúteos y abdomen; respira con calma.'],
     err: ['Cadera hundida.', 'Cadera muy alta.', 'Aguantar la respiración.'] },
   { id: 'burpee', n: 'Burpee', d: ['fu'], lv: 2, pl: 'N', fx: 'hip', sum: 'De pie al suelo y al salto: cardio y fuerza en uno.',
-    f: [{ n: 'De pie', p: STAND }, { n: 'Manos al suelo', p: DWN, d: 0.45 }, { n: 'Plancha', p: PUT, d: 0.4, pl: 'WN' }, { p: PUT, d: 0.15, pl: 'WN' }, { p: DWN, d: 0.4, pl: 'WN' }, { p: STAND, d: 0.4, pl: 'N' }, { n: 'Salto', p: JMP, d: 0.3, e: 'o', air: 1 }, { p: STAND, d: 0.3 }],
+    f: [{ n: 'De pie', p: STAND }, { n: 'Manos al suelo', p: DWN, d: 0.45 }, { n: 'Plancha', p: PUT, d: 0.4, pl: 'WN' }, { p: PUT, d: 0.15, pl: 'WN' }, { n: 'Pies a las manos', p: DWN, d: 0.4, pl: 'WN' }, { n: 'Se levanta', p: STAND, d: 0.4, pl: 'N' }, { n: 'Salto', p: JMP, d: 0.3, e: 'o', air: 1 }, { p: STAND, d: 0.3 }],
     hits: [{ f: 2, c: [{ k: 'ang', p: ['Ss', 'Sh', 'Sa'], min: 155, tol: 35, w: 2, m: 'Plancha recta en el suelo' }, { k: 'tilt', min: 55, tol: 30, w: 2, m: 'Lleva los pies atrás hasta la plancha' }] }, { f: 6, c: [{ k: 'ang', p: ['Ss', 'Sh', 'Sk'], min: 160, tol: 35, w: 1, m: 'Extiende todo el cuerpo al saltar' }, { k: 'above', p: ['Sw', 'N'], v: -0.2, tol: 0.6, w: 1, m: 'Brazos arriba en el salto' }] }],
     how: ['Agáchate y apoya las manos delante de los pies.', 'Lleva los pies atrás a una plancha recta.', 'Vuelve los pies a las manos.', 'Salta extendiendo el cuerpo con los brazos arriba.'],
     err: ['Hundir la cadera en la plancha.', 'Caer rígido: aterriza suave.', 'Saltar sin extender la cadera.'] },

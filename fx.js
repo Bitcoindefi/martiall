@@ -23,6 +23,16 @@ function star(cx, cy, r, n = 8) {
   return a.join(' ');
 }
 
+// El compañero viste el color contrario, como en competencia: rojo contra azul, gi blanco contra gi azul.
+const RED = '#c8211b', BLUE = '#1f4fa3';
+function partnerOpts(o) {
+  const p = { ...o }, other = c => (c || '').toLowerCase() === RED ? BLUE : RED;
+  if (o.singlet) p.singlet = other(o.singlet);
+  if (o.giTop) { p.giCol = other(o.giCol); p.bot = p.giCol; p.shoeCol = p.giCol; }
+  else if (o.gi) p.giCol = '#2b4fa0';
+  if (o.gloves) p.gloveCol = '#1f4fa3';
+  return p;
+}
 // Devuelve el SVG del coach con todos los detalles para el instante t (segundos de la técnica).
 // Objetos de entrenamiento dibujados en la escena: cuerda para esquivar, escalera de agilidad y marcas en el piso.
 function propOf(m) {
@@ -58,7 +68,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const span = Math.abs(J.lN.a[0] - J.lF.a[0]) + 40;
   out += `<ellipse cx="${f1(cx)}" cy="${GROUND - 1}" rx="${f1(Math.min(120, span) * (1 - air * 0.5) / 2 + 8)}" ry="${f1(5 * (1 - air * 0.4))}" fill="rgba(8,10,40,${f1(0.28 * (1 - air * 0.6) * 100) / 100})"/>`;
   // estela del golpe: puntos previos del efector, solo cuando se mueve rápido
-  if (m.fx && !idle) {
+  if (m.fx && !idle && !extra.still) {
     const pts = []; for (let i = 0; i < 7; i++) { const q = poseAt(m, Math.max(0, tt - i * 0.024)); pts.push(effector(SJ(q), m.fx)); }
     const len = pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     if (len > 14) for (let i = 0; i < pts.length - 1; i++) {
@@ -67,12 +77,12 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
     }
   }
   const U = ukeAt(m, tt);
-  const UK = U ? `<g opacity=".62">${svgOf(figure(joints(U.p, [0, 0]), ch === 'kai' ? 'nia' : 'kai', { ...opts, yaw, mir: true, ox: U.x, oy: U.y }), { shadow: 'rgba(40,10,30,.18)' })}</g>` : '';
+  const UK = U ? `<g opacity="${extra.still ? 1 : 0.9}">${svgOf(figure(joints(U.p, [0, 0]), ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts(opts), yaw, mir: true, ox: U.x, oy: U.y }), { shadow: 'rgba(40,10,30,.18)' })}</g>` : '';
   const ME = svgOf(figure(J3, ch, { ...opts, yaw, sway: s.sw }), { shadow: 'rgba(40,10,30,.22)' });
   // en diagonal, el compañero está más lejos de la cámara: se dibuja primero
   out += UK + ME;
   // estallido de papel en el instante del impacto
-  if (m.fx && !m.hold) (P.hitT || []).forEach(ht => {
+  if (m.fx && !m.hold && !extra.still) (P.hitT || []).forEach(ht => {
     const d = tt - ht; if (d < -0.02 || d > 0.2) return;
     const q = poseAt(m, ht), e = effector(SJ(q), m.fx), k = clamp(d / 0.2, 0, 1), r = 10 + k * 16;
     out += `<polygon points="${star(e[0], e[1], r)}" fill="#f5b82e" fill-opacity="${f1((1 - k) * 100) / 100}"/><polygon points="${star(e[0], e[1], r * 0.55, 6)}" fill="#fff" fill-opacity="${f1((1 - k) * 100) / 100}"/>`;
@@ -93,15 +103,22 @@ export function guideFrames(m, ch, opts) {
     const mx = (a[0] + b[0]) / 2 - dy * 0.22, my = (a[1] + b[1]) / 2 + dx * 0.22, ang = Math.atan2(b[1] - my, b[0] - mx), h = 7;
     const p1 = [b[0] - h * Math.cos(ang - 0.5), b[1] - h * Math.sin(ang - 0.5)], p2 = [b[0] - h * Math.cos(ang + 0.5), b[1] - h * Math.sin(ang + 0.5)];
     return `<path d="M${f1(a[0])},${f1(a[1])} Q${f1(mx)},${f1(my)} ${f1(b[0])},${f1(b[1])}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 5.5"/><path d="M${f1(b[0])},${f1(b[1])} L${f1(p1[0])},${f1(p1[1])} L${f1(p2[0])},${f1(p2[1])}z" fill="${col}"/>`; };
+  // encuadre: caja que contiene al coach (y al compañero) en todas las fases, con la proporción del cuadro
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9;
+  for (const [, i] of keys) { const A = pts(i); for (const p of Object.values(A)) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); }
+    const U = ukeAt(m, at(i)); if (U) { const J = screen(joints(U.p, [0, 0]), { yaw, mir: true, ox: U.x, oy: U.y }); for (const p of [J.hip, J.hc, J.aN.w, J.aF.w, J.lN.a, J.lF.a]) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); } } }
+  let vx = x0 - 26, vw = x1 - x0 + 52, vy = y0 - 22, vh = GROUND + 12 - vy; const R = 300 / 236;
+  if (vw / vh < R) { const nw = vh * R; vx -= (nw - vw) / 2; vw = nw; } else { const nh = vw / R; vy -= nh - vh; vh = nh; }
+  const vb = [vx, vy, vw, vh].map(f1).join(' ');
   return keys.map(([n, i], k) => {
     let ghost = '', arr = '';
     if (k > 0) {
       const j = keys[k - 1][1], A = pts(j), B = pts(i);
-      ghost = `<g opacity=".2">${renderCoach({}, m, at(j), ch, opts)}</g>`;
+      ghost = `<g opacity=".2">${renderCoach({}, m, at(j), ch, opts, { still: 1 })}</g>`;
       const best = Object.keys(A).map(key => [key, Math.hypot(B[key][0] - A[key][0], B[key][1] - A[key][1])]).sort((x, y) => y[1] - x[1])[0];
       if (best[1] >= 9) arr += arrow(A[best[0]], B[best[0]], '#e0242f');
       const ua = ukePt(j), ub = ukePt(i); if (ua && ub && Math.hypot(ub[0] - ua[0], ub[1] - ua[1]) > 14) arr += arrow(ua, ub, '#2563eb');
     }
-    return { n, k: k + 1, total: keys.length, svg: `<line x1="-170" x2="170" y1="${GROUND}" y2="${GROUND}" stroke="#cdbfa6" stroke-width="2"/>${ghost}${renderCoach({}, m, at(i), ch, opts)}${arr}` };
+    return { n, k: k + 1, total: keys.length, vb, svg: `<line x1="-400" x2="400" y1="${GROUND}" y2="${GROUND}" stroke="#cdbfa6" stroke-width="2"/>${ghost}${renderCoach({}, m, at(i), ch, opts, { still: 1 })}${arr}` };
   });
 }
