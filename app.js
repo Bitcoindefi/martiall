@@ -5,12 +5,15 @@ import { prep, poseAt, joints, figure, svgOf, stageBack, picto, portrait, phaseA
 import * as TR from './track.js';
 import { renderCoach, guideFrames } from './fx.js';
 import * as VO from './voice.js';
+import { openStudio, fmtPace } from './studio.js';
+import { openRun, showRun, routeSVG } from './run.js';
+import { SB } from './config.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
 const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true };
 let DB; try { DB = JSON.parse(localStorage.getItem('rdp') || '{}'); } catch (e) { DB = {}; }
-DB.set = { ...DEF, ...(DB.set || {}) }; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
+DB.set = { ...DEF, ...(DB.set || {}) }; DB.runs = DB.runs || []; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
 const save = () => { try { localStorage.setItem('rdp', JSON.stringify(DB)); } catch (e) {} };
 const night = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -45,6 +48,22 @@ function drawCoach(g, m, t, extra) {
     x.innerHTML = DB.set.stance === 's' ? `<g transform="scale(-1 1)">${s}</g>` : s;
   }
 }
+// ---------- compartir: estudio de video y corridas ----------
+const runData = r => ({ kind: 'corrida', km: r.km, sec: r.sec, route: r.route, color: '#16a34a', time: fmtClock(r.sec), pace: fmtPace(r.sec, r.km) });
+const fmtClock = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const kmTxt = km => km.toFixed(2).replace('.', ',') + ' km';
+function studio(src = {}) {
+  openStudio(src, SB && SB.url ? { publish: (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) } : {});
+}
+const runHooks = { save: r => { DB.runs.unshift(r); DB.runs = DB.runs.slice(0, 50); save(); }, studio: r => studio({ data: runData(r) }), done: () => route() };
+function lastActivity() {
+  const h = DB.hist[DB.hist.length - 1], r = DB.runs[0];
+  if (r && (!h || r.ts > h.ts)) return { data: runData(r) };
+  if (h) return { data: { kind: 'entreno', disc: h.d, discName: DISC[h.d]?.n, color: DISC[h.d]?.c, score: h.cam ? h.score : 0, reps: h.reps, stars: h.cam ? h.stars : 0 }, title: h.n };
+  return {};
+}
+const runsHTML = () => DB.runs.length ? `<h2 style="margin-top:22px">Tus corridas</h2><div class="runlist">${DB.runs.slice(0, 4).map((r, i) => `<button class="runcard" data-run="${i}">${routeSVG(r.route) || '<span class="route"></span>'}<span><b>${kmTxt(r.km)}</b><small>${new Date(r.ts).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · ${fmtClock(r.sec)} · ${fmtPace(r.sec, r.km)}</small></span></button>`).join('')}</div>` : '';
+const wireRuns = el => el.querySelectorAll('[data-run]').forEach(b => b.onclick = () => showRun(DB.runs[+b.dataset.run], runHooks));
 let anim = null;
 function animate(fn) { stopAnim(); let last = performance.now(); const loop = now => { const dt = Math.min(0.1, (now - last) / 1000); last = now; fn(dt, now); anim = requestAnimationFrame(loop); }; anim = requestAnimationFrame(loop); }
 function stopAnim() { if (anim) cancelAnimationFrame(anim); anim = null; }
@@ -63,7 +82,7 @@ function route() {
   if (tileIO) { tileIO.disconnect(); tileIO = null; }
   document.querySelectorAll('.tabbar a').forEach(x => x.setAttribute('aria-current', (x.dataset.tab === a || (a === 'd' && x.dataset.tab === 'inicio') || (a === 't' && x.dataset.tab === 'tecnicas')) ? 'page' : 'false'));
   document.body.classList.toggle('has-planbar', a === 'armar');
-  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast })).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
+  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -292,10 +311,12 @@ const sesInfo = s => { const tl = timeline(s.items, 1); return { reps: tl.steps.
 function disc(d) {
   const D = DISC[d], ses = SESSIONS.filter(s => s.d === d), mv = MOVES.filter(m => m.d.includes(d));
   view.innerHTML = `<section class="dband" style="background:${D.c}"><div><a href="#inicio" style="color:#fff;font-weight:600;text-decoration:none">← Inicio</a><h1 style="margin-top:6px">${D.n}</h1><p>${D.sub}</p></div><div class="picto" style="background:rgba(0,0,0,.22);max-width:200px">${pic(mv[Math.min(mv.length - 1, d === 'mt' ? 5 : 0)].id)}</div></section>
+  ${d === 'ru' ? `<section class="sec"><div class="socacts"><button class="socact" id="goRun"><b>Salir a correr con GPS</b><span>Distancia, tiempo, ritmo y recorrido. Al terminar, lo editás y lo compartís.</span></button></div>${runsHTML()}</section>` : ''}
   <section class="sec"><h2>Rutinas guiadas</h2><div class="cards">${ses.map(s => { const inf = sesInfo(s), b = DB.best[s.id]; return `<div class="rcard"><div class="h"><div><b>${s.n}</b><div class="meta"><span>${lvDots(s.lv)}</span><span>${inf.reps} repeticiones</span><span>unos ${inf.min} min</span></div></div><span class="st">${starStr(b ? b.stars : 0)}</span></div><div class="strip">${inf.ids.map(id => `<div class="picto">${pic(id)}</div>`).join('')}</div><div class="row2"><button class="btn" data-s="${s.id}">Jugar</button><button class="addb" data-add="s|${s.id}">+ Añadir</button></div></div>`; }).join('')}</div></section>
   ${COMBOS[d] ? `<section class="sec"><h2>Sombra libre</h2><div class="shadow"><p style="margin:0">El coach encadena combinaciones al azar y la cámara puntúa cada golpe y tu guardia. Como un round de sombra con alguien que te corrige.</p><div class="row"><span>Duración</span>${[1, 2, 3].map(n => `<button class="chip" data-dur="${n}" aria-pressed="${n === 2}">${n} min</button>`).join('')}</div><div class="row"><span>Combinaciones</span><button class="chip" data-cl="1" aria-pressed="true">Cortas</button><button class="chip" data-cl="3" aria-pressed="false">Todas</button></div><div class="row2"><button class="btn" id="goShadow">Empezar sombra</button><button class="addb" data-add="sh|${d}">+ Añadir a mi entrenamiento</button></div></div></section>` : ''}
   <section class="sec"><h2>Técnicas</h2><div class="tgrid">${mv.map(tcard).join('')}</div></section>`;
   view.querySelectorAll('[data-s]').forEach(b => b.onclick = () => playSession(SESSIONS.find(s => s.id === b.dataset.s)));
+  const gr = view.querySelector('#goRun'); if (gr) { gr.onclick = () => openRun(runHooks); wireRuns(view); }
   bindAdds(view);
   let dur = 2, cl = 1;
   view.querySelectorAll('[data-dur]').forEach(b => b.onclick = () => { dur = +b.dataset.dur; view.querySelectorAll('[data-dur]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -559,12 +580,12 @@ async function finish() {
   $('#resIn').innerHTML = `<div class="big"><div class="picto">${pic(lead)}</div><div><p style="margin:0;color:var(--mute);font-weight:600">${c.title}, ${c.sub}</p><div class="score">${PL.cam ? PL.score : PL.res.length}<span style="font-size:22px;margin-left:6px">${PL.cam ? 'puntos' : 'repeticiones'}</span></div>${PL.cam ? `<div class="stars" aria-label="${stars} de 5 estrellas">${starStr(stars)}</div><p style="margin:4px 0 0">Precisión técnica media: <b class="num">${Math.round(avg * 100)} %</b></p>` : '<p style="margin:4px 0 0">Sesión sin cámara: no hay puntuación, pero cuenta para tu racha.</p>'}</div></div>
     ${PL.cam ? `<div class="counts"><div style="background:#35e0ff"><b>${cnt.p}</b><span>Perfecto</span></div><div style="background:#f5b82e"><b>${cnt.b}</b><span>Bien</span></div><div style="background:#ff9a3d"><b>${cnt.o}</b><span>OK</span></div><div style="background:#ff6b5f"><b>${cnt.f}</b><span>Fallo</span></div></div>` : ''}
     <h2>Por técnica</h2><div class="per">${Object.entries(per).map(([id, o]) => { const tip = Object.entries(o.msgs).sort((a, b) => b[1] - a[1])[0]; return `<a class="r" href="#t/${id}" style="text-decoration:none"><div class="picto">${pic(id)}</div><div><b>${M[id].n}</b><small>${o.k ? (tip ? 'A corregir: ' + tip[0] : 'Técnica limpia en todas las repeticiones') : o.n + ' repeticiones'}</small></div><span class="num" style="text-align:right;font-size:22px">${o.k ? Math.round(o.sum / o.k * 100) + ' %' : '—'}</span></a>`; }).join('')}</div>
-    ${url ? `<h2>Tu video</h2><video src="${url}" controls playsinline></video><div class="row"><a class="btn alt" href="${url}" download="martiall-${new Date().toISOString().slice(0, 10)}.${ext}">Descargar video</a>${navigator.canShare ? '<button id="share">Compartir</button>' : ''}</div>` : ''}
+    ${url ? `<h2>Tu video</h2><video src="${url}" controls playsinline></video>` : ''}<div class="row"><button class="btn" id="edShare">${url ? 'Editar y compartir en redes' : 'Crear tarjeta para redes'}</button>${url ? `<a class="btn alt" href="${url}" download="martiall-${new Date().toISOString().slice(0, 10)}.${ext}">Descargar</a>` : ''}</div>
     <div class="row"><button class="btn" id="again">Repetir</button><button id="back">Volver</button></div>`;
   $('#res').hidden = false; $('#res').scrollTop = 0; document.body.style.overflow = 'hidden';
   $('#again').onclick = () => { $('#res').hidden = true; play(c); };
   $('#back').onclick = () => { $('#res').hidden = true; document.body.style.overflow = ''; if (url) URL.revokeObjectURL(url); route(); };
-  const sh = $('#share'); if (sh) sh.onclick = async () => { try { const f = new File([blob], `martiall.${ext}`, { type: blob.type }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Martiall' }); } catch (e) {} };
+  $('#edShare').onclick = () => studio({ blob, title: c.title, data: { kind: 'entreno', disc: c.disc, discName: DISC[c.disc]?.n, color: DISC[c.disc]?.c, score: PL.cam ? PL.score : 0, reps: PL.res.length, stars: PL.cam ? stars : 0 } });
   if (stars >= 4) { SFX.p(); }
 }
 

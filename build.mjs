@@ -5,7 +5,7 @@ import { mkdir, cp, writeFile, readFile } from 'node:fs/promises';
 const OUT = 'dist', SITES = ['https://martiall.vercel.app', 'https://ring-de-papel.vercel.app'];
 const WS = '9e191b463b0044fb9eb80b0d874558f5', EXP = process.env.VOICE_EXP || '1796486400';
 await mkdir(`${OUT}/voice`, { recursive: true });
-for (const f of ['index.html', 'app.js', 'coach.js', 'moves.js', 'track.js', 'fx.js', 'voice.js', 'scenes.js', 'moves2.js', 'duo.js', 'social.js', 'sw.js', 'manifest.webmanifest']) await cp(f, `${OUT}/${f}`);
+for (const f of ['index.html', 'app.js', 'coach.js', 'moves.js', 'track.js', 'fx.js', 'voice.js', 'scenes.js', 'moves2.js', 'duo.js', 'social.js', 'studio.js', 'run.js', 'sw.js', 'manifest.webmanifest']) await cp(f, `${OUT}/${f}`);
 await cp('icons', `${OUT}/icons`, { recursive: true });
 await cp('voice.json', `${OUT}/voice/voice.json`);
 // Comunidad: la URL y la clave pública (anon) de Supabase van al cliente; la base se prepara con supabase/schema.sql.
