@@ -169,7 +169,7 @@ function sparring(c, t, yaw, ch, opts) {
   const { pose, pad, gap } = padAt(c, t), root = poseAt(M.jab, 0).root, ox = pad[0] + gap;
   const J = joints(pose, [0, 0]), oyy = root[1];
   let o = `<ellipse cx="${f1(PR(ox, GROUND, 0, yaw)[0])}" cy="${f1(PR(ox, GROUND, 0, yaw)[1] - 1)}" rx="26" ry="${f1(5 + VIEW.pitch * 0.35)}" fill="rgba(8,10,40,.26)"/>`;
-  o += svgOf(figure(J, ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts({ ...opts, gloves: false, mongkol: false }), yaw, mir: true, ox, oy: oyy }), { shadow: 'rgba(40,10,30,.18)' });
+  o += svgOf(figure(J, ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts({ ...opts, gloves: false, mongkol: false }), yaw, mir: true, ox, oy: oyy }), {});
   // el foco: un bloque grueso, rojo con banda blanca, con caras ordenadas por profundidad
   const [px, py, pz] = pad, hx = 4.5, hy = c && pose === HOLD.lowkick ? 15 : 17, hz = 10;
   const V = (sx, sy, sz) => PR(px + sx * hx, py + sy * hy, pz + sz * hz, yaw);

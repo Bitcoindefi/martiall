@@ -79,7 +79,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   }
   const U = ukeAt(m, tt);
   const UK = U ? `<g opacity="${extra.still ? 1 : 0.9}">${svgOf(figure(joints(U.p, [0, 0]), ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts(opts), yaw, mir: true, ox: U.x, oy: U.y }), { shadow: 'rgba(40,10,30,.18)' })}</g>` : '';
-  const ME = svgOf(figure(J3, ch, { ...opts, yaw, sway: s.sw }), { shadow: 'rgba(40,10,30,.22)' });
+  const ME = svgOf(figure(J3, ch, { ...opts, yaw, sway: s.sw }), { shadow: VIEW.pitch ? null : 'rgba(40,10,30,.22)' });
   // en diagonal, el compañero está más lejos de la cámara: se dibuja primero
   out += UK + ME;
   // estallido de papel en el instante del impacto

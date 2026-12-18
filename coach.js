@@ -124,9 +124,9 @@ function shade(h, f) { const [r, g, b] = hex2rgb(h); const m = c => Math.round(f
 const tri = h => [shade(h, 1.14), h, shade(h, 0.76)];
 export const CHARS = {
   kai: { n: 'Kai', W: 1.12, skin: '#d29563', hair: '#1b181f', bottom: '#2346c8', band: '#f2b230', glove: '#d6262a', top: null, wrap: '#f3efe6', shoe: '#f4f4f4', tail: 0, knot: 1, abs: 1,
-    w: { ua: [15, 17, 12], fa: [12, 13, 9], th: [22, 23, 15], sh: [15, 16, 9], neck: 13 } },
+    w: { ua: [14, 18, 11.5], fa: [12, 14, 9], th: [21, 25, 15], sh: [14.5, 18, 9], neck: 13 } },
   nia: { n: 'Nia', W: 0.92, skin: '#93603d', hair: '#231a20', bottom: '#26242b', band: '#7a3fd0', glove: '#10a3a0', top: '#7a3fd0', wrap: '#10a3a0', shoe: '#f4f4f4', tail: 1, knot: 0,
-    w: { ua: [11, 12, 9], fa: [9, 10, 7], th: [19, 20, 12], sh: [13, 13.5, 8], neck: 10 } }
+    w: { ua: [10.5, 13, 8.5], fa: [9, 10.5, 7], th: [18, 22, 13], sh: [12, 15.5, 8], neck: 10 } }
 };
 function palette(c, far, o = {}) {
   const s = h => far ? shade(h, 0.8) : h;
@@ -135,15 +135,22 @@ function palette(c, far, o = {}) {
 const f1 = n => Math.round(n * 10) / 10;
 const ptsStr = a => a.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
 
+// Un segmento de miembro como cilindro facetado: 4 tramos a lo largo (con el bulto del músculo) y 4 franjas
+// a lo ancho (luz, media luz, sombra media y sombra), para que se lea el volumen.
+const TONES = new Map();
+function tones(cols) { const k = cols.join(); if (!TONES.has(k)) TONES.set(k, [shade(cols[1], 1.24), cols[0], shade(cols[1], 0.9), cols[2]]); return TONES.get(k); }
 function seg(out, P, Q, w, cols, frac = 0.42) {
-  const d = sub(Q, P), len = Math.hypot(d[0], d[1]) || 1, u = [d[0] / len, d[1] / len], n = [-u[1], u[0]], M = ad(P, sc(d, frac));
-  const lit = n[0] * LIGHT[0] + n[1] * LIGHT[1] > 0;
+  const d = sub(Q, P), len = Math.hypot(d[0], d[1]) || 1, u = [d[0] / len, d[1] / len], n = [-u[1], u[0]];
+  const lit = n[0] * LIGHT[0] + n[1] * LIGHT[1] > 0, T = tones(cols);
+  const ts = [0, frac * 0.5, frac, frac + (1 - frac) * 0.5, 1];
+  const wd = t => t <= frac ? w[0] + (w[1] - w[0]) * Math.sin(Math.PI / 2 * t / frac) : w[1] + (w[2] - w[1]) * (1 - Math.cos(Math.PI / 2 * (t - frac) / (1 - frac)));
+  const at = (t, r, s) => ad(ad(P, sc(d, t)), sc(n, s * r * wd(t) / 2));
   for (const s of [1, -1]) {
-    const nn = sc(n, s);
-    out.push([[ad(P, sc(nn, w[0] / 2)), ad(M, sc(nn, w[1] / 2)), ad(Q, sc(nn, w[2] / 2)), Q, M, P], (s === 1) === lit ? cols[0] : cols[2]]);
+    const bright = (s === 1) === lit, bands = [[0, 0.5, bright ? T[1] : T[2]], [0.5, 1, bright ? T[0] : T[3]]];
+    for (const [r1, r2, col] of bands) for (let i = 0; i < ts.length - 1; i++) out.push([[at(ts[i], r1, s), at(ts[i + 1], r1, s), at(ts[i + 1], r2, s), at(ts[i], r2, s)], col]);
   }
 }
-function oct(out, C, r, col, k = 8, rot = 0) { const a = []; for (let i = 0; i < k; i++) { const t = rot + i * 2 * Math.PI / k; a.push([C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]); } out.push([a, col]); }
+function oct(out, C, r, col, k = 12, rot = 0) { const a = []; for (let i = 0; i < k; i++) { const t = rot + i * 2 * Math.PI / k; a.push([C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]); } out.push([a, col]); }
 function fist(out, E, W, fa, r, cols, wrap) {
   const u = dv(fa), n = [-u[1], u[0]], C = ad(W, sc(u, r * 0.55));
   const P = i => { const t = (i / 6) * 2 * Math.PI; return ad(C, ad(sc(u, Math.cos(t) * r), sc(n, Math.sin(t) * r * 0.9))); };
@@ -173,15 +180,18 @@ export function figure(J, ch, opt = {}) {
   const arm = (A, pal, zs) => part((depth(J.sh, zs) + depth(A.e, A.ze) + depth(A.w, A.zw)) / 3, out => {
     const s = P3(J.sh, zs), e = P3(A.e, A.ze), wr = P3(A.w, A.zw), fa = Math.atan2(wr[1] - e[1], wr[0] - e[0]) / RAD;
     const sl = fit === 'gi' ? pal.gi : fit === 'tac' ? pal.tac : null;
-    seg(out, s, e, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin); seg(out, e, wr, w.fa, pal.skin, 0.35);
+    // el codo va debajo: solo rellena la unión, así no se ve como una bola pegada
+    oct(out, s, w.ua[1] / 2 * 1.04 + (sl ? 1.5 : 0), tones(sl || pal.skin)[1], 12);   // deltoide
+    oct(out, e, Math.max(w.ua[2], w.fa[0]) / 2 * 0.98 + (sl ? 1.5 : 0), tones(sl || pal.skin)[2]);
+    seg(out, s, e, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin, 0.38); seg(out, e, wr, w.fa, pal.skin, 0.3);
     if (fit === 'gi') { const m = ad(e, sc(sub(wr, e), 0.62)); seg(out, e, m, wide(w.fa, 4), pal.gi, 0.5); }
-    oct(out, e, w.fa[1] / 2 + (sl ? 1.5 : 0), (sl || pal.skin)[1]);
     fist(out, e, wr, fa, gl ? 9.5 : 6, gl ? pal.glove : pal.skin, gl ? pal.wrap : null);
   });
   const leg = (L, pal) => part((depth(J.hip, L.zh) + depth(L.k, L.zk) + depth(L.a, L.za)) / 3 + (L.zh > 0 ? 0.5 : -0.5), out => {
     const h = P3(J.hip, L.zh), k = P3(L.k, L.zk), a = P3(L.a, L.za), to = P3(L.to, L.zt);
     const pt = fit === 'gi' && !opt.giTop ? pal.gi : fit === 'tac' ? pal.pant : null;
-    seg(out, h, k, pt ? wide(w.th, 4) : w.th, pt || pal.skin); seg(out, k, a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.3); oct(out, k, w.sh[1] / 2 + (pt ? 2.5 : 0.5), (pt || pal.skin)[1]);
+    oct(out, k, Math.max(w.th[2], w.sh[0]) / 2 * 0.98 + (pt ? 2 : 0), tones(pt || pal.skin)[2]);
+    seg(out, h, k, pt ? wide(w.th, 4) : w.th, pt || pal.skin, 0.36); seg(out, k, a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.28);
     foot(out, a, to, fit === 'tac' ? pal.boot : opt.shoes || opt.shoeCol ? pal.shoe : pal.skin);
     if (!pt) { const sk = ad(h, sc(sub(k, h), 0.5)); seg(out, h, sk, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
   });
