@@ -20,7 +20,7 @@ const SENT_PATADAS = [[0.0, 5.88], [6.16, 10.16], [10.64, 14.68], [14.8, 16.88],
 export const CLASES = {
   rkick: {
     id: 'rkick', tech: 'rkick', disc: 'mt', scene: 'ring', voice: 'clase-rkick', dur: 25,
-    title: 'Patada circular', sub: 'Muay Thai · 4 pasos',
+    title: 'Patada circular', sub: 'Muay Thai · 4 pasos', endChips: ['GUARDIA', 'PIVOTE', 'IMPACTO'],
     cams: (() => {
       const WIDE = [-58, -130, 200, 355.6], UPPER = [-50, -125, 175, 311.1], FEET = [-30, -10, 150, 266.7], MID = [-55, -105, 195, 346.7], SHIN = [-38, -40, 140, 248.9], END = [-105, -150, 210, 373.3];
       return [[0, WIDE], [3.1, WIDE], [4.1, UPPER], [6.7, UPPER], [7.5, FEET], [10.8, FEET], [11.6, MID], [13.5, MID], [14.2, SHIN], [15.5, SHIN], [16.2, WIDE], [21.7, WIDE], [22.9, END], [25, END]];
@@ -63,6 +63,7 @@ function patadas(S) {
     yaw: t => { const orb = (a, b) => (t > a && t < b ? Math.sin(Math.PI * (t - a) / (b - a)) : 0), o = Math.max(orb(e(2), e(3) + 0.6), orb(e(4), e(5) + 0.6), orb(s(7) + 1.6, s(8) + 0.4));
       return (t >= k0 - 0.3 && t < fin ? 24 : 32 + 7 * Math.sin(t * 0.22)) * (1 - o) + 8 * o; },
     pads: [[0, 'rkick'], [s(2) - 0.4, 'lowkick'], [s(4) - 0.4, 'rkick'], [s(6) - 0.4, 'highkick'], [k0 - 0.4, 'lowkick'], [k1 - 0.35, 'rkick'], [k2 - 0.35, 'highkick'], [fin, 'rkick']],
+    endChips: ['LOW KICK', 'MIDDLE KICK', 'HIGH KICK'], endSub: 'Clase con el coach · Muay Thai', endCta: 'Practicalas en martiall.vercel.app',
     steps: [[s(2), e(3) + 0.3, 'Low kick'], [s(4), e(5) + 0.3, 'Middle kick'], [s(6), e(8), 'High kick'], [k0 - 0.2, fin, '3 seguidas']],
     says, end: fin,
     practice: [['lowkick', 'low kick'], ['rkick', 'middle kick'], ['highkick', 'high kick']],
@@ -117,14 +118,40 @@ function overlay(x, c, t, logoImg) {
     x.beginPath(); x.moveTo(px + 2, y + 56 * s); x.lineTo(px - 38 * s, y + 76 * s); x.lineTo(px + 2, y + 96 * s); x.fill();
     x.fillStyle = '#17151c'; x.textBaseline = 'top'; lines.forEach((l, i) => x.fillText(l, px + 36 * s, y + 30 * s + i * lh)); x.restore();
   }
-  // cierre: logo, nombre y dirección sobre una tarjeta oscura
-  if (t >= c.end) {
-    const k = clamp((t - c.end - 0.2) / 0.6), cw = 840 * s, ch = 560 * s, cx = (W - cw) / 2, cy = 230 * s;
-    x.save(); x.globalAlpha = k; x.fillStyle = 'rgba(23,21,28,.9)'; rr(x, cx, cy, cw, ch, 56 * s); x.fill();
-    if (logoImg) x.drawImage(logoImg, W / 2 - 75 * s, cy + 56 * s, 150 * s, 150 * s);
-    x.textAlign = 'center'; x.textBaseline = 'top'; x.fillStyle = '#fff'; x.font = `${150 * s}px Anton, Impact, sans-serif`; x.fillText('Martiall', W / 2, cy + 225 * s);
-    x.fillStyle = '#f5b82e'; x.font = `600 ${44 * s}px Barlow, system-ui, sans-serif`; x.fillText('martiall.vercel.app', W / 2, cy + 410 * s); x.restore();
-  }
+  // cierre: el escenario se oscurece, entra el logo con brillo, el nombre sobre una franja roja,
+  // qué se aprendió (tres chips) y el llamado a practicar; cada cosa entra escalonada
+  if (t >= c.end) endCard(x, c, t - c.end, logoImg, s);
+}
+function endCard(x, c, u, logoImg, s) {
+  const a = k => clamp((u - k) / 0.5), up = k => (1 - ease(a(k))) * 40 * s;
+  x.save();
+  // viñeta: oscurece todo menos abajo, donde siguen el coach y la sparring
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(12,10,16,${0.86 * a(0)})`); g.addColorStop(0.58, `rgba(12,10,16,${0.7 * a(0)})`); g.addColorStop(0.8, `rgba(12,10,16,${0.15 * a(0)})`); g.addColorStop(1, 'rgba(12,10,16,0)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const cxm = W / 2;
+  // logo con halo
+  const lk = a(0.15), ls = (0.7 + 0.3 * ease(lk)) * 230 * s, ly = 230 * s;
+  x.globalAlpha = lk;
+  const halo = x.createRadialGradient(cxm, ly + ls / 2, 10, cxm, ly + ls / 2, ls); halo.addColorStop(0, 'rgba(245,184,46,.45)'); halo.addColorStop(1, 'rgba(245,184,46,0)');
+  x.fillStyle = halo; x.beginPath(); x.arc(cxm, ly + ls / 2, ls, 0, Math.PI * 2); x.fill();
+  if (logoImg) x.drawImage(logoImg, cxm - ls / 2, ly + (230 * s - ls) / 2, ls, ls);
+  // nombre sobre franja roja inclinada
+  x.globalAlpha = a(0.45); const ny = 520 * s + up(0.45);
+  x.save(); x.translate(cxm, ny + 95 * s); x.rotate(-0.035); x.fillStyle = '#d9302a'; rr(x, -400 * s, -88 * s, 800 * s, 176 * s, 18 * s); x.fill(); x.fillStyle = '#a8201b'; x.fillRect(-400 * s, 70 * s, 800 * s, 18 * s); x.restore();
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = `${170 * s}px Anton, Impact, sans-serif`;
+  x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 18 * s; x.shadowOffsetY = 6 * s; x.fillText('MARTIALL', cxm, ny + 98 * s); x.shadowColor = 'transparent';
+  // subtítulo
+  x.globalAlpha = a(0.7); x.fillStyle = '#f5b82e'; x.font = `700 ${46 * s}px Barlow, system-ui, sans-serif`; x.fillText(c.endSub || 'Clase con el coach · Muay Thai', cxm, 760 * s + up(0.7));
+  // chips de lo aprendido
+  const chips = c.endChips || [], cy2 = 850 * s; x.font = `${46 * s}px Anton, Impact, sans-serif`;
+  const ws = chips.map(t2 => x.measureText(t2).width + 56 * s), gap = 18 * s, tot = ws.reduce((p, q) => p + q, 0) + gap * (chips.length - 1);
+  let cx0 = cxm - tot / 2;
+  chips.forEach((t2, i) => { const k = a(0.9 + i * 0.15); x.globalAlpha = k; const yy = cy2 + (1 - ease(k)) * 30 * s; x.fillStyle = 'rgba(255,255,255,.12)'; rr(x, cx0, yy, ws[i], 78 * s, 39 * s); x.fill(); x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2 * s; rr(x, cx0, yy, ws[i], 78 * s, 39 * s); x.stroke(); x.fillStyle = '#fff'; x.fillText(t2, cx0 + ws[i] / 2, yy + 41 * s); cx0 += ws[i] + gap; });
+  // llamado a practicar
+  const bk = a(1.5), by = 980 * s + (1 - ease(bk)) * 30 * s; x.globalAlpha = bk;
+  x.font = `700 ${44 * s}px Barlow, system-ui, sans-serif`; const bt = c.endCta || 'Practicala en martiall.vercel.app', bw = x.measureText(bt).width + 90 * s;
+  x.fillStyle = '#f5b82e'; rr(x, cxm - bw / 2, by, bw, 100 * s, 50 * s); x.fill(); x.fillStyle = '#17151c'; x.fillText(bt, cxm, by + 52 * s);
+  x.restore();
 }
 
 // ---------- 2.5D: el ring como plano en el piso, el sparring con focos ----------
@@ -249,7 +276,7 @@ function sparring(c, t, yaw, ch, opts) {
 }
 
 // El cuadro: fondo y coach en SVG (el mismo dibujo de la app), pasado a imagen; encima los globos en canvas.
-function makeRenderer(c, ch, opts) {
+export function makeRenderer(c, ch, opts, withText = true) {
   const stage = {};
   let busy = false;
   return (x, t, logoImg) => new Promise(res => {
@@ -259,7 +286,7 @@ function makeRenderer(c, ch, opts) {
     let body; try { body = arena(yaw) + sparring(c, t, yaw, ch, opts) + renderCoach(stage, m, mt, ch, opts, { yaw }); } finally { VIEW.pitch = pitch0; }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.map(v => v.toFixed(2)).join(' ')}" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
     const img = new Image();
-    img.onload = () => { x.drawImage(img, 0, 0, W, H); overlay(x, c, t, logoImg); busy = false; res(true); };
+    img.onload = () => { x.drawImage(img, 0, 0, W, H); if (withText) overlay(x, c, t, logoImg); busy = false; res(true); };
     img.onerror = () => { busy = false; res(false); };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
