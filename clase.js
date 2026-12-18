@@ -180,37 +180,68 @@ function arena(yaw) {
   return o;
 }
 const shadeHex = (h, k) => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
-// El sparring sostiene un foco (pao) justo donde llega la espinilla de cada patada
+// El sparring sostiene los focos (paos) en los antebrazos, como en el Muay Thai: verticales y juntos para la patada
+// a las costillas, arriba junto a la cabeza para la alta, y colgando sobre el muslo para la baja.
 const STANDP = { t: -92, h: -90, lF: [76, 96, 0], lN: [104, 98, 8] };
-const HOLD = { lowkick: { ...STANDP, t: -98, aN: [80, 40], aF: [74, 20] }, rkick: { ...STANDP, aN: [74, -10], aF: [70, -30] }, highkick: { ...STANDP, t: -86, aN: [8, -70], aF: [-4, -80] } };
+const HOLD = {
+  lowkick: { ...STANDP, t: -80, lF: [62, 110, 0], lN: [110, 86, 8], aN: [98, 96], aF: [38, -92] },
+  rkick: { ...STANDP, aN: [80, 90], aF: [76, 92] },
+  highkick: { ...STANDP, aN: [40, -90], aF: [34, -94] },
+};
+const AT = { lowkick: [1.75, 0.35], rkick: [0.4, 0.42], highkick: [0.35, 0.33] };   // dónde va el centro del foco en cada antebrazo
 const IMP = { lowkick: 0.3, rkick: 0.32, highkick: 0.36 };
 const shinAt = (() => { const cache = {}; return id => cache[id] || (cache[id] = (() => { const q = poseAt(M[id], IMP[id]), J = joints(q.p, q.root), k = J.lN.k, a = J.lN.a, u = 0.62; return [k[0] + (a[0] - k[0]) * u, k[1] + (a[1] - k[1]) * u, (J.lN.zk + (J.lN.za - J.lN.zk) * u)]; })()); })();
 const lerpP = (A, B, u) => Object.fromEntries(Object.keys(A).map(k => [k, Array.isArray(A[k]) ? A[k].map((v, i) => v + (B[k][i] - v) * u) : A[k] + (B[k] - A[k]) * u]));
 function padAt(c, t) {
   const L = c.pads || [[0, c.tech]]; let i = 0; for (let j = 0; j < L.length; j++) if (L[j][0] <= t) i = j;
-  const cur = L[i][1], prev = L[Math.max(0, i - 1)][1], u = ease((t - L[i][0]) / 0.35);
-  const A = shinAt(prev), B = shinAt(cur);
-  const G = { lowkick: 16, rkick: 32, highkick: 30 };
-  return { pose: lerpP(HOLD[prev], HOLD[cur], u), pad: A.map((v, k) => v + (B[k] - v) * u), gap: G[prev] + (G[cur] - G[prev]) * u };
+  const cur = L[i][1], prev = L[Math.max(0, i - 1)][1], u = ease((t - L[i][0]) / 0.35), mix = (A, B) => A.map((v, k) => v + (B[k] - v) * u);
+  return { pose: lerpP(HOLD[prev], HOLD[cur], u), at: mix(AT[prev], AT[cur]), target: mix(shinAt(prev), shinAt(cur)) };
+}
+const PAD = { L: 36, W: 17, T: 10 };
+// un foco: bloque con el frente acolchado (biselado), banda blanca, correa negra y manija; caras ocultas descartadas
+function padMesh(cx, cy, cz, ax, yaw, toWorld) {
+  const [dx, dy] = ax, fx = dy, fy = -dx, f = fx > 0 ? [fx, fy] : [-fx, -fy];   // eje largo (a lo largo del antebrazo) y frente (hacia el coach)
+  const r = yaw * Math.PI / 180, cp = Math.cos(16 * Math.PI / 180), sp = Math.sin(16 * Math.PI / 180), V = [Math.sin(r) * cp, -sp, Math.cos(r) * cp];
+  // el foco se gira ~35° sobre el antebrazo hacia la cámara, como lo inclina un entrenador: así se ve su cara acolchada
+  const tw = 0.6, ct = Math.cos(tw), st = Math.sin(tw);
+  const P = (l, w, t) => toWorld([cx + dx * l + f[0] * (t * ct - w * st), cy + dy * l + f[1] * (t * ct - w * st), cz + t * st + w * ct]);
+  const { L, W, T } = PAD, l2 = L / 2, w2 = W / 2, bev = 3;
+  const F = [], C0 = P(0, 0, 0).w;
+  const quad = (pts3, col) => { const p = pts3.map(q => q.w); const e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], e2 = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]]; const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const L2 = Math.hypot(...n) || 1, fc = [0, 1, 2].map(k => p.reduce((s, q) => s + q[k], 0) / p.length), og = [fc[0] - C0[0], fc[1] - C0[1], fc[2] - C0[2]], sg = (n[0] * og[0] + n[1] * og[1] + n[2] * og[2]) < 0 ? -1 : 1; if (sg * (n[0] * V[0] + n[1] * V[1] + n[2] * V[2]) / L2 <= 0.01) return; F.push([p.reduce((s, q) => s + q[0] * V[0] + q[2] * V[2], 0) / p.length, pts3.map(q => q.s), col]); };
+  // caja: atrás (contra el brazo), frente biselado hacia el coach
+  const B = (sl, sw) => P(sl * l2, sw * w2, -T / 2), Fr = (sl, sw) => P(sl * (l2 - bev), sw * (w2 - bev), T / 2), M = (sl, sw) => P(sl * l2, sw * w2, T / 2 - bev);
+  const red = '#d9302a', redL = '#ef4b3c', redD = '#a8201b', redDD = '#7e1712';
+  quad([B(-1, -1), B(1, -1), B(1, 1), B(-1, 1)], redDD);
+  quad([B(-1, -1), B(-1, 1), M(-1, 1), M(-1, -1)], redD); quad([B(1, 1), B(1, -1), M(1, -1), M(1, 1)], redD);
+  quad([B(1, -1), B(-1, -1), M(-1, -1), M(1, -1)], redD); quad([B(-1, 1), B(1, 1), M(1, 1), M(-1, 1)], redD);
+  quad([M(-1, -1), M(-1, 1), Fr(-1, 1), Fr(-1, -1)], red); quad([M(1, 1), M(1, -1), Fr(1, -1), Fr(1, 1)], red);
+  quad([M(1, -1), M(-1, -1), Fr(-1, -1), Fr(1, -1)], redD); quad([M(-1, 1), M(1, 1), Fr(1, 1), Fr(-1, 1)], redL);
+  quad([Fr(-1, -1), Fr(-1, 1), Fr(1, 1), Fr(1, -1)], redL);
+  // banda blanca al frente y correa negra que rodea el antebrazo
+  const Fb = (l, sw) => P(l, sw * (w2 - bev), T / 2 + 0.25);
+  quad([Fb(-3, -1), Fb(-3, 1), Fb(3, 1), Fb(3, -1)], '#f3efe6');
+  const Bs = (l, sw, t) => P(l, sw * (w2 + 0.4), t);
+  quad([Bs(-l2 * 0.55 - 2.5, -1, -T / 2 - 0.3), Bs(-l2 * 0.55 - 2.5, 1, -T / 2 - 0.3), Bs(-l2 * 0.55 + 2.5, 1, -T / 2 - 0.3), Bs(-l2 * 0.55 + 2.5, -1, -T / 2 - 0.3)], '#1d1b20');
+  quad([Bs(-l2 * 0.55 - 2.5, 1, -T / 2), Bs(-l2 * 0.55 - 2.5, 1, T / 2 - bev), Bs(-l2 * 0.55 + 2.5, 1, T / 2 - bev), Bs(-l2 * 0.55 + 2.5, 1, -T / 2)], '#1d1b20');
+  quad([Bs(-l2 * 0.55 + 2.5, -1, -T / 2), Bs(-l2 * 0.55 + 2.5, -1, T / 2 - bev), Bs(-l2 * 0.55 - 2.5, -1, T / 2 - bev), Bs(-l2 * 0.55 - 2.5, -1, -T / 2)], '#1d1b20');
+  return F;
 }
 function sparring(c, t, yaw, ch, opts) {
-  const { pose, pad, gap } = padAt(c, t), root = poseAt(M.jab, 0).root, ox = pad[0] + gap;
-  const J = joints(pose, [0, 0]), oyy = root[1];
+  const { pose, at, target } = padAt(c, t), J = joints(pose, [0, 0]);
+  const feet = Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1]), oyy = GROUND - 3 - feet;
+  // centro del foco del brazo cercano (en el cuerpo del sparring) -> se ubica al sparring para que el foco reciba la espinilla
+  const arm = A => ({ e: A.e, w: A.w, ze: A.ze ?? 0, zw: A.zw ?? 0 });
+  const aN = arm(J.aN), aF = arm(J.aF), ctr = (A, u) => [A.e[0] + (A.w[0] - A.e[0]) * u, A.e[1] + (A.w[1] - A.e[1]) * u, A.ze + (A.zw - A.ze) * u];
+  const cN = ctr(aN, at[0]), ox = target[0] + 7 + cN[0] + PAD.T / 2 + 2;
+  const toWorld = p => { const w = [ox - p[0], p[1] + oyy, p[2]]; return { w, s: PR(w[0], w[1], w[2], yaw) }; };
   let o = `<ellipse cx="${f1(PR(ox, GROUND, 0, yaw)[0])}" cy="${f1(PR(ox, GROUND, 0, yaw)[1] - 1)}" rx="26" ry="${f1(5 + VIEW.pitch * 0.35)}" fill="rgba(8,10,40,.26)"/>`;
   o += svgOf(figure(J, ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts({ ...opts, gloves: false, mongkol: false }), yaw, mir: true, ox, oy: oyy }), {});
-  // el foco: un bloque grueso, rojo con banda blanca, con caras ordenadas por profundidad
-  const [px, py, pz] = pad, hx = 4.5, hy = c && pose === HOLD.lowkick ? 15 : 17, hz = 10;
-  const V = (sx, sy, sz) => PR(px + sx * hx, py + sy * hy, pz + sz * hz, yaw);
-  const r = yaw * Math.PI / 180, dep = (x, z) => x * Math.sin(r) + z * Math.cos(r);
-  const faces = [
-    [[[-1, -1, -1], [-1, 1, -1], [-1, 1, 1], [-1, -1, 1]], '#d9302a', dep(px - hx, pz)],
-    [[[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], '#8f1a16', dep(px + hx, pz)],
-    [[[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]], '#b3241f', dep(px, pz - hz)],
-    [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], '#b3241f', dep(px, pz + hz)],
-    [[[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], '#ef4b3c', 1e9],
-  ].sort((a, b) => b[2] - a[2]);
-  for (const [pts, col] of faces) o += poly(pts.map(p => V(...p)), col, ' stroke="#17151c" stroke-width="0.6" stroke-linejoin="round"');
-  o += poly([V(-1.02, -0.2, -1), V(-1.02, 0.15, -1), V(-1.02, 0.15, 1), V(-1.02, -0.2, 1)], '#ffffff');
+  const faces = [];
+  for (const [A, u] of [[aF, at[1]], [aN, at[0]]]) {
+    const d = [A.w[0] - A.e[0], A.w[1] - A.e[1]], L = Math.hypot(...d) || 1, c3 = ctr(A, u);
+    faces.push(...padMesh(c3[0], c3[1], c3[2], [d[0] / L, d[1] / L], yaw, toWorld));
+  }
+  faces.sort((p, q) => p[0] - q[0]).forEach(([, pts, col]) => { o += poly(pts, col, ' stroke="' + col + '" stroke-width="0.4" stroke-linejoin="round"'); });
   return o;
 }
 

@@ -178,24 +178,49 @@ export function figure(J, ch, opt = {}) {
   const wx = x => mir ? ox - x : x + ox, P3 = (p, z) => { const x = wx(p[0]); return [x * C - z * S, GROUND + (p[1] + oy - GROUND) * cp + (x * S + z * C) * sp]; }, depth = (p, z) => wx(p[0]) * S + z * C;
   const parts = [], part = (d, fn) => { const out = []; fn(out); parts.push([d, out]); };
   const fit = opt.gi || opt.giTop ? 'gi' : opt.tac ? 'tac' : null, wide = (a, k) => a.map(x => x + k);
+  // malla 3D: puntos (x, y, z) del cuerpo; caras de espaldas a la cámara se descartan, la luz decide el tono
+  const mz = mir ? -1 : 1, Vw = [S * cp, -sp, C * cp], Lw = [-0.45, -0.8, 0.4], LwN = Math.hypot(-0.45, -0.8, 0.4);
+  const PJ = q => P3([q[0], q[1]], q[2]), dW = q => q[0] * mz * S + q[2] * C;
+  const dot3 = (a3, b3) => a3[0] * b3[0] + a3[1] * b3[1] + a3[2] * b3[2], sub3 = (a3, b3) => [a3[0] - b3[0], a3[1] - b3[1], a3[2] - b3[2]];
+  const crs = (a3, b3) => [a3[1] * b3[2] - a3[2] * b3[1], a3[2] * b3[0] - a3[0] * b3[2], a3[0] * b3[1] - a3[1] * b3[0]], unit = a3 => { const L = Math.hypot(...a3) || 1; return a3.map(x => x / L); };
+  const shadeOf = (n, T) => { const l = dot3(n, Lw) / LwN; return T[l > 0.45 ? 0 : l > 0.1 ? 1 : l > -0.3 ? 2 : 3]; };
+  // tubo octogonal entre dos puntos 3D, con el bulto del músculo (perfil w = [inicio, máximo, fin], máximo en frac)
+  const tube = (out, A3, B3, wv, cols, frac = 0.42) => {
+    const d = sub3(B3, A3), len = Math.hypot(...d) || 1, dn = d.map(x => x / len), ref = Math.abs(dn[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const n1 = unit(crs(dn, ref)), n2 = crs(dn, n1), T = tones(cols), K = 8;
+    const ts = [0, frac * 0.5, frac, frac + (1 - frac) * 0.5, 1];
+    const wd = t => t <= frac ? wv[0] + (wv[1] - wv[0]) * Math.sin(Math.PI / 2 * t / frac) : wv[1] + (wv[2] - wv[1]) * (1 - Math.cos(Math.PI / 2 * (t - frac) / (1 - frac)));
+    const R = ts.map(t => { const c3 = [A3[0] + d[0] * t, A3[1] + d[1] * t, A3[2] + d[2] * t], r = wd(t) / 2; return Array.from({ length: K }, (_, i) => { const a = (i + 0.5) * 2 * Math.PI / K, ca = Math.cos(a) * r, sa = Math.sin(a) * r; return [c3[0] + n1[0] * ca + n2[0] * sa, c3[1] + n1[1] * ca + n2[1] * sa, c3[2] + n1[2] * ca + n2[2] * sa]; }); });
+    const F = [];
+    for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < K; i++) {
+      const j = (i + 1) % K, a = (i + 1) * 2 * Math.PI / K, n = unit([n1[0] * Math.cos(a) + n2[0] * Math.sin(a), n1[1] * Math.cos(a) + n2[1] * Math.sin(a), n1[2] * Math.cos(a) + n2[2] * Math.sin(a)]);
+      const nm = [n[0] * mz, n[1], n[2]]; if (dot3(nm, Vw) <= -0.05) continue;
+      const q = [R[r][i], R[r][j], R[r + 1][j], R[r + 1][i]]; F.push([q.reduce((s2, p) => s2 + dW(p), 0) / 4, q.map(PJ), shadeOf(nm, T)]);
+    }
+    for (const [ring, sg] of [[R[0], -1], [R[R.length - 1], 1]]) { const nm = [dn[0] * sg * mz, dn[1] * sg, dn[2] * sg]; if (dot3(nm, Vw) > 0) F.push([ring.reduce((s2, p) => s2 + dW(p), 0) / K, ring.map(PJ), shadeOf(nm, T)]); }
+    F.sort((x, y) => x[0] - y[0]).forEach(([, pts, col]) => out.push([pts, col]));
+  };
+  const V3 = (p, z) => [p[0], p[1], z];
   const arm = (A, pal, zs) => part((depth(J.sh, zs) + depth(A.e, A.ze) + depth(A.w, A.zw)) / 3, out => {
     const s = P3(J.sh, zs), e = P3(A.e, A.ze), wr = P3(A.w, A.zw), fa = Math.atan2(wr[1] - e[1], wr[0] - e[0]) / RAD;
     const sl = fit === 'gi' ? pal.gi : fit === 'tac' ? pal.tac : null;
     // el codo va debajo: solo rellena la unión, así no se ve como una bola pegada
     oct(out, s, w.ua[1] / 2 * 1.04 + (sl ? 1.5 : 0), tones(sl || pal.skin)[1], 12);   // deltoide
     oct(out, e, Math.max(w.ua[2], w.fa[0]) / 2 * 0.98 + (sl ? 1.5 : 0), tones(sl || pal.skin)[2]);
-    seg(out, s, e, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin, 0.38); seg(out, e, wr, w.fa, pal.skin, 0.3);
-    if (fit === 'gi') { const m = ad(e, sc(sub(wr, e), 0.62)); seg(out, e, m, wide(w.fa, 4), pal.gi, 0.5); }
+    const s3 = V3(J.sh, zs), e3 = V3(A.e, A.ze), w3 = V3(A.w, A.zw);
+    tube(out, s3, e3, sl ? wide(w.ua, 3) : w.ua, sl || pal.skin, 0.38); tube(out, e3, w3, w.fa, pal.skin, 0.3);
+    if (fit === 'gi') { const m3 = e3.map((v, i) => v + (w3[i] - v) * 0.62); tube(out, e3, m3, wide(w.fa, 4), pal.gi, 0.5); }
     fist(out, e, wr, fa, gl ? 9.5 : 6, gl ? pal.glove : pal.skin, gl ? pal.wrap : null);
   });
   const leg = (L, pal) => part((depth(J.hip, L.zh) + depth(L.k, L.zk) + depth(L.a, L.za)) / 3 + (L.zh > 0 ? 0.5 : -0.5), out => {
     const h = P3(J.hip, L.zh), k = P3(L.k, L.zk), a = P3(L.a, L.za), to = P3(L.to, L.zt);
     const pt = fit === 'gi' && !opt.giTop ? pal.gi : fit === 'tac' ? pal.pant : null;
     oct(out, k, Math.max(w.th[2], w.sh[0]) / 2 * 0.98 + (pt ? 2 : 0), tones(pt || pal.skin)[2]);
-    seg(out, h, k, pt ? wide(w.th, 4) : w.th, pt || pal.skin, 0.36); seg(out, k, a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.28);
+    const h3 = V3(J.hip, L.zh), k3 = V3(L.k, L.zk), a3 = V3(L.a, L.za);
+    tube(out, h3, k3, pt ? wide(w.th, 4) : w.th, pt || pal.skin, 0.36); tube(out, k3, a3, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.28);
     if (!pt) { const v = sub(a, k), L = Math.hypot(v[0], v[1]) || 1, uu = [v[0] / L, v[1] / L], nn = [-uu[1], uu[0]], kc = ad(k, sc(uu, 2.5)); out.push([[ad(kc, sc(nn, 4)), ad(kc, sc(uu, -4)), ad(kc, sc(nn, -4)), ad(kc, sc(uu, 4.5))], tones(pal.skin)[1]]); }
     foot(out, a, to, fit === 'tac' ? pal.boot : opt.shoes || opt.shoeCol ? pal.shoe : pal.skin);
-    if (!pt) { const sk = ad(h, sc(sub(k, h), 0.5)); seg(out, h, sk, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
+    if (!pt) { const m3 = h3.map((v, i) => v + (k3[i] - v) * 0.5); tube(out, h3, m3, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
   });
   // prisma: un perfil del plano lateral extruido en profundidad; caras visibles + tapa cercana
   const prism = (out, pts, hw, colOf, cap) => {
@@ -233,18 +258,16 @@ export function figure(J, ch, opt = {}) {
     if (c.tail) out.push([rot(P3(H([3, -10]), 0), [H([4, -10]), H([1, -24]), H([-12, -28]), H([-16, -24]), H([-6, -17]), H([-1, -11])].map(p => P3(p, 0))), c.hair]);
     // cabeza 3D de verdad: anillos octogonales (mentón → coronilla) unidos en caras planas, con caras ocultas
     // descartadas y luz por cara; así se lee igual de costado, en diagonal o de frente
-    const u = dv(J.h), v = [-u[1], u[0]], mz = mir ? -1 : 1;
+    const u = dv(J.h), v = [-u[1], u[0]];
     const W3 = (a, bb, cc) => [J.hc[0] + u[0] * a + v[0] * bb, J.hc[1] + u[1] * a + v[1] * bb, cc];   // punto del mundo (x, y, z)
-    const PJ = q => P3([q[0], q[1]], q[2]);
-    const Vw = [S * cp * mz, -sp, C * cp], Lw = [-0.45, -0.8, 0.4];                              // hacia la cámara (más profundidad = más cerca); hacia la luz
     const nrm = (p, q, r) => { const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], f = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], L = Math.hypot(...n) || 1; return n.map(x => x / L); };
     const dot = (a3, b3) => a3[0] * b3[0] + a3[1] * b3[1] + a3[2] * b3[2];
     const sk = tones(near.skin), hr = [shade(c.hair, 1.16), shade(c.hair, 1.07), c.hair, shade(c.hair, 0.8)];
-    const tone = (n, pal) => { const l = dot(n, Lw) / Math.hypot(...Lw); return pal[l > 0.45 ? 0 : l > 0.1 ? 1 : l > -0.3 ? 2 : 3]; };
+    const tone = (n, pal) => { n = [n[0] * mz, n[1], n[2]]; const l = dot(n, Lw) / LwN; return pal[l > 0.45 ? 0 : l > 0.1 ? 1 : l > -0.3 ? 2 : 3]; };
     const RINGS = [[-11.5, 6.5, 4.5, 5], [-8, 9.5, 7.5, 7], [-3, 11, 10, 8.4], [2.5, 11.2, 11, 8.9], [7.5, 10, 11, 8.6], [11.5, 6.5, 8.5, 6.6], [13.6, 1.5, 3, 2]];   // [a, adelante, atrás, ancho]
     const K = 8, ring = ([a, bf, bb, hw], k = 1) => Array.from({ length: K }, (_, i) => { const t = i * 2 * Math.PI / K, cs = Math.cos(t); return W3(a, (cs > 0 ? bf : bb) * cs * k, hw * Math.sin(t) * k); });
     const R = RINGS.map(r => ring(r)), faces = [];
-    const face = (pts, col, nn) => { const n = nn || nrm(pts[0], pts[1], pts[2]); if (dot(n, Vw) <= 0.02) return; faces.push([pts.reduce((s, q) => s + q[0] * mz * S + q[2] * C, 0) / pts.length, pts.map(PJ), typeof col === 'function' ? col(n) : col]); };
+    const face = (pts, col, nn) => { const n = nn || nrm(pts[0], pts[1], pts[2]); if (dot([n[0] * mz, n[1], n[2]], Vw) <= 0.02) return; faces.push([pts.reduce((s, q) => s + q[0] * mz * S + q[2] * C, 0) / pts.length, pts.map(PJ), typeof col === 'function' ? col(n) : col]); };
     for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < K; i++) {
       const j = (i + 1) % K, quad = [R[r][i], R[r][j], R[r + 1][j], R[r + 1][i]], A = (RINGS[r][0] + RINGS[r + 1][0]) / 2, back = Math.cos((i + 0.5) * 2 * Math.PI / K) < 0.2;
       const hair = A > 9 || (back && A > -3) || (A > 6 && Math.cos((i + 0.5) * 2 * Math.PI / K) < 0.75);
