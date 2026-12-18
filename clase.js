@@ -132,26 +132,48 @@ const f1 = v => Math.round(v * 10) / 10;
 const poly = (pts, fill, extra = '') => `<polygon points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${fill}"${extra}/>`;
 const PR = (x, y, z, yaw) => project(x, y, z, yaw);
 function arena(yaw) {
-  const X0 = -170, X1 = 250, Z0 = -190, Z1 = 190, A = 30;
-  let o = '';
-  // pared del fondo: el sol de la app, que se corre con el giro (paralaje)
-  const cx = -yaw * 2.2, cy = -150;
-  o += `<rect x="-400" y="-500" width="800" height="1000" fill="#f2a93b"/>`;
-  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, b = a + Math.PI / 36; o += poly([[cx, cy], [cx + Math.cos(a) * 700, cy + Math.sin(a) * 700], [cx + Math.cos(b) * 700, cy + Math.sin(b) * 700]], '#f7c04f'); }
-  o += `<rect x="-400" y="${f1(PR(0, GROUND - 95, Z1 + 260, yaw)[1])}" width="800" height="600" fill="#e0662f"/>`;
-  // piso: lona del ring sobre la base, con líneas que marcan la perspectiva
-  o += poly([PR(X0 - A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z1 + A, yaw), PR(X0 - A, GROUND, Z1 + A, yaw)], '#1b2f6b');
-  o += poly([PR(X0, GROUND, Z0, yaw), PR(X1, GROUND, Z0, yaw), PR(X1, GROUND, Z1, yaw), PR(X0, GROUND, Z1, yaw)], '#2b4fa0');
-  for (let x = X0 + 42; x < X1; x += 42) o += `<line x1="${f1(PR(x, GROUND, Z0, yaw)[0])}" y1="${f1(PR(x, GROUND, Z0, yaw)[1])}" x2="${f1(PR(x, GROUND, Z1, yaw)[0])}" y2="${f1(PR(x, GROUND, Z1, yaw)[1])}" stroke="#3a62bd" stroke-width="0.8"/>`;
-  for (let z = Z0 + 42; z < Z1; z += 42) o += `<line x1="${f1(PR(X0, GROUND, z, yaw)[0])}" y1="${f1(PR(X0, GROUND, z, yaw)[1])}" x2="${f1(PR(X1, GROUND, z, yaw)[0])}" y2="${f1(PR(X1, GROUND, z, yaw)[1])}" stroke="#3a62bd" stroke-width="0.8"/>`;
-  // esquinas y cuerdas: solo las de atrás (la cámara está dentro del ring)
-  const C = [[X0, Z1], [X1, Z1], [X1, Z0], [X0, Z0]], dep = (x, z) => { const r = yaw * Math.PI / 180; return x * Math.sin(r) + z * Math.cos(r); };
+  const X0 = -170, X1 = 250, Z0 = -190, Z1 = 190, A = 34, r = yaw * Math.PI / 180, dep = (x, z) => x * Math.sin(r) + z * Math.cos(r);
+  const L = (p, q, col, w, ex = '') => `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${ex}/>`;
+  let o = `<defs><radialGradient id="arSpot" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="arBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".42"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></linearGradient>
+    <linearGradient id="arWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f1a"/><stop offset=".55" stop-color="#3a1418"/><stop offset="1" stop-color="#7a1d1a"/></linearGradient></defs>`;
+  // estadio a oscuras: pared, estructura de luces, público y haces de luz (se corren con el giro: paralaje)
+  const px = -yaw * 2.4;
+  o += `<rect x="-400" y="-500" width="800" height="1000" fill="url(#arWall)"/>`;
+  for (let i = -4; i <= 4; i++) o += L([px * 0.6 + i * 46 - 30, -150], [px * 0.6 + i * 46 + 30, -150], '#2a2230', 3) + L([px * 0.6 + i * 46, -150], [px * 0.6 + i * 46, -140], '#2a2230', 2);
+  for (let i = -3; i <= 3; i++) { const x = px * 0.6 + i * 62; o += poly([[x - 7, -148], [x + 7, -148], [x + 4, -140], [x - 4, -140]], '#ffe6a8') + poly([[x - 6, -140], [x + 6, -140], [x + 70 + i * 6, 200], [x - 70 + i * 6, 200]], 'url(#arBeam)'); }
+  // público: siluetas sin cara, en filas que suben
+  const rows = [[60, '#22141f', 7], [42, '#2d1824', 6.2], [26, '#3b1d27', 5.4]];
+  rows.forEach(([lift, col, rr], ri) => { const y0 = PR(0, GROUND - lift, Z1 + 150 + ri * 40, yaw)[1]; for (let i = -14; i <= 14; i++) { const x = px * (0.75 + ri * 0.08) + i * (rr * 2.3) + (ri % 2) * rr; o += poly([[x - rr * 1.1, y0 + 12], [x - rr * 0.9, y0 + 3], [x + rr * 0.9, y0 + 3], [x + rr * 1.1, y0 + 12]], col) + `<circle cx="${f1(x)}" cy="${f1(y0 - 1.5)}" r="${f1(rr * 0.62)}" fill="${col}"/>`; } });
+  // base del ring (con faldón rojo y filete dorado), lona y foco de luz en el centro
+  const apron = [PR(X0 - A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z1 + A, yaw), PR(X0 - A, GROUND, Z1 + A, yaw)];
+  const skirt = [[X0 - A, Z1 + A], [X1 + A, Z1 + A], [X1 + A, Z0 - A]].filter(() => true);
+  for (let i = 0; i < skirt.length - 1; i++) { const [a, b] = [skirt[i], skirt[i + 1]]; if (dep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > 0) o += poly([PR(a[0], GROUND, a[1], yaw), PR(b[0], GROUND, b[1], yaw), PR(b[0], GROUND + 16, b[1], yaw), PR(a[0], GROUND + 16, a[1], yaw)], '#a8201b'); }
+  o += poly(apron, '#1b2f6b') + poly(apron, 'none', ' stroke="#f5b82e" stroke-width="1.6"');
+  const mat = [PR(X0, GROUND, Z0, yaw), PR(X1, GROUND, Z0, yaw), PR(X1, GROUND, Z1, yaw), PR(X0, GROUND, Z1, yaw)];
+  o += poly(mat, '#2b4fa0');
+  for (let x = X0 + 42; x < X1; x += 42) o += L(PR(x, GROUND, Z0, yaw), PR(x, GROUND, Z1, yaw), '#3a62bd', 0.7);
+  for (let z = Z0 + 42; z < Z1; z += 42) o += L(PR(X0, GROUND, z, yaw), PR(X1, GROUND, z, yaw), '#3a62bd', 0.7);
+  // emblema hexagonal de Martiall pintado en la lona
+  const hex = R => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + i * Math.PI / 3; return PR(40 + Math.cos(a) * R, GROUND, Math.sin(a) * R, yaw); });
+  o += poly(hex(92), '#24448f') + poly(hex(92), 'none', ' stroke="#f5b82e" stroke-width="1.4" stroke-opacity=".7"') + poly(hex(60), '#d9302a', ' fill-opacity=".55"');
+  const sp = PR(40, GROUND, 0, yaw); o += `<ellipse cx="${f1(sp[0])}" cy="${f1(sp[1])}" rx="150" ry="${f1(150 * Math.sin((VIEW.pitch || 16) * Math.PI / 180) * 1.4)}" fill="url(#arSpot)"/>`;
+  // esquineros acolchados y cuerdas gruesas con brillo (solo los de atrás: la cámara está dentro del ring)
+  const C = [[X0, Z1, '#d9302a'], [X1, Z1, '#f3efe6'], [X1, Z0, '#2346c8'], [X0, Z0, '#f3efe6']];
   const sides = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([a, b]) => dep((C[a][0] + C[b][0]) / 2, (C[a][1] + C[b][1]) / 2) > 20);
-  const cols = ['#d9302a', '#ffffff', '#2b4fa0'];
-  for (const [a, b] of sides) [[52, 0], [36, 1], [20, 2]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${cols[k]}" stroke-width="2.2" stroke-linecap="round"/>`; });
-  for (const [x, z] of C) if (dep(x, z) > 20) { const p = PR(x, GROUND, z, yaw), q = PR(x, GROUND - 60, z, yaw); o += `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="#17151c" stroke-width="5" stroke-linecap="round"/>`; }
+  const cols = [['#d9302a', '#ff6b5f'], ['#f3efe6', '#ffffff'], ['#2346c8', '#5b7ff0']];
+  for (const [a, b] of sides) [[54, 0], [38, 1], [22, 2]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += L(p, q, cols[k][0], 3.4) + L([p[0], p[1] - 0.8], [q[0], q[1] - 0.8], cols[k][1], 1, ' stroke-opacity=".8"'); });
+  for (const [x, z, pc] of C) if (dep(x, z) > 20) {
+    const w = 7, pts = (y) => [PR(x - w, y, z - w, yaw), PR(x + w, y, z - w, yaw), PR(x + w, y, z + w, yaw), PR(x - w, y, z + w, yaw)];
+    const bot = pts(GROUND), top = pts(GROUND - 64);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; o += poly([bot[i], bot[j], top[j], top[i]], i % 2 ? '#17151c' : '#2a2630'); }
+    const cb = pts(GROUND - 16), ct = pts(GROUND - 60);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; o += poly([cb[i], cb[j], ct[j], ct[i]], i % 2 ? shadeHex(pc, 0.78) : pc); }
+    o += poly(ct, shadeHex(pc, 1.1));
+  }
   return o;
 }
+const shadeHex = (h, k) => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 // El sparring sostiene un foco (pao) justo donde llega la espinilla de cada patada
 const STANDP = { t: -92, h: -90, lF: [76, 96, 0], lN: [104, 98, 8] };
 const HOLD = { lowkick: { ...STANDP, t: -98, aN: [80, 40], aF: [74, 20] }, rkick: { ...STANDP, aN: [74, -10], aF: [70, -30] }, highkick: { ...STANDP, t: -86, aN: [8, -70], aF: [-4, -80] } };

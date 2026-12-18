@@ -168,7 +168,8 @@ function local(O, ang, W = 1) { const u = dv(ang), v = [-u[1], u[0]]; return ([a
 
 const TORSO = { A: [0, -12], B: [0, 11], C: [22, 12], D: [38, 16], E: [49, 17], F: [56, 11], G: [60, 3], H: [60, -7], I: [52, -14], J: [30, -12], K: [14, -11], M: [28, 2], N: [47, 3] };
 const TT = [['A', 'B', 'M', 1], ['B', 'C', 'M', 0], ['C', 'D', 'M', 0], ['D', 'N', 'M', 1], ['D', 'E', 'N', 0], ['E', 'F', 'N', 0], ['F', 'G', 'N', 1], ['G', 'H', 'N', 1], ['H', 'I', 'N', 2], ['I', 'J', 'N', 2], ['J', 'M', 'N', 1], ['J', 'K', 'M', 2], ['K', 'A', 'M', 2]];
-const HEAD = [[-12, 6], [-9, -5], [-4, -11], [6, -11], [12, -2], [9, 8], [4, 11], [0, 14], [-2, 11], [-6, 11], [-10, 9]];
+// perfil de la cabeza (a: hacia arriba desde el centro, b: hacia la cara): nuca, cráneo, frente, nariz, labios, mentón, mandíbula
+const HEAD = [[-10, -4.5], [-5, -10.5], [2, -12], [8, -10], [12, -5], [13, 1.5], [10.5, 7.5], [6, 10], [3.2, 10.3], [1.2, 12.6], [-1.2, 11], [-3.4, 10.9], [-6.2, 10.3], [-8.8, 8], [-10.4, 3.2], [-11, -0.8]];
 
 export function figure(J, ch, opt = {}) {
   const c = CHARS[ch] || CHARS.kai, near = palette(c, false, opt), far = palette(c, true, opt), w = c.w, gl = opt.gloves;
@@ -192,6 +193,7 @@ export function figure(J, ch, opt = {}) {
     const pt = fit === 'gi' && !opt.giTop ? pal.gi : fit === 'tac' ? pal.pant : null;
     oct(out, k, Math.max(w.th[2], w.sh[0]) / 2 * 0.98 + (pt ? 2 : 0), tones(pt || pal.skin)[2]);
     seg(out, h, k, pt ? wide(w.th, 4) : w.th, pt || pal.skin, 0.36); seg(out, k, a, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.28);
+    if (!pt) { const v = sub(a, k), L = Math.hypot(v[0], v[1]) || 1, uu = [v[0] / L, v[1] / L], nn = [-uu[1], uu[0]], kc = ad(k, sc(uu, 2.5)); out.push([[ad(kc, sc(nn, 4)), ad(kc, sc(uu, -4)), ad(kc, sc(nn, -4)), ad(kc, sc(uu, 4.5))], tones(pal.skin)[1]]); }
     foot(out, a, to, fit === 'tac' ? pal.boot : opt.shoes || opt.shoeCol ? pal.shoe : pal.skin);
     if (!pt) { const sk = ad(h, sc(sub(k, h), 0.5)); seg(out, h, sk, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
   });
@@ -224,20 +226,27 @@ export function figure(J, ch, opt = {}) {
     prism(out, belt, zz + 1.6, () => beltC, (o, hw) => { o.push([belt.map(p => P3(p, hw)), beltC]); if (fit === 'gi') o.push([[[8, 12], [-4, 15], [-2, 19], [9, 14]].map(p => P3(T(p), hw)), '#1d1b20']); });
   });
   part(depth(J.hc, 0) + 1, out => {
-    seg(out, P3(ad(J.neck, sc(dv(J.t), -4)), 0), P3(ad(J.hc, sc(dv(J.h), -7)), 0), [w.neck, w.neck, w.neck - 2], near.skin);
+    seg(out, P3(ad(J.neck, sc(dv(J.t), -4)), 0), P3(ad(J.hc, sc(dv(J.h), -7)), 0), [w.neck + 7, w.neck + 1, w.neck - 1], near.skin, 0.3);
     const H = local(J.hc, J.h), hz = HW.head;
     const sw = (opt.sway || 0) * RAD, rot = (c0, pts) => pts.map(p => { const dx = p[0] - c0[0], dy = p[1] - c0[1]; return [c0[0] + dx * Math.cos(sw) - dy * Math.sin(sw), c0[1] + dx * Math.sin(sw) + dy * Math.cos(sw)]; });
     const Q = p => P3(H(p), hz);
     if (c.tail) out.push([rot(P3(H([3, -10]), 0), [H([4, -10]), H([1, -24]), H([-12, -28]), H([-16, -24]), H([-6, -17]), H([-1, -11])].map(p => P3(p, 0))), c.hair]);
-    prism(out, HEAD.map(H), hz, (i, mx, my, lit) => { const p = HEAD[i], q = HEAD[(i + 1) % HEAD.length], ma = (p[0] + q[0]) / 2, mb = (p[1] + q[1]) / 2; return ma > 5 || mb < -7 ? c.hair : near.skin[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2]; }, () => {
+    prism(out, HEAD.map(H), hz, (i, mx, my, lit) => { const p = HEAD[i], q = HEAD[(i + 1) % HEAD.length], ma = (p[0] + q[0]) / 2, mb = (p[1] + q[1]) / 2; return (ma > 6 && mb < 8) || mb < -6 ? c.hair : near.skin[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2]; }, () => {
       HEAD.forEach((p, i) => { const q = HEAD[(i + 1) % HEAD.length]; const s = (p[1] + q[1]) > 4 ? 0 : (p[1] + q[1]) < -8 ? 2 : 1; out.push([[Q([0, 1]), Q(p), Q(q)], near.skin[s]]); });
-      out.push([[[13, 4], [14, -3], [12, -9], [7, -13], [0, -13], [-5, -12], [-2, -8], [4, -7], [8, -1], [9, 5], [11, 9]].map(Q), c.hair]);
-      if (c.knot) oct(out, P3(H([15, -7]), 0), 4.5, c.hair, 6, 0.3);
+      // pelo: casco con patilla, y oreja
+      out.push([[[13.4, 2], [13, -4], [10.6, -9.6], [5, -12.6], [-2, -12.6], [-7.5, -9.5], [-9.6, -5], [-6, -4.4], [-2.5, -6.4], [2.4, -5.4], [5.6, -2], [7.4, 3.5], [9.6, 7.8], [11.8, 6.4]].map(Q), c.hair]);
+      out.push([[[7.6, -3.6], [10.4, -7.4], [12.2, -3.6], [12.4, 1.2]].map(Q), shade(c.hair, 1.6)]);
+      if (c.knot) oct(out, P3(H([15, -7]), 0), 4.5, c.hair, 8, 0.3);
       if (!opt.mono) {
-        out.push([[[-1, -3], [3, -2], [2, -6], [-2, -6]].map(Q), near.skin[2]]);
-        out.push([[[3, 8.2], [3.6, 10.6], [1.8, 10.3], [1.9, 8.2]].map(Q), '#1a1418']);
-        out.push([[[5.2, 6.5], [7, 11.8], [5.6, 12], [4.2, 7]].map(Q), c.hair]);
-        if (S > 0.3) out.push([[[3, 8.2], [3.6, 10.6], [1.8, 10.3], [1.9, 8.2]].map(p => P3(H(p), -hz * 0.2)), '#1a1418']);
+        out.push([[[2.6, -2.6], [3.2, -5.6], [-0.4, -6.6], [-3.2, -5], [-2.4, -2.2], [0, -1.6]].map(Q), near.skin[2]]);
+        out.push([[[1.6, -3.4], [1.8, -4.8], [-0.6, -5.4], [-1.6, -4], [-0.4, -3]].map(Q), shade(near.skin[2], 0.82)]);
+        out.push([[[-7, 9], [-9.2, 6.8], [-10, 3], [-7.8, 4.6], [-6, 7.2]].map(Q), near.skin[1]]);
+        out.push([[[3.4, 7.2], [4, 9.6], [2.6, 10], [2, 7.6]].map(Q), '#f4efe8']);
+        out.push([[[3.1, 8.3], [3.5, 9.6], [2.5, 9.8], [2.3, 8.5]].map(Q), '#1a1418']);
+        out.push([[[5.4, 6], [6.2, 10.4], [5, 10.6], [4.5, 6.6]].map(Q), c.hair]);
+        out.push([[[-3.5, 8.2], [-3.2, 10.7], [-4, 10.8], [-4.3, 8.3]].map(Q), '#7a3b33']);
+        out.push([[[1.2, 12.6], [-1.2, 11], [-0.2, 9.4], [2.2, 10.6]].map(Q), near.skin[0]]);
+        if (S > 0.3) { const Qf = p => P3(H(p), -hz * 0.2); out.push([[[3.4, 7.2], [4, 9.6], [2.6, 10], [2, 7.6]].map(Qf), '#f4efe8']); out.push([[[3.1, 8.3], [3.5, 9.6], [2.5, 9.8], [2.3, 8.5]].map(Qf), '#1a1418']); out.push([[[5.4, 6], [6.2, 10.4], [5, 10.6], [4.5, 6.6]].map(Qf), c.hair]); }
         if (opt.mongkol) { out.push([[[7, -12.5], [10.5, -12], [10.5, 10.5], [7, 10.5]].map(Q), '#f3efe6']); out.push([[[8.3, -12.5], [9.3, -12.3], [9.3, 10.6], [8.3, 10.6]].map(Q), '#c8211b']); out.push([[[8.5, -11], [2, -21], [0, -20], [6.5, -11]].map(Q), '#f3efe6']); }
       }
     });
