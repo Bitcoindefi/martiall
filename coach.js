@@ -138,7 +138,14 @@ const ptsStr = a => a.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
 // Un segmento de miembro como cilindro facetado: 4 tramos a lo largo (con el bulto del músculo) y 4 franjas
 // a lo ancho (luz, media luz, sombra media y sombra), para que se lea el volumen.
 const TONES = new Map();
-function tones(cols) { const k = cols.join(); if (!TONES.has(k)) TONES.set(k, [shade(cols[1], 1.24), cols[0], shade(cols[1], 0.9), cols[2]]); return TONES.get(k); }
+// luz cálida, sombra fría (en la piel la sombra va hacia el rojo, no al gris): cuatro tonos por material
+const mixHex = (a, b, k) => { const A = hex2rgb(a), B = hex2rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+function tones(cols) {
+  const k = cols.join(); if (TONES.has(k)) return TONES.get(k);
+  const [r, g, b] = hex2rgb(cols[1]), skin = r > b + 30 && g > b && r >= g, sh = skin ? '#6e2433' : '#26285e';
+  const T = [mixHex(shade(cols[1], 1.22), '#fff1d2', 0.12), mixHex(cols[0], '#ffe9c4', 0.06), mixHex(shade(cols[1], 0.9), sh, 0.1), mixHex(shade(cols[1], 0.7), sh, 0.3)];
+  TONES.set(k, T); return T;
+}
 function seg(out, P, Q, w, cols, frac = 0.42) {
   const d = sub(Q, P), len = Math.hypot(d[0], d[1]) || 1, u = [d[0] / len, d[1] / len], n = [-u[1], u[0]];
   const lit = n[0] * LIGHT[0] + n[1] * LIGHT[1] > 0, T = tones(cols);
@@ -264,13 +271,14 @@ export function figure(J, ch, opt = {}) {
     const dot = (a3, b3) => a3[0] * b3[0] + a3[1] * b3[1] + a3[2] * b3[2];
     const sk = tones(near.skin), hr = [shade(c.hair, 1.16), shade(c.hair, 1.07), c.hair, shade(c.hair, 0.8)];
     const tone = (n, pal) => { n = [n[0] * mz, n[1], n[2]]; const l = dot(n, Lw) / LwN; return pal[l > 0.45 ? 0 : l > 0.1 ? 1 : l > -0.3 ? 2 : 3]; };
-    const RINGS = [[-11.5, 6.5, 4.5, 5], [-8, 9.5, 7.5, 7], [-3, 11, 10, 8.4], [2.5, 11.2, 11, 8.9], [7.5, 10, 11, 8.6], [11.5, 6.5, 8.5, 6.6], [13.6, 1.5, 3, 2]];   // [a, adelante, atrás, ancho]
+    // anillos según proporciones de cabeza low-poly: mentón saliente, mandíbula, boca, pómulo, ojos a media cabeza (hundidos), ceja que sobresale, frente, coronilla
+    const RINGS = [[-10.5, 10.1, 2.8, 4.5], [-7.2, 9.6, 6.2, 8.4], [-3.5, 10.1, 8.4, 9.3], [-0.1, 10.7, 10.7, 10.7], [2.7, 9.6, 11.8, 10.4], [4.9, 11.8, 12.4, 10.4], [9.7, 10.1, 12.4, 10.1], [15.6, 5.1, 6.2, 5.6], [17.5, 1.2, 1.6, 1.2]];   // [a, adelante, atrás, ancho]
     const K = 8, ring = ([a, bf, bb, hw], k = 1) => Array.from({ length: K }, (_, i) => { const t = i * 2 * Math.PI / K, cs = Math.cos(t); return W3(a, (cs > 0 ? bf : bb) * cs * k, hw * Math.sin(t) * k); });
     const R = RINGS.map(r => ring(r)), faces = [];
     const face = (pts, col, nn) => { const n = nn || nrm(pts[0], pts[1], pts[2]); if (dot([n[0] * mz, n[1], n[2]], Vw) <= 0.02) return; faces.push([pts.reduce((s, q) => s + q[0] * mz * S + q[2] * C, 0) / pts.length, pts.map(PJ), typeof col === 'function' ? col(n) : col]); };
     for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < K; i++) {
       const j = (i + 1) % K, quad = [R[r][i], R[r][j], R[r + 1][j], R[r + 1][i]], A = (RINGS[r][0] + RINGS[r + 1][0]) / 2, back = Math.cos((i + 0.5) * 2 * Math.PI / K) < 0.2;
-      const hair = A > 9 || (back && A > -3) || (A > 6 && Math.cos((i + 0.5) * 2 * Math.PI / K) < 0.75);
+      const hair = A > 11 || (back && A > -3) || (A > 6 && Math.cos((i + 0.5) * 2 * Math.PI / K) < 0.75);
       face(quad, n => tone(n, hair ? hr : sk));
     }
     face(R[R.length - 1].slice().reverse(), n => tone(n, hr));
@@ -281,19 +289,19 @@ export function figure(J, ch, opt = {}) {
       const nAt = t => { const n2 = [v[0] * Math.cos(t), v[1] * Math.cos(t), Math.sin(t)]; return n2; };
       const decal = (a, t, da, dt, col, o2 = 0.35) => { const P = (aa, tt) => { const [b2, c2] = surf(aa, tt, o2); return W3(aa, b2, c2); }; face([P(a - da, t - dt), P(a - da, t + dt), P(a + da, t + dt), P(a + da, t - dt)], col, nAt(t)); };
       for (const sd of [1, -1]) {
-        decal(3, sd * 0.42, 1.2, 0.17, '#f4efe8'); decal(3, sd * 0.42, 0.9, 0.08, '#1a1418', 0.5);      // ojo y pupila
-        decal(5.3, sd * 0.42, 0.55, 0.22, c.hair, 0.5);                                                // ceja
-        const ea = [[2.5, 0], [0, 1.4], [-2.8, 0.4], [-1.5, -0.8]].map(([da, db]) => { const [b2, c2] = surf(da, sd * Math.PI / 2, 0); return W3(da, b2 - 1 + db, c2 + sd * 1.6); });
+        decal(2.7, sd * 0.42, 1.25, 0.17, '#f4efe8', 0.8); decal(2.7, sd * 0.42, 0.95, 0.08, '#1a1418', 1);      // ojo y pupila
+        decal(6.1, sd * 0.42, 0.6, 0.24, c.hair, 0.6);                                                // ceja
+        const ea = [[2.7, 0], [-0.4, 1.6], [-3.5, 0.4], [-0.4, -1]].map(([da, db]) => { const [b2, c2] = surf(da, sd * Math.PI / 2, 0); return W3(da, b2 - 1.5 + db, c2 + sd * 1.6); });
         face(sd > 0 ? ea : ea.slice().reverse(), n => tone(n, sk), [0, 0, sd]);                        // oreja
       }
-      decal(-4.4, 0, 0.45, 0.28, '#7a3b33');                                                           // boca
+      decal(-5.8, 0, 0.45, 0.3, '#7a3b33');                                                           // boca
       // nariz: una pirámide que sale de la cara
-      const [nb] = surf(0.8, 0, 0), tip = W3(0.4, nb + 3, 0), bl = W3(-0.6, nb - 0.3, 1.8), br = W3(-0.6, nb - 0.3, -1.8), top = W3(3, nb - 0.5, 0);
+      const [nb] = surf(-0.4, 0, 0), tip = W3(-2.5, nb + 3.4, 0), bl = W3(-3.5, nb - 0.2, 2), br = W3(-3.5, nb - 0.2, -2), top = W3(2.7, nb - 0.6, 0);
       face([top, bl, tip], n => tone(n, sk)); face([top, tip, br], n => tone(n, sk)); face([bl, br, tip], sk[3]);
-      if (opt.mongkol) { const band = (k, col) => { const r1 = ring([7.2, 10.2, 11, 8.7], k), r2 = ring([9.4, 9.2, 10.5, 8.2], k); for (let i = 0; i < K; i++) { const j = (i + 1) % K; face([r1[i], r1[j], r2[j], r2[i]], col); } }; band(1.06, '#f3efe6'); }
+      if (opt.mongkol) { const band = (k, col) => { const r1 = ring([8.6, 10.2, 12.4, 10.1], k), r2 = ring([10.8, 9.6, 11.8, 9.4], k); for (let i = 0; i < K; i++) { const j = (i + 1) % K; face([r1[i], r1[j], r2[j], r2[i]], col); } }; band(1.06, '#f3efe6'); }
     }
     faces.sort((p, q) => p[0] - q[0]).forEach(([, pts, col]) => out.push([pts, col]));
-    if (c.knot) oct(out, PJ(W3(13.5, -7, 0)), 4.5, c.hair, 8, 0.3);
+    if (c.knot) oct(out, PJ(W3(15.5, -8, 0)), 4, c.hair, 8, 0.3);
   });
   arm(J.aF, far, J.aF.zs ?? -HW.sh); leg(J.lF, far); leg(J.lN, near); arm(J.aN, near, J.aN.zs ?? HW.sh);
   parts.sort((x, y) => x[0] - y[0]);
@@ -302,6 +310,8 @@ export function figure(J, ch, opt = {}) {
 export function svgOf(polys, opt = {}) {
   let s = '';
   if (opt.shadow) s += `<g transform="translate(5 5)" fill="${opt.shadow}">` + polys.map(([p]) => `<polygon points="${ptsStr(p)}"/>`).join('') + '</g>';
+  // contorno solo en la silueta: la figura entera en un tono oscuro y con trazo grueso, debajo de las caras
+  if (opt.outline) s += `<g fill="${opt.outline}" stroke="${opt.outline}" stroke-width="${opt.outlineW || 2.2}" stroke-linejoin="round">` + polys.map(([p]) => `<polygon points="${ptsStr(p)}"/>`).join('') + '</g>';
   s += polys.map(([p, c]) => { const col = opt.mono || c; return `<polygon points="${ptsStr(p)}" fill="${col}" stroke="${col}" stroke-width=".6" stroke-linejoin="round"/>`; }).join('');
   return s;
 }

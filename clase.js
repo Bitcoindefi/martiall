@@ -132,7 +132,7 @@ const f1 = v => Math.round(v * 10) / 10;
 const poly = (pts, fill, extra = '') => `<polygon points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${fill}"${extra}/>`;
 const PR = (x, y, z, yaw) => project(x, y, z, yaw);
 function arena(yaw) {
-  const X0 = -170, X1 = 250, Z0 = -190, Z1 = 190, A = 34, r = yaw * Math.PI / 180, dep = (x, z) => x * Math.sin(r) + z * Math.cos(r);
+  const X0 = -250, X1 = 330, Z0 = -290, Z1 = 290, A = 40, r = yaw * Math.PI / 180, dep = (x, z) => x * Math.sin(r) + z * Math.cos(r);
   const L = (p, q, col, w, ex = '') => `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${ex}/>`;
   let o = `<defs><radialGradient id="arSpot" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe6a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6a8" stop-opacity="0"/></radialGradient>
     <linearGradient id="arBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".42"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></linearGradient>
@@ -167,13 +167,13 @@ function arena(yaw) {
   const C = [[X0, Z1, '#d9302a'], [X1, Z1, '#f3efe6'], [X1, Z0, '#2346c8'], [X0, Z0, '#f3efe6']];
   const sides = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([a, b]) => dep((C[a][0] + C[b][0]) / 2, (C[a][1] + C[b][1]) / 2) < -20);
   const cols = [['#d9302a', '#ff6b5f'], ['#f3efe6', '#ffffff'], ['#2346c8', '#5b7ff0']];
-  for (const [a, b] of sides) { [[0.33, 0], [0.66, 0]].forEach(([k]) => { const x = C[a][0] + (C[b][0] - C[a][0]) * k, z = C[a][1] + (C[b][1] - C[a][1]) * k; o += L(PR(x, GROUND - 58, z, yaw), PR(x, GROUND - 14, z, yaw), '#f3efe6', 1.4, ' stroke-opacity=".85"'); }); }
-  for (const [a, b] of sides) [[58, 0], [45, 1], [32, 2], [19, 0]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += L(p, q, cols[k][0], 3.4) + L([p[0], p[1] - 0.8], [q[0], q[1] - 0.8], cols[k][1], 1, ' stroke-opacity=".8"'); });
+  for (const [a, b] of sides) { [[0.33, 0], [0.66, 0]].forEach(([k]) => { const x = C[a][0] + (C[b][0] - C[a][0]) * k, z = C[a][1] + (C[b][1] - C[a][1]) * k; o += L(PR(x, GROUND - 150, z, yaw), PR(x, GROUND - 44, z, yaw), '#f3efe6', 2, ' stroke-opacity=".85"'); }); }
+  for (const [a, b] of sides) [[148, 0], [114, 1], [80, 2], [46, 0]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += L(p, q, cols[k][0], 4.4) + L([p[0], p[1] - 1.1], [q[0], q[1] - 1.1], cols[k][1], 1.3, ' stroke-opacity=".8"'); });
   for (const [x, z, pc] of C) if (dep(x, z) < -20) {
-    const w = 7, pts = (y) => [PR(x - w, y, z - w, yaw), PR(x + w, y, z - w, yaw), PR(x + w, y, z + w, yaw), PR(x - w, y, z + w, yaw)];
-    const bot = pts(GROUND), top = pts(GROUND - 64);
+    const w = 9, pts = (y) => [PR(x - w, y, z - w, yaw), PR(x + w, y, z - w, yaw), PR(x + w, y, z + w, yaw), PR(x - w, y, z + w, yaw)];
+    const bot = pts(GROUND), top = pts(GROUND - 162);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; o += poly([bot[i], bot[j], top[j], top[i]], i % 2 ? '#17151c' : '#2a2630'); }
-    const cb = pts(GROUND - 16), ct = pts(GROUND - 60);
+    const cb = pts(GROUND - 40), ct = pts(GROUND - 156);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; o += poly([cb[i], cb[j], ct[j], ct[i]], i % 2 ? shadeHex(pc, 0.78) : pc); }
     o += poly(ct, shadeHex(pc, 1.1));
   }
@@ -185,10 +185,10 @@ const shadeHex = (h, k) => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (
 const STANDP = { t: -92, h: -90, lF: [76, 96, 0], lN: [104, 98, 8] };
 const HOLD = {
   lowkick: { ...STANDP, t: -80, lF: [62, 110, 0], lN: [110, 86, 8], aN: [98, 96], aF: [38, -92] },
-  rkick: { ...STANDP, aN: [80, 90], aF: [76, 92] },
-  highkick: { ...STANDP, aN: [40, -90], aF: [34, -94] },
+  rkick: { ...STANDP, aN: [60, 92], aF: [56, 94] },
+  highkick: { ...STANDP, aN: [55, -90], aF: [50, -94] },
 };
-const AT = { lowkick: [1.75, 0.35], rkick: [0.4, 0.42], highkick: [0.35, 0.33] };   // dónde va el centro del foco en cada antebrazo
+const AT = { lowkick: [1.75, 0.62], rkick: [0.6, 0.62], highkick: [0.65, 0.62] };   // el foco tapa la mano (calzado en el antebrazo)   // dónde va el centro del foco en cada antebrazo
 const IMP = { lowkick: 0.3, rkick: 0.32, highkick: 0.36 };
 const shinAt = (() => { const cache = {}; return id => cache[id] || (cache[id] = (() => { const q = poseAt(M[id], IMP[id]), J = joints(q.p, q.root), k = J.lN.k, a = J.lN.a, u = 0.62; return [k[0] + (a[0] - k[0]) * u, k[1] + (a[1] - k[1]) * u, (J.lN.zk + (J.lN.za - J.lN.zk) * u)]; })()); })();
 const lerpP = (A, B, u) => Object.fromEntries(Object.keys(A).map(k => [k, Array.isArray(A[k]) ? A[k].map((v, i) => v + (B[k][i] - v) * u) : A[k] + (B[k] - A[k]) * u]));
@@ -199,24 +199,25 @@ function padAt(c, t) {
 }
 const PAD = { L: 36, W: 17, T: 10 };
 // un foco: bloque con el frente acolchado (biselado), banda blanca, correa negra y manija; caras ocultas descartadas
-function padMesh(cx, cy, cz, ax, yaw, toWorld) {
+function padMesh(cx, cy, cz, ax, yaw, toWorld, dims = PAD, pal = ['#d9302a', '#ef4b3c', '#a8201b', '#7e1712'], band = true, tw = 0.45) {
   const [dx, dy] = ax, fx = dy, fy = -dx, f = fx > 0 ? [fx, fy] : [-fx, -fy];   // eje largo (a lo largo del antebrazo) y frente (hacia el coach)
   const r = yaw * Math.PI / 180, cp = Math.cos(16 * Math.PI / 180), sp = Math.sin(16 * Math.PI / 180), V = [Math.sin(r) * cp, -sp, Math.cos(r) * cp];
   // el foco se gira ~35° sobre el antebrazo hacia la cámara, como lo inclina un entrenador: así se ve su cara acolchada
-  const tw = 0.6, ct = Math.cos(tw), st = Math.sin(tw);
+  const ct = Math.cos(tw), st = Math.sin(tw);
   const P = (l, w, t) => toWorld([cx + dx * l + f[0] * (t * ct - w * st), cy + dy * l + f[1] * (t * ct - w * st), cz + t * st + w * ct]);
-  const { L, W, T } = PAD, l2 = L / 2, w2 = W / 2, bev = 3;
+  const { L, W, T } = dims, l2 = L / 2, w2 = W / 2, bev = 3;
   const F = [], C0 = P(0, 0, 0).w;
   const quad = (pts3, col) => { const p = pts3.map(q => q.w); const e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], e2 = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]]; const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const L2 = Math.hypot(...n) || 1, fc = [0, 1, 2].map(k => p.reduce((s, q) => s + q[k], 0) / p.length), og = [fc[0] - C0[0], fc[1] - C0[1], fc[2] - C0[2]], sg = (n[0] * og[0] + n[1] * og[1] + n[2] * og[2]) < 0 ? -1 : 1; if (sg * (n[0] * V[0] + n[1] * V[1] + n[2] * V[2]) / L2 <= 0.01) return; F.push([p.reduce((s, q) => s + q[0] * V[0] + q[2] * V[2], 0) / p.length, pts3.map(q => q.s), col]); };
   // caja: atrás (contra el brazo), frente biselado hacia el coach
   const B = (sl, sw) => P(sl * l2, sw * w2, -T / 2), Fr = (sl, sw) => P(sl * (l2 - bev), sw * (w2 - bev), T / 2), M = (sl, sw) => P(sl * l2, sw * w2, T / 2 - bev);
-  const red = '#d9302a', redL = '#ef4b3c', redD = '#a8201b', redDD = '#7e1712';
+  const [red, redL, redD, redDD] = pal;
   quad([B(-1, -1), B(1, -1), B(1, 1), B(-1, 1)], redDD);
   quad([B(-1, -1), B(-1, 1), M(-1, 1), M(-1, -1)], redD); quad([B(1, 1), B(1, -1), M(1, -1), M(1, 1)], redD);
   quad([B(1, -1), B(-1, -1), M(-1, -1), M(1, -1)], redD); quad([B(-1, 1), B(1, 1), M(1, 1), M(-1, 1)], redD);
   quad([M(-1, -1), M(-1, 1), Fr(-1, 1), Fr(-1, -1)], red); quad([M(1, 1), M(1, -1), Fr(1, -1), Fr(1, 1)], red);
   quad([M(1, -1), M(-1, -1), Fr(-1, -1), Fr(1, -1)], redD); quad([M(-1, 1), M(1, 1), Fr(1, 1), Fr(-1, 1)], redL);
   quad([Fr(-1, -1), Fr(-1, 1), Fr(1, 1), Fr(1, -1)], redL);
+  if (!band) return F;
   // banda blanca al frente y correa negra que rodea el antebrazo
   const Fb = (l, sw) => P(l, sw * (w2 - bev), T / 2 + 0.25);
   quad([Fb(-3, -1), Fb(-3, 1), Fb(3, 1), Fb(3, -1)], '#f3efe6');
@@ -235,8 +236,10 @@ function sparring(c, t, yaw, ch, opts) {
   const cN = ctr(aN, at[0]), ox = target[0] + 7 + cN[0] + PAD.T / 2 + 2;
   const toWorld = p => { const w = [ox - p[0], p[1] + oyy, p[2]]; return { w, s: PR(w[0], w[1], w[2], yaw) }; };
   let o = `<ellipse cx="${f1(PR(ox, GROUND, 0, yaw)[0])}" cy="${f1(PR(ox, GROUND, 0, yaw)[1] - 1)}" rx="26" ry="${f1(5 + VIEW.pitch * 0.35)}" fill="rgba(8,10,40,.26)"/>`;
-  o += svgOf(figure(J, ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts({ ...opts, gloves: false, mongkol: false }), yaw, mir: true, ox, oy: oyy }), {});
+  o += svgOf(figure(J, ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts({ ...opts, gloves: false, mongkol: false }), yaw, mir: true, ox, oy: oyy }), { outline: '#2a1a26', outlineW: 2 });
   const faces = [];
+  // protector de abdomen del entrenador
+  faces.push(...padMesh(9, -14, 0, [0, -1], yaw, toWorld, { L: 30, W: 30, T: 8 }, ['#26242b', '#3a3742', '#1b1a1f', '#121116'], false, 0));
   for (const [A, u] of [[aF, at[1]], [aN, at[0]]]) {
     const d = [A.w[0] - A.e[0], A.w[1] - A.e[1]], L = Math.hypot(...d) || 1, c3 = ctr(A, u);
     faces.push(...padMesh(c3[0], c3[1], c3[2], [d[0] / L, d[1] / L], yaw, toWorld));
