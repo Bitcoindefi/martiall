@@ -8,13 +8,14 @@ import * as VO from './voice.js';
 import { openStudio, fmtPace } from './studio.js';
 import { openRun, showRun, routeSVG } from './run.js';
 import { SB } from './config.js';
-import { clase, stopClase, CLASES, TUTV, tutVideos } from './clase.js';
+import { clase, stopClase, CLASES, TUTV, tutVideos, tutOfDay, tutTechs, claseFor } from './clase.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
 const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true };
 let DB; try { DB = JSON.parse(localStorage.getItem('rdp') || '{}'); } catch (e) { DB = {}; }
 DB.set = { ...DEF, ...(DB.set || {}) }; DB.runs = DB.runs || []; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return '1'; } }, lsSet = k => { try { localStorage.setItem(k, '1'); } catch (e) {} };
 const save = () => { try { localStorage.setItem('rdp', JSON.stringify(DB)); } catch (e) {} };
 const night = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -83,6 +84,8 @@ function route() {
   if (tileIO) { tileIO.disconnect(); tileIO = null; }
   document.querySelectorAll('.tabbar a').forEach(x => x.setAttribute('aria-current', (x.dataset.tab === a || (a === 'd' && x.dataset.tab === 'inicio') || (a === 't' && x.dataset.tab === 'tecnicas')) ? 'page' : 'false'));
   document.body.classList.toggle('has-planbar', a === 'armar');
+  // punto rojo de novedad en Técnicas y Comunidad hasta que se visitan
+  [['tecnicas', 'mt-new-tec1'], ['comunidad', 'mt-new-com1']].forEach(([t, k]) => { if (a === t) lsSet(k); const el = document.querySelector(`.tabbar a[data-tab="${t}"]`); if (el) el.classList.toggle('hasnew', !lsGet(k)); });
   if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'clase' && CLASES[b]) clase(view, b, { ch: DB.set.ch, opts: coachOpts(M[CLASES[b].tech], CLASES[b].disc), publish: SB && SB.url ? (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) : null }); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
   window.scrollTo(0, 0);
 }
@@ -162,17 +165,30 @@ function toast(html, action = '') {
 }
 let tileIO = null;
 
+// novedad: la primera vez, un cartel con un tutorial en video y un botón para verlos
+async function news() {
+  if (lsGet('mt-news-tut1') || location.hash.replace('#', '') !== 'inicio' && location.hash !== '' || !$('#play').hidden || !$('#res').hidden || document.getElementById('news')) return;
+  const ok = await tutVideos(), id = tutOfDay(ok); if (!id) return;
+  lsSet('mt-news-tut1');
+  const el = document.createElement('div'); el.id = 'news'; el.className = 'news'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'newsT');
+  el.innerHTML = `<div class="newsIn"><span class="kick">Nuevo en Martiall</span><h2 id="newsT">Tutoriales con el coach</h2><p>Patadas, golpes, guardias y desplazamientos, explicados con su voz. Miralos y después practicalos frente a la cámara.</p><video src="videos/${id}.mp4" poster="videos/${id}.jpg" muted autoplay loop playsinline></video><div class="row"><button class="btn" id="newsGo">Ver tutoriales</button><button id="newsNo">Ahora no</button></div></div>`;
+  document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  const close = () => { el.remove(); document.body.style.overflow = ''; };
+  el.querySelector('#newsNo').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+  el.querySelector('#newsGo').onclick = () => { close(); const b = document.getElementById('tutBox'); if (b && !b.hidden) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); else location.hash = '#clase/' + id; };
+  el.querySelector('#newsGo').focus();
+}
 function home() {
-  const s = weekStats(), ks = Object.keys(DISC);
+  const s = weekStats(), ks = Object.keys(DISC), TD = new Set([...tutTechs()].flatMap(id => M[id]?.d || []));
   view.innerHTML = `<section class="land"><div class="land-in">
     <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
     <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
-    <a class="clPromo" href="#clase/golpes"><b>Nuevo: clases con el coach</b><span>Patadas, golpes, guardias y desplazamientos, explicados con su voz. Grabalas como reel con un toque.</span></a><div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
+    ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
     <h2>¿Qué quieres entrenar?</h2>
   </div></section>
-  <div class="dtiles">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length, r = SESSIONS.filter(x => x.d === k).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span></div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas · ${r} ${r === 1 ? 'rutina' : 'rutinas'}</span></div></a>`; }).join('')}
+  <div class="dtiles">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length, r = SESSIONS.filter(x => x.d === k).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Tutorial nuevo</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas · ${r} ${r === 1 ? 'rutina' : 'rutinas'}</span></div></a>`; }).join('')}
     <a class="dt mix" href="#armar"><div class="stage mixart"><div class="stripes">${ks.map(k => `<i style="background:${DISC[k].c}"></i>`).join('')}</div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z" fill="currentColor"/></svg></div><div class="ft"><b>Mezcla a tu gusto</b><span>Combina módulos de todas</span></div></a></div>
   <section class="sec combo"><h2>Combina disciplinas en un solo entrenamiento</h2><p class="lead2">Junta una rutina de Muay Thai, una de funcional y un trote, o cualquier mezcla. El escenario y el coach cambian en cada módulo.</p>
     <div class="presets">${PRESETS.map(presetCard).join('')}</div>
@@ -185,6 +201,7 @@ function home() {
     <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div></section>
   ${DB.hist.length ? `<section class="sec"><h2>Tu semana</h2><div class="kpis"><div><b>${s.wk}</b><span>sesiones en 7 días</span></div><div><b>${s.reps}</b><span>repeticiones puntuadas</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas ganadas</span></div></div></section>` : ''}`;
   view.querySelectorAll('.coachsel button[data-ch]').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
+  setTimeout(news, 1200);
   tutVideos().then(ok => { const box = document.getElementById('tutBox'); if (!box) return; box.querySelectorAll('figure').forEach(f => { f.hidden = !ok.includes(f.dataset.id); }); box.hidden = !ok.length; });
   $('#goNow').onclick = () => playPlan(SAMPLER);
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
@@ -328,7 +345,8 @@ function disc(d) {
     play({ id: 'shadow-' + d, title: 'Sombra libre', sub: DISC[d].n + ', ' + dur + ' min', disc: d, items, shadow: 1 });
   };
 }
-const tcard = m => `<a class="tcard" href="#t/${m.id}"><div class="picto">${pic(m.id)}${m.num ? `<span class="tag">${m.num}</span>` : ''}</div><b>${m.n}</b><span>${lvDots(m.lv)} ${DB.mast[m.id] ? Math.round(DB.mast[m.id].best * 100) + ' % mejor' : m.nocam ? 'Guía' : 'Sin jugar'}</span></a>`;
+const TT = tutTechs();
+const tcard = m => `<a class="tcard" href="#t/${m.id}"><div class="picto">${pic(m.id)}${m.num ? `<span class="tag">${m.num}</span>` : ''}${TT.has(m.id) ? '<span class="ttut">Tutorial</span>' : ''}</div><b>${m.n}</b><span>${lvDots(m.lv)} ${DB.mast[m.id] ? Math.round(DB.mast[m.id].best * 100) + ' % mejor' : m.nocam ? 'Guía' : 'Sin jugar'}</span></a>`;
 
 function techs(f) {
   view.innerHTML = `<section class="sec" style="margin-top:20px"><h1>Técnicas</h1><div class="filters"><a class="chip" href="#tecnicas" role="button" aria-pressed="${!f}" style="text-decoration:none;display:inline-flex;align-items:center;border:1.5px solid var(--line)">Todas</a>${Object.entries(DISC).map(([k, d]) => `<a class="chip" href="#tecnicas/${k}" aria-pressed="${f === k}" style="text-decoration:none;display:inline-flex;align-items:center;border:1.5px solid var(--line)">${d.n}</a>`).join('')}</div><div class="tgrid">${MOVES.filter(m => !f || m.d.includes(f)).map(tcard).join('')}</div></section>`;
@@ -584,8 +602,10 @@ async function finish() {
     ${PL.cam ? `<div class="counts"><div style="background:#35e0ff"><b>${cnt.p}</b><span>Perfecto</span></div><div style="background:#f5b82e"><b>${cnt.b}</b><span>Bien</span></div><div style="background:#ff9a3d"><b>${cnt.o}</b><span>OK</span></div><div style="background:#ff6b5f"><b>${cnt.f}</b><span>Fallo</span></div></div>` : ''}
     <h2>Por técnica</h2><div class="per">${Object.entries(per).map(([id, o]) => { const tip = Object.entries(o.msgs).sort((a, b) => b[1] - a[1])[0]; return `<a class="r" href="#t/${id}" style="text-decoration:none"><div class="picto">${pic(id)}</div><div><b>${M[id].n}</b><small>${o.k ? (tip ? 'A corregir: ' + tip[0] : 'Técnica limpia en todas las repeticiones') : o.n + ' repeticiones'}</small></div><span class="num" style="text-align:right;font-size:22px">${o.k ? Math.round(o.sum / o.k * 100) + ' %' : '—'}</span></a>`; }).join('')}</div>
     ${url ? `<h2>Tu video</h2><video src="${url}" controls playsinline></video>` : ''}<div class="row"><button class="btn" id="edShare">${url ? 'Editar y compartir en redes' : 'Crear tarjeta para redes'}</button>${url ? `<a class="btn alt" href="${url}" download="martiall-${new Date().toISOString().slice(0, 10)}.${ext}">Descargar</a>` : ''}</div>
+    ${(() => { const cl = claseFor([...Object.keys(per), ...PL.tl.steps.map(x => x.id).filter(x => typeof x === 'string')]); return cl ? `<a class="clPromo" id="resTut" href="#clase/${cl.id}"><b>Mirá el tutorial del coach</b><span>${cl.title}: te lo explica con su voz, paso a paso, para que la próxima te salga mejor.</span></a>` : ''; })()}
     <div class="row"><button class="btn" id="again">Repetir</button><button id="back">Volver</button></div>`;
   $('#res').hidden = false; $('#res').scrollTop = 0; document.body.style.overflow = 'hidden';
+  const rt = $('#resTut'); if (rt) rt.onclick = () => { $('#res').hidden = true; document.body.style.overflow = ''; if (url) URL.revokeObjectURL(url); };
   $('#again').onclick = () => { $('#res').hidden = true; play(c); };
   $('#back').onclick = () => { $('#res').hidden = true; document.body.style.overflow = ''; if (url) URL.revokeObjectURL(url); route(); };
   $('#edShare').onclick = () => studio({ blob, title: c.title, data: { kind: 'entreno', disc: c.disc, discName: DISC[c.disc]?.n, color: DISC[c.disc]?.c, score: PL.cam ? PL.score : 0, reps: PL.res.length, stars: PL.cam ? stars : 0 } });

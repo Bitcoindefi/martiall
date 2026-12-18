@@ -1,6 +1,7 @@
 // Comunidad: crear y compartir videos del entreno, correr con GPS, amigos y feed.
 // Backend: Supabase (Auth + Postgres con RLS + Storage privado). La configuración pública llega en config.js desde el build.
 import { SB } from './config.js';
+import { CLASES, tutVideos, tutOfDay, shareTut } from './clase.js';
 
 const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MAX_MB = 50, MAX_S = 180, BUCKET = 'videos', VIS = { friends: 'Amigos', public: 'Público', private: 'Solo yo' };
@@ -28,13 +29,38 @@ export async function social(view, opts, arg) {
   ui = { view, ...opts }; visit = arg || null;
   view.innerHTML = `<section class="sec soc" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">Grabá tu entreno o tu corrida, editalo con tus datos y compartilo con tus amigos o en tus redes.</p>
     <div class="socacts"><button class="socact" id="soStudio"><b>Crear video</b><span>Recortá, poné tus datos y compartilo en Instagram, TikTok o WhatsApp</span></button><button class="socact" id="soRun"><b>Salir a correr</b><span>Distancia, tiempo, ritmo y recorrido con GPS</span></button></div>
-    ${opts.runsHTML || ''}<div id="socBody"><p class="mute" style="margin-top:18px">Cargando…</p></div></section>`;
+    <div id="socPins"></div>${opts.runsHTML || ''}<div id="socBody"><p class="mute" style="margin-top:18px">Cargando…</p></div></section>`;
   view.querySelector('#soStudio').onclick = () => opts.studio();
   view.querySelector('#soRun').onclick = () => opts.run();
   opts.wireRuns?.(view);
   let c = null; try { c = await client(); } catch (e) { c = null; }
+  pins();
   if (!c) { $b().innerHTML = `<div class="soccard" style="margin-top:18px"><b>Amigos y feed: muy pronto</b><p>Ya podés crear videos y compartirlos en tus redes. Pronto vas a poder entrar con Google o tu mail, agregar amigos y ver sus entrenos acá.</p></div>`; return; }
   draw();
+}
+
+// Publicaciones fijadas del coach: el tutorial del día en video (con voz) y los demás a un toque. Con la comunidad conectada, se comentan.
+async function pins() {
+  const el = document.getElementById('socPins'); if (!el) return;
+  const ok = await tutVideos(); let cur = tutOfDay(ok); if (!cur) { el.innerHTML = ''; return; }
+  const paint = () => {
+    const c = CLASES[cur];
+    el.innerHTML = `<h2 class="pinH">Fijado por el coach</h2><article class="socv pin"><video controls playsinline preload="none" poster="videos/${cur}.jpg" src="videos/${cur}.mp4"></video>
+      <div class="meta"><b>Tutorial: ${esc(c.title)}</b><span>Coach Martiall · ${esc(c.sub)}</span><span class="dtag" style="background:#d9302a">Con voz</span></div>
+      <div class="acts">${sb ? '<button class="chip" data-p="com">💬 Comentarios</button>' : ''}<button class="chip" data-p="share">Compartir</button><a class="chip" href="#clase/${cur}" style="text-decoration:none">Ver la clase</a></div><div class="coms" hidden></div></article>
+      <div class="dchips pinMore">${ok.filter(x => x !== cur && CLASES[x]).map(x => `<button class="chip" data-pt="${x}">${esc(CLASES[x].title)}</button>`).join('')}</div>`;
+    el.querySelector('[data-p=share]').onclick = () => shareTut(cur, c.title);
+    const cb = el.querySelector('[data-p=com]'); if (cb) cb.onclick = () => tutComments(el.querySelector('.pin'), cur);
+    el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { cur = b.dataset.pt; paint(); });
+  };
+  paint();
+}
+async function tutComments(card, tut) {
+  const box = card.querySelector('.coms'); box.hidden = !box.hidden; if (box.hidden) return;
+  const { data, error } = await sb.from('tut_comments').select('id,body,created_at,profiles(username)').eq('tut', tut).order('created_at').limit(50);
+  if (error) { box.innerHTML = '<p class="mute">Los comentarios no están disponibles ahora.</p>'; return; }
+  box.innerHTML = (data || []).map(c => `<p><b>@${esc(c.profiles?.username || 'atleta')}</b> ${esc(c.body)}</p>`).join('') + (me ? `<form class="mailrow"><input maxlength="300" placeholder="Escribí un comentario" required><button class="chip">Enviar</button></form>` : '<p class="mute">Entrá para comentar.</p>');
+  const f = box.querySelector('form'); if (f) f.onsubmit = async e => { e.preventDefault(); const i = f.querySelector('input'), body = i.value.trim(); if (!body) return; const r = await sb.from('tut_comments').insert({ tut, user_id: me.id, body }); if (!r.error) { box.hidden = true; tutComments(card, tut); } };
 }
 
 async function loadProf() { if (!me || prof) return; const { data } = await sb.from('profiles').select('id,name,username').eq('id', me.id).maybeSingle(); prof = data || { id: me.id, name: 'Atleta', username: '' }; }

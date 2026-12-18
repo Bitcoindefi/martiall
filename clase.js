@@ -439,6 +439,13 @@ export function makeRenderer(c, ch, opts, withText = true) {
 
 // ---------- tutoriales en video (con la voz del coach, unidos en el build) ----------
 export const TUTV = ['patadas', 'guardias', 'pasos', 'golpes'];
+// tutorial del día: rota uno por día (fecha local)
+const dayN = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / 864e5); };
+export const tutOfDay = (ok = TUTV) => { const L = TUTV.filter(id => ok.includes(id)); return L.length ? L[dayN() % L.length] : null; };
+// técnicas que tienen tutorial, y el tutorial que mejor cubre una lista de técnicas
+const techsOf = id => [CLASES[id].tech, ...CLASES[id].practice.map(p => p[0])];
+export const tutTechs = () => new Set(TUTV.flatMap(techsOf));
+export function claseFor(ids) { let best = null, n = 0; for (const id of TUTV) { const set = new Set(techsOf(id)), k = ids.filter(x => set.has(x)).length; if (k > n) { n = k; best = CLASES[id]; } } return best; }
 let tutP = null;
 export const tutVideos = () => tutP || (tutP = fetch('videos/status.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : { ok: [] }).then(j => j.ok || []).catch(() => []));
 export async function shareTut(id, title) {
