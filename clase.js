@@ -81,7 +81,7 @@ function seqTech(id, keys, T) {
     f.push({ p, d: Math.max(0.05, tk - st) }); t = tk;
   }
   if (T > t) f.push({ p: f[f.length - 1].p, d: T - t });
-  return { id, n: id, f, pl: null, fx: null, hits: [] };
+  return { id, n: id, d: ['bx'], f, pl: null, fx: null, hits: [] };
 }
 const yawKeys = (Y, b = 0.9) => t => { let v = Y[0][1]; for (let i = 1; i < Y.length; i++) { const [tk, y] = Y[i]; if (t >= tk - b) v += (y - Y[i - 1][1]) * ease((t - tk + b) / b); } return v; };
 const markList = MK => t => { for (const [a, b, side] of MK) if (t > a - 0.3 && t < b + 0.3) return [side, clamp((t - a + 0.3) / 0.3) * clamp((b + 0.3 - t) / 0.3)]; return null; };
