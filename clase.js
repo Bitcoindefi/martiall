@@ -140,6 +140,8 @@ function arena(yaw) {
   // estadio a oscuras: pared, estructura de luces, público y haces de luz (se corren con el giro: paralaje)
   const px = -yaw * 2.4;
   o += `<rect x="-400" y="-500" width="800" height="1000" fill="url(#arWall)"/>`;
+  const FL = 34;
+  o += poly([PR(X0 - 400, GROUND + FL, Z0 - 130, yaw), PR(X1 + 400, GROUND + FL, Z0 - 130, yaw), PR(X1 + 400, GROUND + FL, Z1 + 300, yaw), PR(X0 - 400, GROUND + FL, Z1 + 300, yaw)], '#1a1018');
   for (let i = -4; i <= 4; i++) o += L([px * 0.6 + i * 46 - 30, -150], [px * 0.6 + i * 46 + 30, -150], '#2a2230', 3) + L([px * 0.6 + i * 46, -150], [px * 0.6 + i * 46, -140], '#2a2230', 2);
   for (let i = -3; i <= 3; i++) { const x = px * 0.6 + i * 62; o += poly([[x - 7, -148], [x + 7, -148], [x + 4, -140], [x - 4, -140]], '#ffe6a8') + poly([[x - 6, -140], [x + 6, -140], [x + 70 + i * 6, 200], [x - 70 + i * 6, 200]], 'url(#arBeam)'); }
   // público: siluetas sin cara, en filas que suben
@@ -149,6 +151,9 @@ function arena(yaw) {
   const apron = [PR(X0 - A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z1 + A, yaw), PR(X0 - A, GROUND, Z1 + A, yaw)];
   const skirt = [[X0 - A, Z1 + A], [X1 + A, Z1 + A], [X1 + A, Z0 - A]].filter(() => true);
   for (let i = 0; i < skirt.length - 1; i++) { const [a, b] = [skirt[i], skirt[i + 1]]; if (dep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > 0 && false) o += poly([PR(a[0], GROUND, a[1], yaw), PR(b[0], GROUND, b[1], yaw), PR(b[0], GROUND + 16, b[1], yaw), PR(a[0], GROUND + 16, a[1], yaw)], '#a8201b'); }
+  // el ring es una plataforma: el piso del estadio está más abajo y se ve el borde del ring del lado de atrás
+  const far = [[X0 - A, Z0 - A], [X1 + A, Z0 - A], [X1 + A, Z1 + A], [X0 - A, Z1 + A]];
+  for (let i = 0; i < 4; i++) { const a = far[i], b = far[(i + 1) % 4]; if (dep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < 0) o += poly([PR(a[0], GROUND, a[1], yaw), PR(b[0], GROUND, b[1], yaw), PR(b[0], GROUND + FL, b[1], yaw), PR(a[0], GROUND + FL, a[1], yaw)], '#a8201b') + poly([PR(a[0], GROUND + 3, a[1], yaw), PR(b[0], GROUND + 3, b[1], yaw), PR(b[0], GROUND + 6, b[1], yaw), PR(a[0], GROUND + 6, a[1], yaw)], '#f5b82e'); }
   o += poly(apron, '#1b2f6b') + poly(apron, 'none', ' stroke="#f5b82e" stroke-width="1.6"');
   const mat = [PR(X0, GROUND, Z0, yaw), PR(X1, GROUND, Z0, yaw), PR(X1, GROUND, Z1, yaw), PR(X0, GROUND, Z1, yaw)];
   o += poly(mat, '#2b4fa0');
@@ -162,7 +167,8 @@ function arena(yaw) {
   const C = [[X0, Z1, '#d9302a'], [X1, Z1, '#f3efe6'], [X1, Z0, '#2346c8'], [X0, Z0, '#f3efe6']];
   const sides = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([a, b]) => dep((C[a][0] + C[b][0]) / 2, (C[a][1] + C[b][1]) / 2) < -20);
   const cols = [['#d9302a', '#ff6b5f'], ['#f3efe6', '#ffffff'], ['#2346c8', '#5b7ff0']];
-  for (const [a, b] of sides) [[54, 0], [38, 1], [22, 2]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += L(p, q, cols[k][0], 3.4) + L([p[0], p[1] - 0.8], [q[0], q[1] - 0.8], cols[k][1], 1, ' stroke-opacity=".8"'); });
+  for (const [a, b] of sides) { [[0.33, 0], [0.66, 0]].forEach(([k]) => { const x = C[a][0] + (C[b][0] - C[a][0]) * k, z = C[a][1] + (C[b][1] - C[a][1]) * k; o += L(PR(x, GROUND - 58, z, yaw), PR(x, GROUND - 14, z, yaw), '#f3efe6', 1.4, ' stroke-opacity=".85"'); }); }
+  for (const [a, b] of sides) [[58, 0], [45, 1], [32, 2], [19, 0]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += L(p, q, cols[k][0], 3.4) + L([p[0], p[1] - 0.8], [q[0], q[1] - 0.8], cols[k][1], 1, ' stroke-opacity=".8"'); });
   for (const [x, z, pc] of C) if (dep(x, z) < -20) {
     const w = 7, pts = (y) => [PR(x - w, y, z - w, yaw), PR(x + w, y, z - w, yaw), PR(x + w, y, z + w, yaw), PR(x - w, y, z + w, yaw)];
     const bot = pts(GROUND), top = pts(GROUND - 64);
