@@ -144,11 +144,11 @@ function arena(yaw) {
   for (let i = -3; i <= 3; i++) { const x = px * 0.6 + i * 62; o += poly([[x - 7, -148], [x + 7, -148], [x + 4, -140], [x - 4, -140]], '#ffe6a8') + poly([[x - 6, -140], [x + 6, -140], [x + 70 + i * 6, 200], [x - 70 + i * 6, 200]], 'url(#arBeam)'); }
   // público: siluetas sin cara, en filas que suben
   const rows = [[60, '#22141f', 7], [42, '#2d1824', 6.2], [26, '#3b1d27', 5.4]];
-  rows.forEach(([lift, col, rr], ri) => { const y0 = PR(0, GROUND - lift, Z1 + 150 + ri * 40, yaw)[1]; for (let i = -14; i <= 14; i++) { const x = px * (0.75 + ri * 0.08) + i * (rr * 2.3) + (ri % 2) * rr; o += poly([[x - rr * 1.1, y0 + 12], [x - rr * 0.9, y0 + 3], [x + rr * 0.9, y0 + 3], [x + rr * 1.1, y0 + 12]], col) + `<circle cx="${f1(x)}" cy="${f1(y0 - 1.5)}" r="${f1(rr * 0.62)}" fill="${col}"/>`; } });
+  rows.forEach(([lift, col, rr], ri) => { const y0 = PR(0, GROUND - lift, Z0 - 150 - ri * 40, yaw)[1]; for (let i = -14; i <= 14; i++) { const x = px * (0.75 + ri * 0.08) + i * (rr * 2.3) + (ri % 2) * rr; o += poly([[x - rr * 1.1, y0 + 12], [x - rr * 0.9, y0 + 3], [x + rr * 0.9, y0 + 3], [x + rr * 1.1, y0 + 12]], col) + `<circle cx="${f1(x)}" cy="${f1(y0 - 1.5)}" r="${f1(rr * 0.62)}" fill="${col}"/>`; } });
   // base del ring (con faldón rojo y filete dorado), lona y foco de luz en el centro
   const apron = [PR(X0 - A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z1 + A, yaw), PR(X0 - A, GROUND, Z1 + A, yaw)];
   const skirt = [[X0 - A, Z1 + A], [X1 + A, Z1 + A], [X1 + A, Z0 - A]].filter(() => true);
-  for (let i = 0; i < skirt.length - 1; i++) { const [a, b] = [skirt[i], skirt[i + 1]]; if (dep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > 0) o += poly([PR(a[0], GROUND, a[1], yaw), PR(b[0], GROUND, b[1], yaw), PR(b[0], GROUND + 16, b[1], yaw), PR(a[0], GROUND + 16, a[1], yaw)], '#a8201b'); }
+  for (let i = 0; i < skirt.length - 1; i++) { const [a, b] = [skirt[i], skirt[i + 1]]; if (dep((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > 0 && false) o += poly([PR(a[0], GROUND, a[1], yaw), PR(b[0], GROUND, b[1], yaw), PR(b[0], GROUND + 16, b[1], yaw), PR(a[0], GROUND + 16, a[1], yaw)], '#a8201b'); }
   o += poly(apron, '#1b2f6b') + poly(apron, 'none', ' stroke="#f5b82e" stroke-width="1.6"');
   const mat = [PR(X0, GROUND, Z0, yaw), PR(X1, GROUND, Z0, yaw), PR(X1, GROUND, Z1, yaw), PR(X0, GROUND, Z1, yaw)];
   o += poly(mat, '#2b4fa0');
@@ -160,10 +160,10 @@ function arena(yaw) {
   const sp = PR(40, GROUND, 0, yaw); o += `<ellipse cx="${f1(sp[0])}" cy="${f1(sp[1])}" rx="150" ry="${f1(150 * Math.sin((VIEW.pitch || 16) * Math.PI / 180) * 1.4)}" fill="url(#arSpot)"/>`;
   // esquineros acolchados y cuerdas gruesas con brillo (solo los de atrás: la cámara está dentro del ring)
   const C = [[X0, Z1, '#d9302a'], [X1, Z1, '#f3efe6'], [X1, Z0, '#2346c8'], [X0, Z0, '#f3efe6']];
-  const sides = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([a, b]) => dep((C[a][0] + C[b][0]) / 2, (C[a][1] + C[b][1]) / 2) > 20);
+  const sides = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([a, b]) => dep((C[a][0] + C[b][0]) / 2, (C[a][1] + C[b][1]) / 2) < -20);
   const cols = [['#d9302a', '#ff6b5f'], ['#f3efe6', '#ffffff'], ['#2346c8', '#5b7ff0']];
   for (const [a, b] of sides) [[54, 0], [38, 1], [22, 2]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += L(p, q, cols[k][0], 3.4) + L([p[0], p[1] - 0.8], [q[0], q[1] - 0.8], cols[k][1], 1, ' stroke-opacity=".8"'); });
-  for (const [x, z, pc] of C) if (dep(x, z) > 20) {
+  for (const [x, z, pc] of C) if (dep(x, z) < -20) {
     const w = 7, pts = (y) => [PR(x - w, y, z - w, yaw), PR(x + w, y, z - w, yaw), PR(x + w, y, z + w, yaw), PR(x - w, y, z + w, yaw)];
     const bot = pts(GROUND), top = pts(GROUND - 64);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; o += poly([bot[i], bot[j], top[j], top[i]], i % 2 ? '#17151c' : '#2a2630'); }

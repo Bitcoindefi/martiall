@@ -9,14 +9,14 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const LIGHT = [0.55, -0.83];
 // Cámara 2.5D: giro (yaw) alrededor del eje vertical. 0 = de costado, ~35 = diagonal, ~70 = casi de frente.
 export const HW = { sh: 13, hip: 8, torso: 12, head: 8.5 };
-// pitch: la cámara mira un poco desde arriba (grados); lo lejano sube en pantalla y el piso se ve como un plano. 0 = de perfil puro.
+// pitch: la cámara mira un poco desde arriba (grados); lo cercano (más profundidad = más cerca, como en el orden de dibujo) baja en pantalla y el piso se ve como un plano. 0 = de perfil puro.
 export const VIEW = { yaw: 35, pitch: 0 };
 const camOf = yaw => { const r = (yaw ?? VIEW.yaw) * RAD, p = (VIEW.pitch || 0) * RAD; return { C: Math.cos(r), S: Math.sin(r), cp: Math.cos(p), sp: Math.sin(p) }; };
 // x, z del plano del piso y altura y -> pantalla, con giro y cabeceo
-export const project = (x, y, z, yaw) => { const { C, S, cp, sp } = camOf(yaw); return [x * C - z * S, GROUND + (y - GROUND) * cp - (x * S + z * C) * sp]; };
+export const project = (x, y, z, yaw) => { const { C, S, cp, sp } = camOf(yaw); return [x * C - z * S, GROUND + (y - GROUND) * cp + (x * S + z * C) * sp]; };
 // Proyecta las articulaciones a la pantalla (para efectos, sombras y objetos). o = { yaw, mir, ox, oy }
 export function screen(J, o = {}) {
-  const { C, S, cp, sp } = camOf(o.yaw), X = (p, z) => { const x = o.mir ? (o.ox || 0) - p[0] : p[0] + (o.ox || 0); return [x * C - z * S, GROUND + (p[1] + (o.oy || 0) - GROUND) * cp - (x * S + z * C) * sp]; };
+  const { C, S, cp, sp } = camOf(o.yaw), X = (p, z) => { const x = o.mir ? (o.ox || 0) - p[0] : p[0] + (o.ox || 0); return [x * C - z * S, GROUND + (p[1] + (o.oy || 0) - GROUND) * cp + (x * S + z * C) * sp]; };
   const A = a => ({ e: X(a.e, a.ze ?? 0), w: X(a.w, a.zw ?? 0), fa: a.fa }), L = l => ({ k: X(l.k, l.zk ?? 0), a: X(l.a, l.za ?? 0), to: X(l.to, l.zt ?? 0) });
   return { hip: X(J.hip, 0), sh: X(J.sh, 0), neck: X(J.neck, 0), hc: X(J.hc, 0), t: J.t, h: J.h, aN: A(J.aN), aF: A(J.aF), lN: L(J.lN), lF: L(J.lF) };
 }
@@ -175,7 +175,7 @@ export function figure(J, ch, opt = {}) {
   const c = CHARS[ch] || CHARS.kai, near = palette(c, false, opt), far = palette(c, true, opt), w = c.w, gl = opt.gloves;
   const { C, S, cp, sp } = camOf(opt.yaw), mir = !!opt.mir, ox = opt.ox || 0, oy = opt.oy || 0;
   // figura en 3D: (x, y) del plano lateral + profundidad z; se proyecta con la cámara y se ordena por profundidad
-  const wx = x => mir ? ox - x : x + ox, P3 = (p, z) => { const x = wx(p[0]); return [x * C - z * S, GROUND + (p[1] + oy - GROUND) * cp - (x * S + z * C) * sp]; }, depth = (p, z) => wx(p[0]) * S + z * C;
+  const wx = x => mir ? ox - x : x + ox, P3 = (p, z) => { const x = wx(p[0]); return [x * C - z * S, GROUND + (p[1] + oy - GROUND) * cp + (x * S + z * C) * sp]; }, depth = (p, z) => wx(p[0]) * S + z * C;
   const parts = [], part = (d, fn) => { const out = []; fn(out); parts.push([d, out]); };
   const fit = opt.gi || opt.giTop ? 'gi' : opt.tac ? 'tac' : null, wide = (a, k) => a.map(x => x + k);
   const arm = (A, pal, zs) => part((depth(J.sh, zs) + depth(A.e, A.ze) + depth(A.w, A.zw)) / 3, out => {
@@ -231,25 +231,46 @@ export function figure(J, ch, opt = {}) {
     const sw = (opt.sway || 0) * RAD, rot = (c0, pts) => pts.map(p => { const dx = p[0] - c0[0], dy = p[1] - c0[1]; return [c0[0] + dx * Math.cos(sw) - dy * Math.sin(sw), c0[1] + dx * Math.sin(sw) + dy * Math.cos(sw)]; });
     const Q = p => P3(H(p), hz);
     if (c.tail) out.push([rot(P3(H([3, -10]), 0), [H([4, -10]), H([1, -24]), H([-12, -28]), H([-16, -24]), H([-6, -17]), H([-1, -11])].map(p => P3(p, 0))), c.hair]);
-    prism(out, HEAD.map(H), hz, (i, mx, my, lit) => { const p = HEAD[i], q = HEAD[(i + 1) % HEAD.length], ma = (p[0] + q[0]) / 2, mb = (p[1] + q[1]) / 2; return (ma > 6 && mb < 8) || mb < -6 ? c.hair : near.skin[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2]; }, () => {
-      HEAD.forEach((p, i) => { const q = HEAD[(i + 1) % HEAD.length]; const s = (p[1] + q[1]) > 4 ? 0 : (p[1] + q[1]) < -8 ? 2 : 1; out.push([[Q([0, 1]), Q(p), Q(q)], near.skin[s]]); });
-      // pelo: casco con patilla, y oreja
-      out.push([[[13.4, 2], [13, -4], [10.6, -9.6], [5, -12.6], [-2, -12.6], [-7.5, -9.5], [-9.6, -5], [-6, -4.4], [-2.5, -6.4], [2.4, -5.4], [5.6, -2], [7.4, 3.5], [9.6, 7.8], [11.8, 6.4]].map(Q), c.hair]);
-      out.push([[[7.6, -3.6], [10.4, -7.4], [12.2, -3.6], [12.4, 1.2]].map(Q), shade(c.hair, 1.6)]);
-      if (c.knot) oct(out, P3(H([15, -7]), 0), 4.5, c.hair, 8, 0.3);
-      if (!opt.mono) {
-        out.push([[[2.6, -2.6], [3.2, -5.6], [-0.4, -6.6], [-3.2, -5], [-2.4, -2.2], [0, -1.6]].map(Q), near.skin[2]]);
-        out.push([[[1.6, -3.4], [1.8, -4.8], [-0.6, -5.4], [-1.6, -4], [-0.4, -3]].map(Q), shade(near.skin[2], 0.82)]);
-        out.push([[[-7, 9], [-9.2, 6.8], [-10, 3], [-7.8, 4.6], [-6, 7.2]].map(Q), near.skin[1]]);
-        out.push([[[3.4, 7.2], [4, 9.6], [2.6, 10], [2, 7.6]].map(Q), '#f4efe8']);
-        out.push([[[3.1, 8.3], [3.5, 9.6], [2.5, 9.8], [2.3, 8.5]].map(Q), '#1a1418']);
-        out.push([[[5.4, 6], [6.2, 10.4], [5, 10.6], [4.5, 6.6]].map(Q), c.hair]);
-        out.push([[[-3.5, 8.2], [-3.2, 10.7], [-4, 10.8], [-4.3, 8.3]].map(Q), '#7a3b33']);
-        out.push([[[1.2, 12.6], [-1.2, 11], [-0.2, 9.4], [2.2, 10.6]].map(Q), near.skin[0]]);
-        if (S > 0.3) { const Qf = p => P3(H(p), -hz * 0.2); out.push([[[3.4, 7.2], [4, 9.6], [2.6, 10], [2, 7.6]].map(Qf), '#f4efe8']); out.push([[[3.1, 8.3], [3.5, 9.6], [2.5, 9.8], [2.3, 8.5]].map(Qf), '#1a1418']); out.push([[[5.4, 6], [6.2, 10.4], [5, 10.6], [4.5, 6.6]].map(Qf), c.hair]); }
-        if (opt.mongkol) { out.push([[[7, -12.5], [10.5, -12], [10.5, 10.5], [7, 10.5]].map(Q), '#f3efe6']); out.push([[[8.3, -12.5], [9.3, -12.3], [9.3, 10.6], [8.3, 10.6]].map(Q), '#c8211b']); out.push([[[8.5, -11], [2, -21], [0, -20], [6.5, -11]].map(Q), '#f3efe6']); }
+    // cabeza 3D de verdad: anillos octogonales (mentón → coronilla) unidos en caras planas, con caras ocultas
+    // descartadas y luz por cara; así se lee igual de costado, en diagonal o de frente
+    const u = dv(J.h), v = [-u[1], u[0]], mz = mir ? -1 : 1;
+    const W3 = (a, bb, cc) => [J.hc[0] + u[0] * a + v[0] * bb, J.hc[1] + u[1] * a + v[1] * bb, cc];   // punto del mundo (x, y, z)
+    const PJ = q => P3([q[0], q[1]], q[2]);
+    const Vw = [S * cp * mz, -sp, C * cp], Lw = [-0.45, -0.8, 0.4];                              // hacia la cámara (más profundidad = más cerca); hacia la luz
+    const nrm = (p, q, r) => { const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], f = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], L = Math.hypot(...n) || 1; return n.map(x => x / L); };
+    const dot = (a3, b3) => a3[0] * b3[0] + a3[1] * b3[1] + a3[2] * b3[2];
+    const sk = tones(near.skin), hr = [shade(c.hair, 1.16), shade(c.hair, 1.07), c.hair, shade(c.hair, 0.8)];
+    const tone = (n, pal) => { const l = dot(n, Lw) / Math.hypot(...Lw); return pal[l > 0.45 ? 0 : l > 0.1 ? 1 : l > -0.3 ? 2 : 3]; };
+    const RINGS = [[-11.5, 6.5, 4.5, 5], [-8, 9.5, 7.5, 7], [-3, 11, 10, 8.4], [2.5, 11.2, 11, 8.9], [7.5, 10, 11, 8.6], [11.5, 6.5, 8.5, 6.6], [13.6, 1.5, 3, 2]];   // [a, adelante, atrás, ancho]
+    const K = 8, ring = ([a, bf, bb, hw], k = 1) => Array.from({ length: K }, (_, i) => { const t = i * 2 * Math.PI / K, cs = Math.cos(t); return W3(a, (cs > 0 ? bf : bb) * cs * k, hw * Math.sin(t) * k); });
+    const R = RINGS.map(r => ring(r)), faces = [];
+    const face = (pts, col, nn) => { const n = nn || nrm(pts[0], pts[1], pts[2]); if (dot(n, Vw) <= 0.02) return; faces.push([pts.reduce((s, q) => s + q[0] * mz * S + q[2] * C, 0) / pts.length, pts.map(PJ), typeof col === 'function' ? col(n) : col]); };
+    for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < K; i++) {
+      const j = (i + 1) % K, quad = [R[r][i], R[r][j], R[r + 1][j], R[r + 1][i]], A = (RINGS[r][0] + RINGS[r + 1][0]) / 2, back = Math.cos((i + 0.5) * 2 * Math.PI / K) < 0.2;
+      const hair = A > 9 || (back && A > -3) || (A > 6 && Math.cos((i + 0.5) * 2 * Math.PI / K) < 0.75);
+      face(quad, n => tone(n, hair ? hr : sk));
+    }
+    face(R[R.length - 1].slice().reverse(), n => tone(n, hr));
+    face(R[0], n => tone(n, sk));
+    if (!opt.mono) {
+      // en la superficie: un punto a altura a, ángulo t (0 = centro de la cara), un poco hacia afuera
+      const surf = (a, t, out2 = 0.35) => { let r = 0; while (r < RINGS.length - 2 && RINGS[r + 1][0] < a) r++; const A0 = RINGS[r], A1 = RINGS[r + 1], k = (a - A0[0]) / (A1[0] - A0[0]); const bf = A0[1] + (A1[1] - A0[1]) * k, hw = A0[3] + (A1[3] - A0[3]) * k; return [bf * Math.cos(t) + out2 * Math.cos(t), hw * Math.sin(t) + out2 * Math.sin(t)]; };
+      const nAt = t => { const n2 = [v[0] * Math.cos(t), v[1] * Math.cos(t), Math.sin(t)]; return n2; };
+      const decal = (a, t, da, dt, col, o2 = 0.35) => { const P = (aa, tt) => { const [b2, c2] = surf(aa, tt, o2); return W3(aa, b2, c2); }; face([P(a - da, t - dt), P(a - da, t + dt), P(a + da, t + dt), P(a + da, t - dt)], col, nAt(t)); };
+      for (const sd of [1, -1]) {
+        decal(3, sd * 0.42, 1.2, 0.17, '#f4efe8'); decal(3, sd * 0.42, 0.9, 0.08, '#1a1418', 0.5);      // ojo y pupila
+        decal(5.3, sd * 0.42, 0.55, 0.22, c.hair, 0.5);                                                // ceja
+        const ea = [[2.5, 0], [0, 1.4], [-2.8, 0.4], [-1.5, -0.8]].map(([da, db]) => { const [b2, c2] = surf(da, sd * Math.PI / 2, 0); return W3(da, b2 - 1 + db, c2 + sd * 1.6); });
+        face(sd > 0 ? ea : ea.slice().reverse(), n => tone(n, sk), [0, 0, sd]);                        // oreja
       }
-    });
+      decal(-4.4, 0, 0.45, 0.28, '#7a3b33');                                                           // boca
+      // nariz: una pirámide que sale de la cara
+      const [nb] = surf(0.8, 0, 0), tip = W3(0.4, nb + 3, 0), bl = W3(-0.6, nb - 0.3, 1.8), br = W3(-0.6, nb - 0.3, -1.8), top = W3(3, nb - 0.5, 0);
+      face([top, bl, tip], n => tone(n, sk)); face([top, tip, br], n => tone(n, sk)); face([bl, br, tip], sk[3]);
+      if (opt.mongkol) { const band = (k, col) => { const r1 = ring([7.2, 10.2, 11, 8.7], k), r2 = ring([9.4, 9.2, 10.5, 8.2], k); for (let i = 0; i < K; i++) { const j = (i + 1) % K; face([r1[i], r1[j], r2[j], r2[i]], col); } }; band(1.06, '#f3efe6'); }
+    }
+    faces.sort((p, q) => p[0] - q[0]).forEach(([, pts, col]) => out.push([pts, col]));
+    if (c.knot) oct(out, PJ(W3(13.5, -7, 0)), 4.5, c.hair, 8, 0.3);
   });
   arm(J.aF, far, J.aF.zs ?? -HW.sh); leg(J.lF, far); leg(J.lN, near); arm(J.aN, near, J.aN.zs ?? HW.sh);
   parts.sort((x, y) => x[0] - y[0]);
