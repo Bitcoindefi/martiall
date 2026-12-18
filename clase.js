@@ -3,12 +3,13 @@
 // "Crear reel con voz" graba la misma clase (imagen + voz) en un video vertical listo para compartir.
 import { M } from './moves.js';
 import './moves2.js';
-import { renderCoach } from './fx.js';
+import { renderCoach, partnerOpts } from './fx.js';
+import { VIEW, GROUND, joints, figure, svgOf, poseAt, project } from './coach.js';
 import { sceneBack, LOGO } from './scenes.js';
 import * as VO from './voice.js';
 
 const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const W = 720, H = 1280, K = W / 1080;          // el guion está escrito en un cuadro de 1080 × 1920
+const W = 1080, H = 1920, K = W / 1080;          // el guion está escrito en un cuadro de 1080 × 1920
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
@@ -21,17 +22,17 @@ export const CLASES = {
     id: 'rkick', tech: 'rkick', disc: 'mt', scene: 'ring', voice: 'clase-rkick', dur: 25,
     title: 'Patada circular', sub: 'Muay Thai · 4 pasos',
     cams: (() => {
-      const WIDE = [-58, -130, 190, 337.8], UPPER = [-45, -117, 150, 266.7], FEET = [-24, -2, 120, 213.3], MID = [-51, -95, 170, 302.2], SHIN = [-38, -40, 140, 248.9], END = [-105, -150, 210, 373.3];
+      const WIDE = [-58, -130, 200, 355.6], UPPER = [-50, -125, 175, 311.1], FEET = [-30, -10, 150, 266.7], MID = [-55, -105, 195, 346.7], SHIN = [-38, -40, 140, 248.9], END = [-105, -150, 210, 373.3];
       return [[0, WIDE], [3.1, WIDE], [4.1, UPPER], [6.7, UPPER], [7.5, FEET], [10.8, FEET], [11.6, MID], [13.5, MID], [14.2, SHIN], [15.5, SHIN], [16.2, WIDE], [21.7, WIDE], [22.9, END], [25, END]];
     })(),
     // [desde, hasta, tiempo de la técnica al empezar, al terminar]: fuera de estos tramos, guardia
     moves: [[1.9, 2.8, 0, 0.9], [7.6, 9.6, 0, 0.17], [9.6, 11.4, 0.17, 0.17], [11.4, 13.4, 0.17, 0.32], [13.4, 15.8, 0.32, 0.32], [15.8, 17.4, 0.32, 0.9], [18.3, 19.2, 0, 0.9], [19.8, 20.7, 0, 0.9]],
-    yaw: t => (t >= 19.5 && t < 21.6 ? 74 : 32),
+    yaw: t => (t >= 19.5 && t < 21.6 ? 20 : 32 + 7 * Math.sin(t * 0.22)), pads: [[0, 'rkick']],
     steps: [[2.9, 6.6, '1 · Guardia'], [6.6, 10.7, '2 · Pivote'], [10.7, 15.5, '3 · Impacto'], [15.5, 17.85, '4 · Regreso']],
     says: [
       [-1, 1.95, '¿Tu patada circular no tiene fuerza?'], [2.0, 2.9, 'Mirá esto.'],
       [3.05, 6.6, 'Primero, guardia: manos arriba, cubriendo la cara.'],
-      [6.8, 10.7, 'Subí a la punta del pie de apoyo y girá el talón hacia el objetivo.', 'low'],
+      [6.8, 10.7, 'Subí a la punta del pie de apoyo y girá el talón hacia el objetivo.'],
       [10.85, 12.85, 'La cadera gira primero.'], [12.9, 15.5, 'Golpeá con la espinilla, no con el empeine.'],
       [15.6, 17.85, 'Y volvé a la guardia por el mismo camino.'],
       [17.9, 19.45, 'Ahora, todo junto.'], [19.55, 21.6, 'Practicala conmigo en Martiall.'],
@@ -43,7 +44,7 @@ export const CLASES = {
 // Clase de las tres circulares: los tiempos salen de las frases de la narración ([inicio, fin] de cada una)
 function patadas(S) {
   const s = i => S[i][0], e = i => S[i][1];
-  const WIDE = [-58, -130, 190, 337.8], UPPER = [-45, -117, 150, 266.7], KICK = [-50, -80, 160, 284.4], SHIN = [-40, -45, 140, 248.9], HIGH = [-55, -122, 180, 320], END = [-105, -150, 210, 373.3];
+  const WIDE = [-58, -130, 190, 337.8], UPPER = [-45, -117, 150, 266.7], KICK = [-55, -100, 195, 346.7], SHIN = [-40, -45, 150, 266.7], HIGH = [-60, -140, 215, 382.2], END = [-105, -150, 210, 373.3];
   const k0 = e(9) - 0.1, k1 = k0 + 1.15, k2 = k1 + 1.15, fin = k2 + 1.3;
   const cams = [[0, WIDE], [e(0), WIDE], [s(1) + 0.3, UPPER], [e(1), UPPER], [s(2) + 0.2, KICK], [e(3), KICK], [s(4) + 0.2, KICK], [s(5), KICK], [s(5) + 0.7, SHIN], [e(5), SHIN], [s(6) + 0.2, HIGH], [e(8), HIGH], [s(9) + 0.3, WIDE], [fin, WIDE], [fin + 1.2, END], [fin + 3.6, END]];
   const moves = [
@@ -57,7 +58,11 @@ function patadas(S) {
   return {
     id: 'patadas', tech: 'rkick', disc: 'mt', scene: 'ring', voice: 'clase-patadas', dur: fin + 3.6,
     title: 'Low, middle y high kick', sub: 'Muay Thai · las tres circulares',
-    cams, moves, yaw: t => (t >= k2 - 0.2 && t < fin ? 60 : 32),
+    cams, moves,
+    // la cámara gira despacio alrededor de los dos para que se lea la profundidad; en cada impacto congelado se abre casi de costado
+    yaw: t => { const orb = (a, b) => (t > a && t < b ? Math.sin(Math.PI * (t - a) / (b - a)) : 0), o = Math.max(orb(e(2), e(3) + 0.6), orb(e(4), e(5) + 0.6), orb(s(7) + 1.6, s(8) + 0.4));
+      return (t >= k0 - 0.3 && t < fin ? 24 : 32 + 7 * Math.sin(t * 0.22)) * (1 - o) + 8 * o; },
+    pads: [[0, 'rkick'], [s(2) - 0.4, 'lowkick'], [s(4) - 0.4, 'rkick'], [s(6) - 0.4, 'highkick'], [k0 - 0.4, 'lowkick'], [k1 - 0.35, 'rkick'], [k2 - 0.35, 'highkick'], [fin, 'rkick']],
     steps: [[s(2), e(3) + 0.3, 'Low kick'], [s(4), e(5) + 0.3, 'Middle kick'], [s(6), e(8), 'High kick'], [k0 - 0.2, fin, '3 seguidas']],
     says, end: fin,
     practice: [['lowkick', 'low kick'], ['rkick', 'middle kick'], ['highkick', 'high kick']],
@@ -93,7 +98,7 @@ function overlay(x, c, t, logoImg) {
   const st = c.steps.find(([a, b]) => t >= a && t < b);
   const say = c.says.find(([a, b]) => t >= a && t < b);
   const low = say && say[3] === 'low';
-  let y = (low ? 690 : 140) * s;
+  let y = (low ? 690 : 96) * s;
   if (st) {
     const k = clamp((t - st[0]) / 0.22) * clamp((st[1] - t) / 0.18);
     x.save(); x.globalAlpha = k; x.font = `${58 * s}px Anton, Impact, sans-serif`;
@@ -122,14 +127,75 @@ function overlay(x, c, t, logoImg) {
   }
 }
 
+// ---------- 2.5D: el ring como plano en el piso, el sparring con focos ----------
+const f1 = v => Math.round(v * 10) / 10;
+const poly = (pts, fill, extra = '') => `<polygon points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${fill}"${extra}/>`;
+const PR = (x, y, z, yaw) => project(x, y, z, yaw);
+function arena(yaw) {
+  const X0 = -170, X1 = 250, Z0 = -190, Z1 = 190, A = 30;
+  let o = '';
+  // pared del fondo: el sol de la app, que se corre con el giro (paralaje)
+  const cx = -yaw * 2.2, cy = -150;
+  o += `<rect x="-400" y="-500" width="800" height="1000" fill="#f2a93b"/>`;
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, b = a + Math.PI / 36; o += poly([[cx, cy], [cx + Math.cos(a) * 700, cy + Math.sin(a) * 700], [cx + Math.cos(b) * 700, cy + Math.sin(b) * 700]], '#f7c04f'); }
+  o += `<rect x="-400" y="${f1(PR(0, GROUND - 95, Z1 + 260, yaw)[1])}" width="800" height="600" fill="#e0662f"/>`;
+  // piso: lona del ring sobre la base, con líneas que marcan la perspectiva
+  o += poly([PR(X0 - A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z0 - A, yaw), PR(X1 + A, GROUND, Z1 + A, yaw), PR(X0 - A, GROUND, Z1 + A, yaw)], '#1b2f6b');
+  o += poly([PR(X0, GROUND, Z0, yaw), PR(X1, GROUND, Z0, yaw), PR(X1, GROUND, Z1, yaw), PR(X0, GROUND, Z1, yaw)], '#2b4fa0');
+  for (let x = X0 + 42; x < X1; x += 42) o += `<line x1="${f1(PR(x, GROUND, Z0, yaw)[0])}" y1="${f1(PR(x, GROUND, Z0, yaw)[1])}" x2="${f1(PR(x, GROUND, Z1, yaw)[0])}" y2="${f1(PR(x, GROUND, Z1, yaw)[1])}" stroke="#3a62bd" stroke-width="0.8"/>`;
+  for (let z = Z0 + 42; z < Z1; z += 42) o += `<line x1="${f1(PR(X0, GROUND, z, yaw)[0])}" y1="${f1(PR(X0, GROUND, z, yaw)[1])}" x2="${f1(PR(X1, GROUND, z, yaw)[0])}" y2="${f1(PR(X1, GROUND, z, yaw)[1])}" stroke="#3a62bd" stroke-width="0.8"/>`;
+  // esquinas y cuerdas: solo las de atrás (la cámara está dentro del ring)
+  const C = [[X0, Z1], [X1, Z1], [X1, Z0], [X0, Z0]], dep = (x, z) => { const r = yaw * Math.PI / 180; return x * Math.sin(r) + z * Math.cos(r); };
+  const sides = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([a, b]) => dep((C[a][0] + C[b][0]) / 2, (C[a][1] + C[b][1]) / 2) > 20);
+  const cols = ['#d9302a', '#ffffff', '#2b4fa0'];
+  for (const [a, b] of sides) [[52, 0], [36, 1], [20, 2]].forEach(([h, k]) => { const p = PR(C[a][0], GROUND - h, C[a][1], yaw), q = PR(C[b][0], GROUND - h, C[b][1], yaw); o += `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${cols[k]}" stroke-width="2.2" stroke-linecap="round"/>`; });
+  for (const [x, z] of C) if (dep(x, z) > 20) { const p = PR(x, GROUND, z, yaw), q = PR(x, GROUND - 60, z, yaw); o += `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="#17151c" stroke-width="5" stroke-linecap="round"/>`; }
+  return o;
+}
+// El sparring sostiene un foco (pao) justo donde llega la espinilla de cada patada
+const STANDP = { t: -92, h: -90, lF: [76, 96, 0], lN: [104, 98, 8] };
+const HOLD = { lowkick: { ...STANDP, t: -98, aN: [80, 40], aF: [74, 20] }, rkick: { ...STANDP, aN: [74, -10], aF: [70, -30] }, highkick: { ...STANDP, t: -86, aN: [8, -70], aF: [-4, -80] } };
+const IMP = { lowkick: 0.3, rkick: 0.32, highkick: 0.36 };
+const shinAt = (() => { const cache = {}; return id => cache[id] || (cache[id] = (() => { const q = poseAt(M[id], IMP[id]), J = joints(q.p, q.root), k = J.lN.k, a = J.lN.a, u = 0.62; return [k[0] + (a[0] - k[0]) * u, k[1] + (a[1] - k[1]) * u, (J.lN.zk + (J.lN.za - J.lN.zk) * u)]; })()); })();
+const lerpP = (A, B, u) => Object.fromEntries(Object.keys(A).map(k => [k, Array.isArray(A[k]) ? A[k].map((v, i) => v + (B[k][i] - v) * u) : A[k] + (B[k] - A[k]) * u]));
+function padAt(c, t) {
+  const L = c.pads || [[0, c.tech]]; let i = 0; for (let j = 0; j < L.length; j++) if (L[j][0] <= t) i = j;
+  const cur = L[i][1], prev = L[Math.max(0, i - 1)][1], u = ease((t - L[i][0]) / 0.35);
+  const A = shinAt(prev), B = shinAt(cur);
+  const G = { lowkick: 16, rkick: 32, highkick: 30 };
+  return { pose: lerpP(HOLD[prev], HOLD[cur], u), pad: A.map((v, k) => v + (B[k] - v) * u), gap: G[prev] + (G[cur] - G[prev]) * u };
+}
+function sparring(c, t, yaw, ch, opts) {
+  const { pose, pad, gap } = padAt(c, t), root = poseAt(M.jab, 0).root, ox = pad[0] + gap;
+  const J = joints(pose, [0, 0]), oyy = root[1];
+  let o = `<ellipse cx="${f1(PR(ox, GROUND, 0, yaw)[0])}" cy="${f1(PR(ox, GROUND, 0, yaw)[1] - 1)}" rx="26" ry="${f1(5 + VIEW.pitch * 0.35)}" fill="rgba(8,10,40,.26)"/>`;
+  o += svgOf(figure(J, ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts({ ...opts, gloves: false, mongkol: false }), yaw, mir: true, ox, oy: oyy }), { shadow: 'rgba(40,10,30,.18)' });
+  // el foco: un bloque grueso, rojo con banda blanca, con caras ordenadas por profundidad
+  const [px, py, pz] = pad, hx = 4.5, hy = c && pose === HOLD.lowkick ? 15 : 17, hz = 10;
+  const V = (sx, sy, sz) => PR(px + sx * hx, py + sy * hy, pz + sz * hz, yaw);
+  const r = yaw * Math.PI / 180, dep = (x, z) => x * Math.sin(r) + z * Math.cos(r);
+  const faces = [
+    [[[-1, -1, -1], [-1, 1, -1], [-1, 1, 1], [-1, -1, 1]], '#d9302a', dep(px - hx, pz)],
+    [[[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], '#8f1a16', dep(px + hx, pz)],
+    [[[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]], '#b3241f', dep(px, pz - hz)],
+    [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], '#b3241f', dep(px, pz + hz)],
+    [[[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], '#ef4b3c', 1e9],
+  ].sort((a, b) => b[2] - a[2]);
+  for (const [pts, col] of faces) o += poly(pts.map(p => V(...p)), col, ' stroke="#17151c" stroke-width="0.6" stroke-linejoin="round"');
+  o += poly([V(-1.02, -0.2, -1), V(-1.02, 0.15, -1), V(-1.02, 0.15, 1), V(-1.02, -0.2, 1)], '#ffffff');
+  return o;
+}
+
 // El cuadro: fondo y coach en SVG (el mismo dibujo de la app), pasado a imagen; encima los globos en canvas.
 function makeRenderer(c, ch, opts) {
-  const stage = {}, back = sceneBack('day', c.scene);
+  const stage = {};
   let busy = false;
   return (x, t, logoImg) => new Promise(res => {
     if (busy) return res(false); busy = true;
     const vb = camAt(c, t), [mid, mt] = moveAt(c, t), m = M[mid];
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.map(v => v.toFixed(2)).join(' ')}" preserveAspectRatio="xMidYMid slice"><g>${back}</g>${renderCoach(stage, m, mt, ch, opts, { yaw: c.yaw(t) })}</svg>`;
+    const yaw = c.yaw(t), pitch0 = VIEW.pitch; VIEW.pitch = 16;
+    let body; try { body = arena(yaw) + sparring(c, t, yaw, ch, opts) + renderCoach(stage, m, mt, ch, opts, { yaw }); } finally { VIEW.pitch = pitch0; }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.map(v => v.toFixed(2)).join(' ')}" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
     const img = new Image();
     img.onload = () => { x.drawImage(img, 0, 0, W, H); overlay(x, c, t, logoImg); busy = false; res(true); };
     img.onerror = () => { busy = false; res(false); };

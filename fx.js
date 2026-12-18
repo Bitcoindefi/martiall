@@ -1,5 +1,5 @@
 // Capa de detalle de animación: rebote de guardia, respiración, inercia de pelo, sombra en la lona, estela del golpe y estallido de impacto.
-import { prep, poseAt, joints, figure, svgOf, effector, GROUND, ukeAt, screen, VIEW } from './coach.js';
+import { prep, poseAt, joints, figure, svgOf, effector, GROUND, ukeAt, screen, VIEW, project } from './coach.js';
 
 const ST = new WeakMap();
 const f1 = n => Math.round(n * 10) / 10;
@@ -25,7 +25,7 @@ function star(cx, cy, r, n = 8) {
 
 // El compañero viste el color contrario, como en competencia: rojo contra azul, gi blanco contra gi azul.
 const RED = '#c8211b', BLUE = '#1f4fa3';
-function partnerOpts(o) {
+export function partnerOpts(o) {
   const p = { ...o }, other = c => (c || '').toLowerCase() === RED ? BLUE : RED;
   if (o.singlet) p.singlet = other(o.singlet);
   if (o.giTop) { p.giCol = other(o.giCol); p.bot = p.giCol; p.shoeCol = p.giCol; }
@@ -66,7 +66,8 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const footY = Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1]);
   const air = clamp((GROUND - 3 - footY) / 60, 0, 1), cx = (J.hip[0] * 2 + J.lN.a[0] + J.lF.a[0]) / 4;
   const span = Math.abs(J.lN.a[0] - J.lF.a[0]) + 40;
-  out += `<ellipse cx="${f1(cx)}" cy="${GROUND - 1}" rx="${f1(Math.min(120, span) * (1 - air * 0.5) / 2 + 8)}" ry="${f1(5 * (1 - air * 0.4))}" fill="rgba(8,10,40,${f1(0.28 * (1 - air * 0.6) * 100) / 100})"/>`;
+  const gy = VIEW.pitch ? project(J3.hip[0], GROUND, 0, yaw)[1] : GROUND;
+  out += `<ellipse cx="${f1(cx)}" cy="${f1(gy - 1)}" rx="${f1(Math.min(120, span) * (1 - air * 0.5) / 2 + 8)}" ry="${f1((5 + (VIEW.pitch || 0) * 0.35) * (1 - air * 0.4))}" fill="rgba(8,10,40,${f1(0.28 * (1 - air * 0.6) * 100) / 100})"/>`;
   // estela del golpe: puntos previos del efector, solo cuando se mueve rápido
   if (m.fx && !idle && !extra.still) {
     const pts = []; for (let i = 0; i < 7; i++) { const q = poseAt(m, Math.max(0, tt - i * 0.024)); pts.push(effector(SJ(q), m.fx)); }
