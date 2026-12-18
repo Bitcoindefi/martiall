@@ -35,3 +35,21 @@ await Promise.all(Object.keys(meta).map(async id => {
 }));
 await writeFile(`${OUT}/voice/status.json`, JSON.stringify({ ok: ok.sort(), miss: miss.sort(), built: new Date().toISOString() }));
 console.log(`voces: ${ok.length} listas, ${miss.length} sin descargar ${miss.join(',')}`);
+// Tutoriales en video: el video de cada clase (tutoriales/<id>.mp4, sin sonido) + la voz del coach (voice/clase-<id>.mp3)
+// se unen acá en dist/videos/<id>.mp4, con audio. Si no se puede, se recupera el del despliegue anterior.
+const TUT = ['patadas', 'guardias', 'pasos', 'golpes'], vids = [];
+await mkdir(`${OUT}/videos`, { recursive: true });
+let FF = null; try { FF = (await import('ffmpeg-static')).default; } catch (e) { console.log('ffmpeg no disponible:', e.message); }
+const { execFileSync } = await import('node:child_process'), { existsSync } = await import('node:fs');
+for (const id of TUT) {
+  if (!existsSync(`tutoriales/${id}.mp4`)) continue;
+  await cp(`tutoriales/${id}.jpg`, `${OUT}/videos/${id}.jpg`);
+  const a = `${OUT}/voice/clase-${id}.mp3`;
+  if (FF && existsSync(a)) {
+    try { execFileSync(FF, ['-y', '-loglevel', 'error', '-i', `tutoriales/${id}.mp4`, '-i', a, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', `${OUT}/videos/${id}.mp4`]); vids.push(id); continue; }
+    catch (e) { console.log('video', id, ':', String(e.message).split('\n')[0]); }
+  }
+  for (const x of SITES) { try { const r = await fetch(`${x}/videos/${id}.mp4`); if (!r.ok) continue; const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 100000) { await writeFile(`${OUT}/videos/${id}.mp4`, buf); vids.push(id); break; } } catch (e) {} }
+}
+await writeFile(`${OUT}/videos/status.json`, JSON.stringify({ ok: vids, built: new Date().toISOString() }));
+console.log(`videos con voz: ${vids.join(',') || 'ninguno'}`);

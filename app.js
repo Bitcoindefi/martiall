@@ -8,7 +8,7 @@ import * as VO from './voice.js';
 import { openStudio, fmtPace } from './studio.js';
 import { openRun, showRun, routeSVG } from './run.js';
 import { SB } from './config.js';
-import { clase, stopClase, CLASES } from './clase.js';
+import { clase, stopClase, CLASES, TUTV, tutVideos } from './clase.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -168,7 +168,7 @@ function home() {
     <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
     <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
-    <a class="clPromo" href="#clase/golpes"><b>Nuevo: clases con el coach</b><span>Patadas, golpes, guardias y desplazamientos, explicados con su voz. Grabalas como reel con un toque.</span></a><div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
+    <a class="clPromo" href="#clase/golpes"><b>Nuevo: clases con el coach</b><span>Patadas, golpes, guardias y desplazamientos, explicados con su voz. Grabalas como reel con un toque.</span></a><div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
     <h2>¿Qué quieres entrenar?</h2>
   </div></section>
@@ -185,6 +185,7 @@ function home() {
     <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div></section>
   ${DB.hist.length ? `<section class="sec"><h2>Tu semana</h2><div class="kpis"><div><b>${s.wk}</b><span>sesiones en 7 días</span></div><div><b>${s.reps}</b><span>repeticiones puntuadas</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas ganadas</span></div></div></section>` : ''}`;
   view.querySelectorAll('.coachsel button[data-ch]').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
+  tutVideos().then(ok => { const box = document.getElementById('tutBox'); if (!box) return; box.querySelectorAll('figure').forEach(f => { f.hidden = !ok.includes(f.dataset.id); }); box.hidden = !ok.length; });
   $('#goNow').onclick = () => playPlan(SAMPLER);
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
   bindSaved(view);

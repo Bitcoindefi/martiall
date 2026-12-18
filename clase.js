@@ -437,6 +437,19 @@ export function makeRenderer(c, ch, opts, withText = true) {
   });
 }
 
+// ---------- tutoriales en video (con la voz del coach, unidos en el build) ----------
+export const TUTV = ['patadas', 'guardias', 'pasos', 'golpes'];
+let tutP = null;
+export const tutVideos = () => tutP || (tutP = fetch('videos/status.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : { ok: [] }).then(j => j.ok || []).catch(() => []));
+export async function shareTut(id, title) {
+  const text = `${title}: tutorial del coach de #Martiall`, url = new URL(`videos/${id}.mp4`, location.href).href;
+  try {
+    const b = await (await fetch(`videos/${id}.mp4`)).blob(), file = new File([b], `Martiall - ${title}.mp4`, { type: 'video/mp4' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], title, text });
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.share({ title, text, url }); } catch (e) {}
+}
+
 // ---------- la página ----------
 let RUN = null;
 export function stopClase() { if (RUN) { RUN.stop(); RUN = null; } }
@@ -453,9 +466,12 @@ export function clase(view, id, hooks) {
     <div class="row clCtl"><button class="btn" id="clGo">Reproducir clase</button><button class="btn alt" id="clRec">Crear reel con voz</button></div>
     <p class="vhint" id="clMsg">Subí el volumen. El reel se graba solo mientras el coach da la clase (${Math.round(c.dur)} s) y queda listo para compartir.</p>
     <div id="clOut"></div>
+    ${TUTV.includes(id) ? `<div class="clVid" id="clVid" hidden><h2>Tutorial en video</h2><p class="vhint">El mismo tutorial, ya grabado con la voz del coach: miralo, compartilo o guardalo.</p><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><div class="row clCtl">${navigator.share ? '<button class="btn" id="clVShare">Compartir</button>' : ''}<a class="btn alt" href="videos/${id}.mp4" download="Martiall - ${esc(c.title)}.mp4">Guardar video</a></div></div>` : ''}
     <div class="clNext" id="clNext" hidden><h2>¿Te animás?</h2><p>Ahora hacela vos frente a la cámara: el coach cuenta las repeticiones y te corrige.</p>${c.practice.map(([id, n]) => `<a class="btn" href="#t/${id}">Practicar ${esc(n)}</a>`).join('')}</div>
     ${others.length ? `<h2>Más clases</h2><div class="clList">${others.map(o => `<a class="chip" href="#clase/${o.id}">${esc(o.title)}</a>`).join('')}</div>` : ''}
   </section>`;
+  tutVideos().then(ok => { const box = view.querySelector('#clVid'); if (box && ok.includes(id)) box.hidden = false; });
+  const vs = view.querySelector('#clVShare'); if (vs) vs.onclick = () => shareTut(id, c.title);
   const cv = view.querySelector('#clC'), x = cv.getContext('2d'), draw = makeRenderer(c, hooks.ch, hooks.opts);
   const logoImg = new Image(); logoImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '));
   const fontsReady = Promise.all(['58px Anton', '700 54px Barlow', '600 44px Barlow'].map(f => document.fonts?.load(f).catch(() => {}))).catch(() => {});
