@@ -16,6 +16,8 @@ const TEX = P(GUARD, { t: -110, h: -94, lF: [-8, -6, -80], lN: [96, 90, 8], aF: 
 const RKL = P(GUARD, { t: -105, h: -92, lN: [30, 128, 40], lF: [92, 94, 25], aN: [80, 40], aF: [10, -80] });
 const RKI = P(GUARD, { t: -125, h: -100, lN: [-6, -8, 5], lF: [96, 90, 30], aN: [125, 130], aF: [0, -88] });
 const LKI = P(RKI, { t: -112, h: -95, lN: [38, 34, 15], aN: [110, 120] });
+const HKL = P(RKL, { t: -112, h: -96, lF: [112, 70, 25] });
+const HKI = P(RKI, { t: -142, h: -108, lN: [-10, -12, 5], lF: [130, 126, 40], aN: [140, 150] });
 const CLI = P(GUARD, { t: -95, aF: [-12, 42], aN: [-8, 46] });
 const KNE = P(GUARD, { t: -112, h: -92, lN: [-42, 108, 72], lF: [98, 92, 32], aF: [-12, 42], aN: [-8, 46] });
 const ELB = P(GUARD, { t: -80, h: -84, aN: [38, 162], aF: [28, -102], lN: [114, 106, 32], lF: [70, 95, 0], ab: { aN: [-88, 90] } });
@@ -86,6 +88,11 @@ export const MOVES = [
     hits: [{ f: 2, c: [{ k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 140, tol: 40, w: 1.5, m: 'Pierna casi recta: golpea con la espinilla' }, { k: 'above', p: ['Ra', 'Rh'], v: 0.1, tol: 0.5, w: 2, m: 'Sube la patada a la altura de la cadera' }, guardL] }],
     how: ['Sube a la bola del pie de apoyo y gira el talón hacia el objetivo (unos 45° o más).', 'La cadera gira primero; la pierna la sigue casi recta, como un bate.', 'Golpea con la espinilla, no con el empeine.', 'El brazo del mismo lado baja hacia atrás para dar giro; la otra mano cubre la cara.', 'Regresa a la guardia por el mismo camino.'],
     err: ['Chasquear la patada con la rodilla, como en otros estilos.', 'No pivotar el pie de apoyo: la cadera queda cerrada.', 'Bajar las dos manos.'] },
+  { id: 'highkick', n: 'Patada alta', num: 'HK', d: ['mt', 'kb'], lv: 3, pl: 'F', fx: 'aN', sum: 'La circular a la cabeza: más giro, más inclinación y la espinilla arriba.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Pivote', p: HKL, d: 0.19 }, { n: 'Impacto', p: HKI, d: 0.17, e: 'o' }, { p: HKI, d: 0.08 }, { n: 'Regreso', p: HKL, d: 0.22 }, G(0.3)],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 140, tol: 40, w: 1.5, m: 'Pierna casi recta: golpea con la espinilla' }, { k: 'above', p: ['Ra', 'Rs'], v: 0, tol: 0.6, w: 2, m: 'Sube la patada a la altura de la cabeza' }, guardL] }],
+    how: ['Gira el pie de apoyo todavía más: el talón apunta al objetivo.', 'Inclina el torso hacia atrás para que la pierna suba.', 'La espinilla llega a la altura de la cabeza.', 'La mano de adelante cubre la cara todo el tiempo.'],
+    err: ['Levantar la pierna sin girar la cadera.', 'Bajar la guardia al patear.'] },
   { id: 'lowkick', n: 'Patada baja', num: 'LK', d: ['mt', 'kb'], lv: 2, pl: 'F', fx: 'aN', sum: 'Circular al muslo: corta hacia abajo como un hacha.',
     f: [{ n: 'Guardia', p: GUARD }, { n: 'Pivote', p: RKL, d: 0.16 }, { n: 'Impacto', p: LKI, d: 0.14, e: 'o' }, { p: LKI, d: 0.08 }, { n: 'Regreso', p: RKL, d: 0.18 }, G(0.3)],
     hits: [{ f: 2, c: [{ k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 130, tol: 40, w: 1.5, m: 'Pierna casi recta al impactar' }, { k: 'above', p: ['Ra', 'Lk'], v: 0, tol: 0.5, w: 1.5, m: 'Apunta a la altura del muslo' }, guardL] }],

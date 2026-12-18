@@ -8,6 +8,7 @@ import * as VO from './voice.js';
 import { openStudio, fmtPace } from './studio.js';
 import { openRun, showRun, routeSVG } from './run.js';
 import { SB } from './config.js';
+import { clase, stopClase, CLASES } from './clase.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -77,12 +78,12 @@ $('#install').onclick = async () => { if (!deferredInstall) return; deferredInst
 
 // ---------- rutas ----------
 function route() {
-  stopAnim(); stopMetro(); VO.stop();
+  stopAnim(); stopMetro(); VO.stop(); stopClase();
   const h = decodeURIComponent(location.hash.slice(1)) || 'inicio'; const [a, b] = h.split('/');
   if (tileIO) { tileIO.disconnect(); tileIO = null; }
   document.querySelectorAll('.tabbar a').forEach(x => x.setAttribute('aria-current', (x.dataset.tab === a || (a === 'd' && x.dataset.tab === 'inicio') || (a === 't' && x.dataset.tab === 'tecnicas')) ? 'page' : 'false'));
   document.body.classList.toggle('has-planbar', a === 'armar');
-  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
+  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'clase' && CLASES[b]) clase(view, b, { ch: DB.set.ch, opts: coachOpts(M[CLASES[b].tech], CLASES[b].disc), publish: SB && SB.url ? (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) : null }); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -167,7 +168,7 @@ function home() {
     <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
     <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
-    <div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
+    <a class="clPromo" href="#clase/patadas"><b>Nuevo: clase con el coach</b><span>Low, middle y high kick, explicadas con su voz. Grabala como reel con un toque.</span></a><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
     <h2>¿Qué quieres entrenar?</h2>
   </div></section>
@@ -336,6 +337,7 @@ function techs(f) {
 // ---------- tutorial ----------
 let metroT = null;
 function stopMetro() { clearInterval(metroT); metroT = null; }
+const claseLink = id => { const c = Object.values(CLASES).find(x => x.tech === id || x.practice.some(p => p[0] === id)); return c ? `<a class="clPromo" href="#clase/${c.id}"><b>Clase con el coach</b><span>${c.title}: te la explica con su voz, paso a paso. Y la grabás como reel.</span></a>` : ''; };
 function tut(id) {
   const m = M[id], P = prep(m), d = m.d[0], phases = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
   const crit = [...new Set((m.hits || []).flatMap(h => h.c.map(c => c.m)))];
@@ -343,7 +345,7 @@ function tut(id) {
     <div class="ctl"><button class="btn voicebtn" id="tv">Escuchar al coach</button><button class="chip" id="tp" aria-pressed="false">Pausa</button>${[0.25, 0.5, 1].map(s => `<button class="chip" data-sp="${s}" aria-pressed="${s === 0.5}">${s === 1 ? 'Normal' : s === 0.5 ? 'Lento' : 'Muy lento'}</button>`).join('')}</div>
     <div class="phases">${phases.map(([n, i]) => `<button data-ph="${i}">${n}</button>`).join('')}</div></div>
   <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>
-    <p class="vhint">Toca <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
+    ${claseLink(m.id)}<p class="vhint">Toca <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
     <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>${m.src ? `<p class="vhint">Fuentes consultadas: ${m.src}.</p>` : ''}
     <h3>Guía paso a paso</h3><p style="font-size:14px;color:var(--mute);margin:-4px 0 10px">Cada cuadro es una fase. En transparencia, la posición anterior; la flecha roja marca el recorrido principal${m.uke ? ' y la azul, el del compañero' : ''}.</p>
     <div class="guide">${guideFrames(m, DB.set.ch, coachOpts(m, d)).map(g => `<figure><span class="gn">${g.k}</span><svg viewBox="${g.vb}" aria-hidden="true">${g.svg}</svg><figcaption>${g.n}</figcaption></figure>`).join('')}</div>
