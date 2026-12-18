@@ -52,7 +52,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const lastGuard = m.f[m.f.length - 1].p === m.f[0].p ? P.times[m.f.length - 2] : P.T;
   const idle = extra.idle || t >= P.T - 0.02 || (tt >= lastGuard && !m.loop) || (P.T > 0 && tt <= 0.001);
   const base = poseAt(m, tt), ip = idlePose(base.p, base.root, m, now, idle && !m.hold);
-  const yaw = extra.yaw ?? m.yaw ?? VIEW.yaw, J3 = joints(ip.p, ip.root), J = screen(J3, { yaw }), SJ = (q) => screen(joints(q.p, q.root), { yaw });
+  const yaw = extra.yaw ?? m.yaw ?? VIEW.yaw, OZ = extra.oz || 0, OX = extra.ox || 0, J3 = joints(ip.p, ip.root), J = screen(J3, { yaw, oz: OZ, ox: OX }), SJ = (q) => screen(joints(q.p, q.root), { yaw, oz: OZ, ox: OX });
   // inercia del pelo y de la cinta: reacciona a la velocidad de la cabeza y de la cadera
   const s = ST.get(stage) || { h: J.h, x: J.hc[0], y: J.hc[1], sw: 0, last: now };
   const dt = Math.max(0.008, Math.min(0.1, now - s.last));
@@ -66,7 +66,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const footY = Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1]);
   const air = clamp((GROUND - 3 - footY) / 60, 0, 1), cx = (J.hip[0] * 2 + J.lN.a[0] + J.lF.a[0]) / 4;
   const span = Math.abs(J.lN.a[0] - J.lF.a[0]) + 40;
-  const gy = VIEW.pitch ? project(J3.hip[0], GROUND, 0, yaw)[1] : GROUND;
+  const gy = VIEW.pitch ? project(J3.hip[0] + OX, GROUND, OZ, yaw)[1] : GROUND;
   out += `<ellipse cx="${f1(cx)}" cy="${f1(gy - 1)}" rx="${f1(Math.min(120, span) * (1 - air * 0.5) / 2 + 8)}" ry="${f1((5 + (VIEW.pitch || 0) * 0.35) * (1 - air * 0.4))}" fill="rgba(8,10,40,${f1(0.28 * (1 - air * 0.6) * 100) / 100})"/>`;
   // estela del golpe: puntos previos del efector, solo cuando se mueve rápido
   if (m.fx && !idle && !extra.still) {
@@ -79,7 +79,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   }
   const U = ukeAt(m, tt);
   const UK = U ? `<g opacity="${extra.still ? 1 : 0.9}">${svgOf(figure(joints(U.p, [0, 0]), ch === 'kai' ? 'nia' : 'kai', { ...partnerOpts(opts), yaw, mir: true, ox: U.x, oy: U.y }), { shadow: 'rgba(40,10,30,.18)' })}</g>` : '';
-  const ME = svgOf(figure(J3, ch, { ...opts, yaw, sway: s.sw }), VIEW.pitch ? { outline: '#2a1a26', outlineW: 2 } : { shadow: 'rgba(40,10,30,.22)' });
+  const ME = svgOf(figure(J3, ch, { ...opts, yaw, sway: s.sw, oz: OZ, ox: OX }), VIEW.pitch ? { outline: '#2a1a26', outlineW: 2 } : { shadow: 'rgba(40,10,30,.22)' });
   // en diagonal, el compañero está más lejos de la cámara: se dibuja primero
   out += UK + ME;
   // estallido de papel en el instante del impacto

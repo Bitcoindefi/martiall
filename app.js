@@ -168,7 +168,7 @@ function home() {
     <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
     <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
-    <a class="clPromo" href="#clase/patadas"><b>Nuevo: clase con el coach</b><span>Low, middle y high kick, explicadas con su voz. Grabala como reel con un toque.</span></a><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
+    <a class="clPromo" href="#clase/golpes"><b>Nuevo: clases con el coach</b><span>Patadas, golpes, guardias y desplazamientos, explicados con su voz. Grabalas como reel con un toque.</span></a><div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
     <h2>¿Qué quieres entrenar?</h2>
   </div></section>
@@ -341,7 +341,7 @@ const claseLink = id => { const c = Object.values(CLASES).find(x => x.tech === i
 function tut(id) {
   const m = M[id], P = prep(m), d = m.d[0], phases = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
   const crit = [...new Set((m.hits || []).flatMap(h => h.c.map(c => c.m)))];
-  view.innerHTML = `<div class="tut"><div class="left"><div class="stage" id="ts">${splitHTML()}<div class="callout" id="tc">${phases[0][0]}<small>${m.num && (d === 'mt' || d === 'kb') ? 'Golpe ' + m.num : DISC[d].n}</small></div><div class="cueflash" id="tcf"></div></div>
+  view.innerHTML = `<div class="tut"><div class="left"><div class="stage" id="ts">${splitHTML()}<div class="callout" id="tc">${phases[0][0]}<small>${m.num && !m.hold && (d === 'mt' || d === 'kb') ? 'Golpe ' + m.num : DISC[d].n}</small></div><div class="cueflash" id="tcf"></div></div>
     <div class="ctl"><button class="btn voicebtn" id="tv">Escuchar al coach</button><button class="chip" id="tp" aria-pressed="false">Pausa</button>${[0.25, 0.5, 1].map(s => `<button class="chip" data-sp="${s}" aria-pressed="${s === 0.5}">${s === 1 ? 'Normal' : s === 0.5 ? 'Lento' : 'Muy lento'}</button>`).join('')}</div>
     <div class="phases">${phases.map(([n, i]) => `<button data-ph="${i}">${n}</button>`).join('')}</div></div>
   <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>

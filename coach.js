@@ -16,7 +16,7 @@ const camOf = yaw => { const r = (yaw ?? VIEW.yaw) * RAD, p = (VIEW.pitch || 0) 
 export const project = (x, y, z, yaw) => { const { C, S, cp, sp } = camOf(yaw); return [x * C - z * S, GROUND + (y - GROUND) * cp + (x * S + z * C) * sp]; };
 // Proyecta las articulaciones a la pantalla (para efectos, sombras y objetos). o = { yaw, mir, ox, oy }
 export function screen(J, o = {}) {
-  const { C, S, cp, sp } = camOf(o.yaw), X = (p, z) => { const x = o.mir ? (o.ox || 0) - p[0] : p[0] + (o.ox || 0); return [x * C - z * S, GROUND + (p[1] + (o.oy || 0) - GROUND) * cp + (x * S + z * C) * sp]; };
+  const { C, S, cp, sp } = camOf(o.yaw), X = (p, z) => { const x = o.mir ? (o.ox || 0) - p[0] : p[0] + (o.ox || 0); z += o.oz || 0; return [x * C - z * S, GROUND + (p[1] + (o.oy || 0) - GROUND) * cp + (x * S + z * C) * sp]; };
   const A = a => ({ e: X(a.e, a.ze ?? 0), w: X(a.w, a.zw ?? 0), fa: a.fa }), L = l => ({ k: X(l.k, l.zk ?? 0), a: X(l.a, l.za ?? 0), to: X(l.to, l.zt ?? 0) });
   return { hip: X(J.hip, 0), sh: X(J.sh, 0), neck: X(J.neck, 0), hc: X(J.hc, 0), t: J.t, h: J.h, aN: A(J.aN), aF: A(J.aF), lN: L(J.lN), lF: L(J.lF) };
 }
@@ -182,7 +182,7 @@ export function figure(J, ch, opt = {}) {
   const c = CHARS[ch] || CHARS.kai, near = palette(c, false, opt), far = palette(c, true, opt), w = c.w, gl = opt.gloves;
   const { C, S, cp, sp } = camOf(opt.yaw), mir = !!opt.mir, ox = opt.ox || 0, oy = opt.oy || 0;
   // figura en 3D: (x, y) del plano lateral + profundidad z; se proyecta con la cámara y se ordena por profundidad
-  const wx = x => mir ? ox - x : x + ox, P3 = (p, z) => { const x = wx(p[0]); return [x * C - z * S, GROUND + (p[1] + oy - GROUND) * cp + (x * S + z * C) * sp]; }, depth = (p, z) => wx(p[0]) * S + z * C;
+  const oz = opt.oz || 0, wx = x => mir ? ox - x : x + ox, P3 = (p, z) => { const x = wx(p[0]); z += oz; return [x * C - z * S, GROUND + (p[1] + oy - GROUND) * cp + (x * S + z * C) * sp]; }, depth = (p, z) => wx(p[0]) * S + (z + oz) * C;
   const parts = [], part = (d, fn) => { const out = []; fn(out); parts.push([d, out]); };
   const fit = opt.gi || opt.giTop ? 'gi' : opt.tac ? 'tac' : null, wide = (a, k) => a.map(x => x + k);
   // malla 3D: puntos (x, y, z) del cuerpo; caras de espaldas a la cámara se descartan, la luz decide el tono

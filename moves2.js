@@ -430,6 +430,40 @@ NEW.push(
 );
 
 for (const [id, K, hit] of [['podsechka', PSK, 3], ['backtrip', BTK, 4], ['doubleleg', DLK, 2], ['singleleg', SLK, 2], ['bodylock', BLK, 3], ['sprawl', SPK, 2]]) { const mv = NEW.find(x => x.id === id); mv.f = K.f; mv.uke = K.uke; mv.pl = null; mv.hits[0].f = hit; }
+// ---------- Guardias: Muay Thai, boxeo, MMA y zurda ----------
+// Muay Thai: alta y de frente (pies abiertos hacia los costados), peso atrás, talón de adelante liviano, manos a la frente.
+// Boxeo: de perfil (pies casi en línea), peso repartido en la punta de los pies, mentón abajo, manos en la cara.
+// MMA: más baja y abierta, rodillas flexionadas, manos adelante y abiertas para frenar golpes y derribos.
+const MTG = { t: -92, h: -89, aF: [18, -86], aN: [26, -98], lF: [70, 90, 30], lN: [98, 95, 8], ab: { lF: 7, lN: 7 } };
+const BXG = { t: -87, h: -80, aF: [40, -66], aN: [52, -104], lF: [66, 98, 12], lN: [114, 100, 24], ab: { lF: -2, lN: -2 } };
+const MMG = { t: -78, h: -80, aF: [2, -36], aN: [22, -62], lF: [52, 106, 0], lN: [128, 92, 12], ab: { lF: 12, lN: 12 } };
+const swapSide = p => { const o = { ...p, aN: p.aF, aF: p.aN, lN: p.lF, lF: p.lN }; if (p.ab) o.ab = { aN: p.ab.aF, aF: p.ab.aN, lN: p.ab.lF, lF: p.ab.lN }; return o; };
+const SWG = swapSide(BXG);
+export const STANCES = { GUARD, MTG, BXG, MMG, SWG, swapSide };
+const holdG = (p, n) => [{ n, p }, { p, d: 8 }];
+const guardHit = [{ k: 'guard', p: 'Lw', w: 1.5, m: 'Manos arriba, cubriendo la cara' }, { k: 'tilt', max: 25, tol: 25, w: 1, m: 'Torso estable' }];
+NEW.push(
+  { id: 'gmt', n: 'Guardia de Muay Thai', num: 'GM', d: ['mt'], lv: 1, pl: null, fx: null, hold: 1, yaw: 55, sum: 'Alta y de frente: peso atrás y el pie de adelante liviano para chequear y tirar el teep.',
+    f: holdG(MTG, 'Guardia de Muay Thai'), hits: [{ f: 1, c: guardHit }],
+    how: ['Pies a la distancia de los hombros, la cadera de frente al rival.', 'Casi todo el peso en la pierna de atrás; el talón de adelante apenas apoyado.', 'Manos altas, a la altura de la frente, codos cerrados.', 'Mentón levemente abajo, sin apoyarlo en el pecho.'],
+    err: ['Ponerse de perfil como en boxeo: dejás la pierna de adelante expuesta a las low kicks.', 'Cargar el peso en la pierna de adelante: no podés chequear.', 'Bajar las manos.'],
+    src: 'ONE Championship, Muay Thai stance; muaythai.com, Muay Thai Stance Explained' },
+  { id: 'gbx', n: 'Guardia de boxeo', num: 'GB', d: ['bx', 'kb'], lv: 1, pl: null, fx: null, hold: 1, yaw: 55, sum: 'De perfil para ofrecer menos blanco, peso repartido y en la punta de los pies.',
+    f: holdG(BXG, 'Guardia de boxeo'), hits: [{ f: 1, c: guardHit }],
+    how: ['Pie adelantado apuntando al rival y el de atrás en diagonal, casi en línea.', 'Peso repartido entre las dos piernas, en la punta de los pies.', 'Mentón abajo, detrás del hombro adelantado.', 'Mano de atrás en la mejilla, la de adelante a la altura del ojo, codos pegados a las costillas.'],
+    err: ['Pies en una sola línea: perdés el equilibrio lateral.', 'Apoyar los talones y quedarte plantado.', 'Levantar el mentón.'],
+    src: 'Sweet Science of Fighting, fighting stances; CUNY, Basic Boxing Stance and Guard' },
+  { id: 'gmm', n: 'Guardia de MMA', num: 'GX', d: ['mm'], lv: 1, pl: null, fx: null, hold: 1, yaw: 55, sum: 'Más baja y abierta: lista para golpear y para defender derribos.',
+    f: holdG(MMG, 'Guardia de MMA'), hits: [{ f: 1, c: [{ k: 'guard', p: 'Lw', w: 1, m: 'Manos adelante, a la altura del pecho y la cara' }, { k: 'tilt', max: 30, tol: 25, w: 1, m: 'Cadera baja, espalda firme' }] }],
+    how: ['Pies un poco más abiertos que los hombros, rodillas bien flexionadas.', 'Cadera más baja que en Muay Thai o boxeo: así bajás rápido al sprawl.', 'Manos adelante y abiertas: frenan golpes y buscan los brazos del rival.', 'Peso repartido, listo para golpear, entrar o defender.'],
+    err: ['Pararte alto y recto: el derribo te encuentra sin base.', 'Juntar los pies.', 'Estirar los brazos de más y dejar la cara abierta.'],
+    src: 'Evolve MMA, MMA Stances explainer; Grounded MMA, different MMA stances' },
+  { id: 'zurda', n: 'Guardia zurda', num: 'GZ', d: ['bx', 'kb', 'mt'], lv: 1, pl: null, fx: null, hold: 1, yaw: 55, sum: 'Southpaw: el pie derecho adelante. Es la guardia natural de los zurdos.',
+    f: holdG(SWG, 'Guardia zurda'), hits: [{ f: 1, c: guardHit }],
+    how: ['Pie derecho y mano derecha adelante; la izquierda, la de potencia, atrás.', 'Todo lo demás es igual que la ortodoxa: peso repartido, mentón abajo, manos arriba.', 'Contra un ortodoxo, buscá tener tu pie de adelante por fuera del suyo.'],
+    err: ['Cruzar los pies al cambiar de guardia.', 'Copiar la guardia diestra sin espejarla.'],
+    src: 'Low Kick MMA, fighting stances breakdown' },
+);
 NEW.forEach(m => { MOVES.push(m); M[m.id] = m; });
 for (const id of ['jab', 'cross', 'hook', 'upper']) M[id].d.push('bx');
 for (const id of ['jab', 'cross', 'hook', 'rkick', 'lowkick', 'knee', 'elbow']) if (M[id] && !M[id].d.includes('mm')) M[id].d.push('mm');
