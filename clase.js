@@ -196,6 +196,86 @@ function golpes(S) {
 }
 CLASES.golpes = golpes(SENT_GOLPES);
 
+// ---------- utilidades para clases con cortes de cámara ----------
+// keys: [segundo, encuadre, corte?]: con corte, la cámara salta; sin corte, viaja desde el encuadre anterior
+const camSeq = (keys, fin) => { const L = []; keys.forEach(([t, A, cut], i) => { if (i && cut) L.push([t - 0.02, L[L.length - 1][1]]); else if (i) L.push([t - 0.9, L[L.length - 1][1]]); L.push([t, A]); }); L.push([fin, L[L.length - 1][1]], [fin + 1.2, SOLO.END], [fin + 3.6, SOLO.END]); return L; };
+// giro de cámara: [segundo, grados, segundos de transición (0 = corte)]
+const yawSeq = Y => t => { let v = Y[0][1]; for (let i = 1; i < Y.length; i++) { const [tk, y, b = 0.9] = Y[i], d = y - Y[i - 1][1]; if (!b) { if (t >= tk) v += d; } else if (t >= tk - b) v += d * ease((t - tk + b) / b); } return v; };
+const noFx = ids => Object.fromEntries(ids.map(id => [id, { ...M[id], fx: null }]));
+const FLOOR = [-100, -118, 200, 355.6];
+
+// ---------- Clase: calistenia (sentadilla, flexión y plancha), en el gimnasio ----------
+const SENT_CALI = [[0.0, 4.64], [5.12, 9.6], [9.64, 14.24], [14.32, 18.96], [19.0, 23.84], [23.95, 25.92], [25.96, 28.56], [28.68, 31.2], [31.24, 36.56], [36.6, 39.6], [39.64, 41.36]];
+function calistenia(S) {
+  const s = i => S[i][0], e = i => S[i][1], fin = e(10) + 0.4, { WIDE, MID } = SOLO;
+  const moves = [[-1, s(2) + 0.6, 'squat', 0, 0], [s(2) + 0.6, s(2) + 3.4, 'squat', 0, 0.9], [s(2) + 3.4, s(3) + 1.2, 'squat', 0.9, 0.9], [s(3) + 1.2, s(3) + 2.6, 'squat', 1.05, 2.1], [s(3) + 2.6, s(4) - 0.05, 'squat', 0, 2.1],
+    [s(4), s(5) + 0.3, 'pushup', 0, 0], [s(5) + 0.3, s(6) + 1.5, 'pushup', 0, 0.9], [s(6) + 1.5, s(7) + 0.05, 'pushup', 0.9, 1.05], [s(7) + 0.05, s(7) + 1.0, 'pushup', 1.05, 2.05], [s(7) + 1.0, s(8) - 0.05, 'pushup', 0, 2.05],
+    [s(8), s(10), 'plank', 0, 0], [s(10), fin + 5, 'squat', 0, 0]];
+  const cams = camSeq([[0, WIDE], [s(1), MID], [s(2), MID], [s(4), FLOOR, 1], [s(8), FLOOR, 1], [s(10), WIDE, 1]], fin);
+  const yaw = yawSeq([[0, 32], [s(1), 70], [s(2), 18], [s(3) + 2.6, 34], [s(4), 16, 0], [s(7), 26], [s(8), 14, 0], [s(9), 46, 3], [s(10), 32, 0]]);
+  const T = ['Hoy entrenamos la base de la calistenia: sentadilla, flexión y plancha.', 'La sentadilla: pies al ancho de los hombros y las puntas un poco hacia afuera.', 'Llevá la cadera atrás y abajo, como para sentarte, con los talones apoyados.', 'Bajá hasta que el muslo quede paralelo al piso, y subí empujando el suelo.',
+    'La flexión: manos un poco más abiertas que los hombros, y el cuerpo en línea recta.', 'Codos a unos 45 grados.', 'Bajá hasta casi tocar el piso con el pecho.', 'Empujá fuerte, sin hundir la cadera.', 'La plancha: antebrazos debajo de los hombros, en línea recta de la cabeza a los talones.', 'Apretá glúteos y abdomen, y respirá con calma.', 'Practicalas conmigo en Martiall.'];
+  return {
+    id: 'calistenia', tech: 'squat', disc: 'ca', room: 'gym', voice: 'clase-calistenia', dur: fin + 3.6, partner: false, local: noFx(['squat', 'pushup', 'plank']),
+    title: 'Sentadilla, flexión y plancha', sub: 'La base de la calistenia', cams, moves, yaw,
+    mark: markList([[s(1) + 0.3, e(1), 'lF']]),
+    endChips: ['SENTADILLA', 'FLEXIÓN', 'PLANCHA'], endSub: 'Clase con el coach · Calistenia', endCta: 'Practicalas en martiall.vercel.app',
+    steps: [[s(1), s(4), 'Sentadilla'], [s(4), s(8), 'Flexión'], [s(8), s(10), 'Plancha']],
+    says: sayList(T, S, fin), end: fin, practice: [['squat', 'sentadilla'], ['pushup', 'flexión'], ['plank', 'plancha']],
+  };
+}
+CLASES.calistenia = calistenia(SENT_CALI);
+
+// ---------- Clase: yoga (perro boca abajo, guerrero I, árbol y cobra), en el estudio ----------
+const SENT_YOGA = [[0.0, 6.16], [6.64, 11.76], [12.0, 15.44], [15.92, 20.32], [20.56, 22.04], [22.16, 26.04], [26.32, 29.92], [29.96, 34.32], [34.8, 39.6], [39.68, 43.44], [43.52, 45.6], [45.64, 47.68]];
+function yoga(S) {
+  const s = i => S[i][0], e = i => S[i][1], fin = e(11) + 0.4, { WIDE, MID } = SOLO, YF = [-138, -150, 240, 426.7];
+  const moves = [[-1, s(1), 'guerrero', 0, 0],
+    [s(1), s(1) + 1.4, 'perro', 0, 0], [s(1) + 1.4, s(1) + 4.4, 'perro', 0, 1.4], [s(1) + 4.4, s(3), 'perro', 1.4, 3.8],
+    [s(3), s(3) + 0.9, 'guerrero', 0, 0], [s(3) + 0.9, s(3) + 3.6, 'guerrero', 0, 1.2], [s(3) + 3.6, s(5) + 0.2, 'guerrero', 1.2, 1.2], [s(5) + 0.2, s(5) + 2.4, 'guerrero', 1.2, 2.3], [s(5) + 2.4, s(6), 'guerrero', 2.3, 3.6],
+    [s(6), s(6) + 1.0, 'arbol', 0, 0], [s(6) + 1.0, s(7) + 2.2, 'arbol', 0, 1.3], [s(7) + 2.2, s(8), 'arbol', 1.3, 3.9],
+    [s(8), s(9), 'cobra', 0, 0], [s(9), s(9) + 2.4, 'cobra', 0, 1.4], [s(9) + 2.4, s(10) + 0.8, 'cobra', 1.4, 3.2], [s(10) + 0.8, s(11) + 0.4, 'cobra', 3.2, 5.1],
+    [s(11) + 0.4, fin + 5, 'guerrero', 0, 0]];
+  const cams = camSeq([[0, WIDE], [s(1), YF, 1], [s(3), MID, 1], [s(5), WIDE], [s(6), WIDE, 1], [s(8), [-112, -150, 240, 426.7], 1], [s(11) + 0.4, WIDE, 1]], fin);
+  const yaw = yawSeq([[0, 40], [s(1), 10, 0], [s(2), 18, 2], [s(3), 24, 0], [s(4), 72], [s(5) + 1.2, 44], [s(6), 58, 0], [s(8), 12, 0], [s(10), 24, 2], [s(11) + 0.4, 40, 0]]);
+  const T = ['Hoy hacemos cuatro posturas de yoga para empezar: perro boca abajo, guerrero, árbol y cobra.', 'Perro boca abajo: desde manos y rodillas, exhalá y llevá la cadera arriba y atrás.', 'Espalda larga, talones hacia el piso, y el cuello relajado.', 'Guerrero I: un paso largo atrás, con la rodilla de adelante sobre el tobillo.', 'La cadera mira al frente.',
+    'Inhalá y subí los brazos, con los hombros lejos de las orejas.', 'El árbol: el peso en un pie, y la mirada en un punto fijo.', 'La planta del otro pie va al muslo o a la pantorrilla, nunca sobre la rodilla.', 'La cobra: boca abajo, manos debajo de los hombros y codos pegados al cuerpo.', 'Inhalá y despegá el pecho, con la cadera apoyada en el piso.', 'Respirá despacio en cada postura.', 'Practicalas conmigo en Martiall.'];
+  return {
+    id: 'yoga', tech: 'perro', disc: 'yo', room: 'yoga', voice: 'clase-yoga', dur: fin + 3.6, partner: false, local: noFx(['perro', 'guerrero', 'arbol', 'cobra']),
+    title: 'Cuatro posturas de yoga', sub: 'Perro, guerrero, árbol y cobra', cams, moves, yaw,
+    endChips: ['PERRO', 'GUERRERO', 'ÁRBOL', 'COBRA'], endSub: 'Clase con el coach · Yoga', endCta: 'Practicalas en martiall.vercel.app',
+    steps: [[s(1), s(3), 'Perro boca abajo'], [s(3), s(6), 'Guerrero I'], [s(6), s(8), 'El árbol'], [s(8), s(11), 'La cobra']],
+    says: sayList(T, S, fin), end: fin, practice: [['perro', 'perro boca abajo'], ['guerrero', 'guerrero I'], ['arbol', 'el árbol'], ['cobra', 'la cobra']],
+  };
+}
+CLASES.yoga = yoga(SENT_YOGA);
+
+// ---------- Clase: karate (zenkutsu-dachi, gyaku-zuki y mae-geri), en el dojo ----------
+const SENT_KARATE = [[0.0, 4.96], [5.08, 7.84], [7.92, 12.24], [12.64, 16.88], [16.92, 20.8], [20.84, 25.6], [25.64, 29.84], [30.04, 34.16], [34.28, 38.24], [38.32, 41.36], [41.4, 43.12]];
+function karate(S) {
+  const s = i => S[i][0], e = i => S[i][1], fin = e(10) + 0.4, { WIDE, MID } = SOLO, KV = [-66, -100, 176, 312.9];
+  const DUR = { gyaku: 0.94, maegeri: 0.93 }, real = (id, at, imp) => [at - imp, at - imp + DUR[id], id, 0, DUR[id]];
+  const moves = [[-1, s(3) + 0.8, 'gyaku', 0, 0], [s(3) + 0.8, s(3) + 3.0, 'gyaku', 0, 0.22], [s(3) + 3.0, s(5) + 0.4, 'gyaku', 0.22, 0.22], [s(5) + 0.4, s(5) + 1.2, 'gyaku', 0.34, 0.94],
+    real('gyaku', s(5) + 2.0, 0.22), real('gyaku', s(5) + 3.4, 0.22), [s(5) + 4.2, s(6) + 0.8, 'maegeri', 0, 0],
+    [s(6) + 0.8, s(6) + 3.0, 'maegeri', 0, 0.22], [s(6) + 3.0, s(7) + 0.3, 'maegeri', 0.22, 0.22], [s(7) + 0.3, s(7) + 2.0, 'maegeri', 0.22, 0.37], [s(7) + 2.0, s(8) + 0.1, 'maegeri', 0.37, 0.45],
+    [s(8) + 0.1, s(8) + 1.7, 'maegeri', 0.45, 0.63], [s(8) + 1.7, s(8) + 2.6, 'maegeri', 0.63, 0.93], real('maegeri', s(8) + 3.3, 0.37),
+    real('maegeri', 40.06, 0.37), real('gyaku', 40.86, 0.22), [40.86 - 0.22 + 0.94, fin + 5, 'gyaku', 0, 0]];
+  const cams = camSeq([[0, WIDE], [s(1), MID], [s(3), MID], [s(6), KV, 1], [s(9), KV, 1], [s(10), WIDE]], fin);
+  const yaw = yawSeq([[0, 30], [s(1), 18], [s(3), 30], [s(4) + 0.4, 62, 1.6], [s(5), 32], [s(6), 14, 0], [s(8) + 1.6, 28], [s(9), 34, 0], [s(10), 30]]);
+  const T = ['Hoy aprendemos dos técnicas básicas de karate: gyaku-zuki y mae-geri.', 'Primero, la posición: zenkutsu-dachi.', 'Paso largo, la rodilla de adelante sobre el pie, y la pierna de atrás estirada.', 'Gyaku-zuki: el puño de atrás sale recto, mientras gira la cadera.', 'La otra mano vuelve a la cadera con la misma fuerza: es el hikite.',
+    'En el impacto, kime: apretá todo el cuerpo un instante, y soltá.', 'Mae-geri: subí la rodilla de atrás bien alta, por delante del cuerpo.', 'Extendé la pierna y golpeá con la bola del pie, con los dedos hacia atrás.', 'Recogé la pierna antes de bajarla, y las manos siempre en guardia.', 'Ahora las dos seguidas: mae-geri y gyaku-zuki.', 'Practicalas conmigo en Martiall.'];
+  return {
+    id: 'karate', tech: 'gyaku', disc: 'ka', room: 'dojo', voice: 'clase-karate', dur: fin + 3.6, partner: false,
+    title: 'Karate: gyaku-zuki y mae-geri', sub: 'Zenkutsu-dachi, puño y patada', cams, moves, yaw,
+    mark: markList([[s(2) + 0.3, e(2), 'lF']]),
+    endChips: ['ZENKUTSU', 'GYAKU-ZUKI', 'MAE-GERI'], endSub: 'Clase con el coach · Karate', endCta: 'Practicalas en martiall.vercel.app',
+    steps: [[s(1), s(3), 'Zenkutsu-dachi'], [s(3), s(6), 'Gyaku-zuki'], [s(6), s(9), 'Mae-geri'], [s(9), e(9) + 0.3, 'Las dos']],
+    says: sayList(T, S, fin), end: fin, practice: [['gyaku', 'gyaku-zuki'], ['maegeri', 'mae-geri']],
+  };
+}
+CLASES.karate = karate(SENT_KARATE);
+
+
 
 function camAt(c, t) {
   const L = c.cams;
@@ -332,6 +412,69 @@ function arena(yaw) {
   }
   return o;
 }
+// ---------- salas para las clases que no son en el ring: gimnasio, estudio de yoga y dojo ----------
+// Dos paredes del fondo (la de atrás en z = Z0 y la de la izquierda en x = X0), piso con su textura, objetos de la sala y la luz.
+function room(yaw, kind) {
+  const X0 = -280, X1 = 330, Z0 = -230, Z1 = 300, H = 330, G = GROUND, r = yaw * Math.PI / 180, S = Math.sin(r), C = Math.cos(r);
+  const L = (p, q, col, w, ex = '') => `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${ex}/>`;
+  const back = (x0, x1, y0, y1) => [PR(x0, G - y0, Z0, yaw), PR(x1, G - y0, Z0, yaw), PR(x1, G - y1, Z0, yaw), PR(x0, G - y1, Z0, yaw)];
+  const left = (z0, z1, y0, y1) => [PR(X0, G - y0, z0, yaw), PR(X0, G - y0, z1, yaw), PR(X0, G - y1, z1, yaw), PR(X0, G - y1, z0, yaw)];
+  const flo = (x0, x1, z0, z1, y = 0) => [PR(x0, G - y, z0, yaw), PR(x1, G - y, z0, yaw), PR(x1, G - y, z1, yaw), PR(x0, G - y, z1, yaw)];
+  // caja con las caras que ve la cámara (arriba, +x y +z)
+  const box = (x0, x1, z0, z1, h, col) => poly([PR(x1, G, z0, yaw), PR(x1, G, z1, yaw), PR(x1, G - h, z1, yaw), PR(x1, G - h, z0, yaw)], shadeHex(col, 0.72)) + poly([PR(x0, G, z1, yaw), PR(x1, G, z1, yaw), PR(x1, G - h, z1, yaw), PR(x0, G - h, z1, yaw)], shadeHex(col, 0.88)) + poly(flo(x0, x1, z0, z1, h), shadeHex(col, 1.12));
+  const T = {
+    gym: { sky: '#14171c', wb: '#3d4655', wl: '#333b48', fl: '#22262c', ln: '#2c3139', mat: ['#3a3f47', '#4a505a'], light: '#cfe3ff' },
+    yoga: { sky: '#2b2119', wb: '#efe2cf', wl: '#e2d1b8', fl: '#b8854f', ln: '#9c6c3c', mat: ['#2f8f86', '#45aaa0'], light: '#fff0c8' },
+    dojo: { sky: '#1f1710', wb: '#f1e8d2', wl: '#e4d8bd', fl: '#cfc08a', ln: '#7a6b3c', mat: null, light: '#fff3d6' },
+  }[kind];
+  const XL = X1 + 420, ZL = Z1 + 420;
+  let o = `<defs><radialGradient id="rmLight" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${T.light}" stop-opacity=".38"/><stop offset="1" stop-color="${T.light}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rmWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6f4"/><stop offset="1" stop-color="#fff6e2"/></linearGradient>
+    <linearGradient id="rmMir" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d7f95"/><stop offset=".5" stop-color="#9fb2c8"/><stop offset="1" stop-color="#5b6c80"/></linearGradient></defs>`;
+  o += `<rect x="-400" y="-500" width="800" height="1000" fill="${T.sky}"/>`;
+  o += poly(left(Z0, ZL, 0, H), T.wl) + poly(back(X0, XL, 0, H), T.wb);
+  o += poly(flo(X0, XL, Z0, ZL), T.fl);
+  if (kind === 'gym') {
+    for (let x = X0 + 60; x < XL; x += 60) o += L(PR(x, G, Z0, yaw), PR(x, G, ZL, yaw), T.ln, 1);
+    for (let z = Z0 + 60; z < ZL; z += 60) o += L(PR(X0, G, z, yaw), PR(XL, G, z, yaw), T.ln, 1);
+    o += poly(back(X0, XL, 0, 14), '#252a32') + poly(left(Z0, ZL, 0, 14), '#20252c');
+    o += poly(back(X0, XL, 150, 172), '#d9302a') + poly(left(Z0, ZL, 150, 172), '#b8241f');
+    // espejo con reflejos en diagonal, barra de dominadas en la pared izquierda, pesas rusas y un cajón
+    o += poly(back(-150, 170, 26, 138), '#2a3038') + poly(back(-144, 164, 30, 134), 'url(#rmMir)');
+    [[-110, -60], [10, 50], [100, 120]].forEach(([a, b]) => { o += poly([PR(a, G - 30, Z0, yaw), PR(a + 30, G - 30, Z0, yaw), PR(b + 30, G - 134, Z0, yaw), PR(b, G - 134, Z0, yaw)], '#ffffff', ' fill-opacity=".1"'); });
+    const bz = [-150, 60]; bz.forEach(z => { o += L(PR(X0, G - 236, z, yaw), PR(X0 + 34, G - 236, z, yaw), '#1c2027', 4); });
+    o += L(PR(X0 + 34, G - 236, bz[0], yaw), PR(X0 + 34, G - 236, bz[1], yaw), '#c9ced6', 4.5) + L(PR(X0 + 34, G - 237.5, bz[0], yaw), PR(X0 + 34, G - 237.5, bz[1], yaw), '#ffffff', 1.2, ' stroke-opacity=".7"');
+    [[-230, '#1c1f24'], [-190, '#d9302a'], [-150, '#1c1f24']].forEach(([x, col]) => { const p = PR(x, G - 13, Z0 + 26, yaw); o += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="13" fill="${col}"/><circle cx="${f1(p[0] - 4)}" cy="${f1(p[1] - 4)}" r="4" fill="#ffffff" fill-opacity=".18"/><path d="M${f1(p[0] - 8)} ${f1(p[1] - 9)} Q${f1(p[0])} ${f1(p[1] - 26)} ${f1(p[0] + 8)} ${f1(p[1] - 9)}" fill="none" stroke="${col}" stroke-width="4"/>`; });
+    o += box(200, 262, Z0 + 20, Z0 + 76, 52, '#d9302a');
+  } else if (kind === 'yoga') {
+    for (let z = Z0 + 24; z < ZL; z += 24) o += L(PR(X0, G, z, yaw), PR(XL, G, z, yaw), T.ln, 0.9);
+    for (let z = Z0, k = 0; z < ZL; z += 24, k++) for (let x = X0 + (k % 3) * 70; x < XL; x += 210) o += L(PR(x, G, z, yaw), PR(x, G, z + 24, yaw), T.ln, 0.9);
+    o += poly(back(X0, XL, 0, 10), '#d8c6ab') + poly(left(Z0, ZL, 0, 10), '#cdb99c');
+    // ventanal con luz de mañana y su reflejo en el piso; plantas en macetas
+    o += poly(back(-130, 210, 58, 262), '#fbf6ee') + poly(back(-122, 202, 66, 254), 'url(#rmWin)');
+    [-41, 40, 121].forEach(x => { o += L(PR(x, G - 66, Z0, yaw), PR(x, G - 254, Z0, yaw), '#fbf6ee', 5); }); o += L(PR(-122, G - 160, Z0, yaw), PR(202, G - 160, Z0, yaw), '#fbf6ee', 5);
+    o += poly([PR(-122, G, Z0, yaw), PR(202, G, Z0, yaw), PR(262, G, Z0 + 230, yaw), PR(-62, G, Z0 + 230, yaw)], '#fff4d6', ' fill-opacity=".22"');
+    const plant = (x, z, s) => { const b = PR(x, G, z, yaw), t = PR(x, G - 30 * s, z, yaw); let g = poly([[b[0] - 13 * s, t[1]], [b[0] + 13 * s, t[1]], [b[0] + 9 * s, b[1]], [b[0] - 9 * s, b[1]]], '#c8643b') + poly([[b[0] - 14 * s, t[1] - 3 * s], [b[0] + 14 * s, t[1] - 3 * s], [b[0] + 13 * s, t[1] + 2 * s], [b[0] - 13 * s, t[1] + 2 * s]], '#a84f2c');
+      [[-30, 52, '#3f8a4a'], [-8, 74, '#57a55c'], [18, 60, '#3f8a4a'], [34, 44, '#6bbd6b'], [-40, 36, '#57a55c']].forEach(([a, l, col]) => { const ang = (a - 90) * Math.PI / 180, tip = [t[0] + Math.cos(ang) * l * s, t[1] + Math.sin(ang) * l * s], nx = -Math.sin(ang) * 6 * s, ny = Math.cos(ang) * 6 * s, mid = [(t[0] + tip[0]) / 2, (t[1] + tip[1]) / 2];
+        g += poly([[t[0], t[1] - 2], [mid[0] + nx, mid[1] + ny], tip, [mid[0] - nx, mid[1] - ny]], col); }); return g; };
+    o += plant(X0 + 34, Z0 + 40, 1.15) + plant(250, Z0 + 34, 0.95);
+  } else {
+    // tatamis de 90 × 180 con borde oscuro, alternando la orientación
+    for (let x = X0, i = 0; x < XL; x += 180, i++) for (let z = Z0, j = 0; z < ZL; z += 90, j++) { const q = flo(x, x + 180, z, z + 90); o += poly(q, (i + j) % 2 ? '#d3c592' : '#c8b984') + poly(q, 'none', ` stroke="${T.ln}" stroke-width="1.4"`); }
+    o += poly(back(X0, XL, 0, 72), '#5b3a21') + poly(left(Z0, ZL, 0, 72), '#4d3019');
+    for (let x = X0; x < XL; x += 46) o += L(PR(x, G - 72, Z0, yaw), PR(x, G - H, Z0, yaw), '#4a3020', 2.2);
+    for (let z = Z0; z < ZL; z += 46) o += L(PR(X0, G - 72, z, yaw), PR(X0, G - H, z, yaw), '#4a3020', 2.2);
+    for (let y = 72; y <= H; y += 38) o += L(PR(X0, G - y, Z0, yaw), PR(XL, G - y, Z0, yaw), '#4a3020', 1.6) + L(PR(X0, G - y, Z0, yaw), PR(X0, G - y, ZL, yaw), '#4a3020', 1.6);
+    o += L(PR(X0, G - 72, Z0, yaw), PR(XL, G - 72, Z0, yaw), '#3a2414', 4) + L(PR(X0, G - 72, Z0, yaw), PR(X0, G - 72, ZL, yaw), '#3a2414', 4);
+    // pergamino colgado con un círculo de tinta (enso) y una repisa de madera
+    const sc = back(10, 82, 108, 268); o += poly(back(4, 88, 262, 272), '#3a2414') + poly(sc, '#f7f0df') + poly(sc, 'none', ' stroke="#8a6a3a" stroke-width="2"');
+    const cc = PR(46, G - 190, Z0, yaw); o += `<path d="M${f1(cc[0] + 20)} ${f1(cc[1] - 14)} A 26 26 0 1 0 ${f1(cc[0] + 24)} ${f1(cc[1] + 6)}" fill="none" stroke="#1d1712" stroke-width="5.5" stroke-linecap="round"/>`;
+    o += box(-210, -110, Z0, Z0 + 26, 34, '#6b4527');
+  }
+  if (T.mat) { const m = flo(-120, 140, -34, 34, 0.5); o += poly(m, T.mat[0]) + poly(flo(-114, 134, -28, 28, 0.6), T.mat[1], ' fill-opacity=".35"'); }
+  const sp = PR(20, G, 0, yaw); o += `<ellipse cx="${f1(sp[0])}" cy="${f1(sp[1])}" rx="170" ry="${f1(170 * Math.sin((VIEW.pitch || 16) * Math.PI / 180) * 1.4)}" fill="url(#rmLight)"/>`;
+  return o;
+}
 const shadeHex = (h, k) => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 // El sparring sostiene los focos (paos) en los antebrazos, como en el Muay Thai: verticales y juntos para la patada
 // a las costillas, arriba junto a la cabeza para la alta, y colgando sobre el muslo para la baja.
@@ -428,7 +571,7 @@ export function makeRenderer(c, ch, opts, withText = true) {
     if (busy) return res(false); busy = true;
     const vb = camAt(c, t), [mid, mt] = moveAt(c, t), m = (c.local && c.local[mid]) || M[mid];
     const yaw = c.yaw(t), pitch0 = VIEW.pitch; VIEW.pitch = 16;
-    let body; try { body = arena(yaw) + footMark(c, t, m, mt, yaw) + (c.partner === false ? '' : sparring(c, t, yaw, ch, opts)) + renderCoach(stage, m, mt, ch, opts, { yaw: yaw + (c.turn ? c.turn(t) : 0), oz: c.oz ? c.oz(t) : 0, ox: c.ox ? c.ox(t) : 0 }); } finally { VIEW.pitch = pitch0; }
+    let body; try { body = (c.room ? room(yaw, c.room) : arena(yaw)) + footMark(c, t, m, mt, yaw) + (c.partner === false ? '' : sparring(c, t, yaw, ch, opts)) + renderCoach(stage, m, mt, ch, opts, { yaw: yaw + (c.turn ? c.turn(t) : 0), oz: c.oz ? c.oz(t) : 0, ox: c.ox ? c.ox(t) : 0 }); } finally { VIEW.pitch = pitch0; }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${vb.map(v => v.toFixed(2)).join(' ')}" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
     const img = new Image();
     img.onload = () => { x.drawImage(img, 0, 0, W, H); if (withText) overlay(x, c, t, logoImg); busy = false; res(true); };
@@ -438,7 +581,7 @@ export function makeRenderer(c, ch, opts, withText = true) {
 }
 
 // ---------- tutoriales en video (con la voz del coach, unidos en el build) ----------
-export const TUTV = ['patadas', 'guardias', 'pasos', 'golpes'];
+export const TUTV = ['patadas', 'guardias', 'pasos', 'golpes', 'calistenia', 'yoga', 'karate'];
 // tutorial del día: rota uno por día (fecha local)
 const dayN = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / 864e5); };
 export const tutOfDay = (ok = TUTV) => { const L = TUTV.filter(id => ok.includes(id)); return L.length ? L[dayN() % L.length] : null; };

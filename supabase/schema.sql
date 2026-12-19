@@ -169,11 +169,13 @@ create policy "mt borrar video" on storage.objects for delete to authenticated u
 -- Comentarios en los tutoriales fijados del coach (no son videos de usuarios: se identifican por el id del tutorial)
 create table if not exists public.tut_comments (
   id uuid primary key default gen_random_uuid(),
-  tut text not null check (tut in ('patadas', 'guardias', 'pasos', 'golpes')),
+  tut text not null,
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   body text not null check (char_length(body) between 1 and 300),
   created_at timestamptz not null default now()
 );
+alter table public.tut_comments drop constraint if exists tut_comments_tut_check;
+alter table public.tut_comments add constraint tut_comments_tut_check check (tut ~ '^[a-z]{3,20}$');
 create index if not exists tut_comments_tut on public.tut_comments (tut, created_at);
 alter table public.tut_comments enable row level security;
 drop policy if exists "ver comentarios de tutoriales" on public.tut_comments;

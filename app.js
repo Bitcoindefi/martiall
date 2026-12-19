@@ -85,7 +85,7 @@ function route() {
   document.querySelectorAll('.tabbar a').forEach(x => x.setAttribute('aria-current', (x.dataset.tab === a || (a === 'd' && x.dataset.tab === 'inicio') || (a === 't' && x.dataset.tab === 'tecnicas')) ? 'page' : 'false'));
   document.body.classList.toggle('has-planbar', a === 'armar');
   // punto rojo de novedad en Técnicas y Comunidad hasta que se visitan
-  [['tecnicas', 'mt-new-tec1'], ['comunidad', 'mt-new-com1']].forEach(([t, k]) => { if (a === t) lsSet(k); const el = document.querySelector(`.tabbar a[data-tab="${t}"]`); if (el) el.classList.toggle('hasnew', !lsGet(k)); });
+  [['tecnicas', 'mt-new-tec2'], ['comunidad', 'mt-new-com2']].forEach(([t, k]) => { if (a === t) lsSet(k); const el = document.querySelector(`.tabbar a[data-tab="${t}"]`); if (el) el.classList.toggle('hasnew', !lsGet(k)); });
   if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'clase' && CLASES[b]) clase(view, b, { ch: DB.set.ch, opts: coachOpts(M[CLASES[b].tech], CLASES[b].disc), publish: SB && SB.url ? (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) : null }); else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
   window.scrollTo(0, 0);
 }
@@ -167,11 +167,11 @@ let tileIO = null;
 
 // novedad: la primera vez, un cartel con un tutorial en video y un botón para verlos
 async function news() {
-  if (lsGet('mt-news-tut1') || location.hash.replace('#', '') !== 'inicio' && location.hash !== '' || !$('#play').hidden || !$('#res').hidden || document.getElementById('news')) return;
+  if (lsGet('mt-news-tut2') || location.hash.replace('#', '') !== 'inicio' && location.hash !== '' || !$('#play').hidden || !$('#res').hidden || document.getElementById('news')) return;
   const ok = await tutVideos(), id = tutOfDay(ok); if (!id) return;
-  lsSet('mt-news-tut1');
+  lsSet('mt-news-tut2');
   const el = document.createElement('div'); el.id = 'news'; el.className = 'news'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'newsT');
-  el.innerHTML = `<div class="newsIn"><span class="kick">Nuevo en Martiall</span><h2 id="newsT">Tutoriales con el coach</h2><p>Patadas, golpes, guardias y desplazamientos, explicados con su voz. Miralos y después practicalos frente a la cámara.</p><video src="videos/${id}.mp4" poster="videos/${id}.jpg" muted autoplay loop playsinline></video><div class="row"><button class="btn" id="newsGo">Ver tutoriales</button><button id="newsNo">Ahora no</button></div></div>`;
+  el.innerHTML = `<div class="newsIn"><span class="kick">Nuevo en Martiall</span><h2 id="newsT">Tutoriales con el coach</h2><p>Muay Thai, boxeo, karate, yoga y calistenia, explicados con su voz. Miralos y después practicalos frente a la cámara.</p><video src="videos/${id}.mp4" poster="videos/${id}.jpg" muted autoplay loop playsinline></video><div class="row"><button class="btn" id="newsGo">Ver tutoriales</button><button id="newsNo">Ahora no</button></div></div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
   const close = () => { el.remove(); document.body.style.overflow = ''; };
   el.querySelector('#newsNo').onclick = close; el.onclick = e => { if (e.target === el) close(); };
