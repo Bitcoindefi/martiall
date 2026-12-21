@@ -35,7 +35,9 @@ export function joints(p, root = [0, 0]) {
     return r3 ? [P1, z1, P2, z2, [P2[0] + r3[0], P2[1] + r3[1]], z2 + r3[2]] : [P1, z1, P2, z2];
   };
   const arm = (a, s, ab) => { const zs = s * HW.sh, [e, ze, w, zw] = chain(sh, zs, sc(dv(a[0]), LEN.ua * (a[2] ?? 1)), sc(dv(a[1]), LEN.fa * (a[3] ?? 1)), null, ab, s); return { e, w, fa: a[1], ze, zw, zs }; };
-  const leg = (l, s, ab) => { const zh = s * HW.hip, [k, zk, a, za, to, zt] = chain(root, zh, sc(dv(l[0]), LEN.th), sc(dv(l[1]), LEN.sh), sc(dv(l[2] ?? 0), LEN.ft), ab, s); return { k, a, to, zk, za, zt, zh }; };
+  // La rodilla solo flexiona hacia adelante: si la pose pide la tibia "detrás" del muslo (hiperextensión), se espeja a una flexión leve.
+  const knee = l => { const d = ((l[1] - l[0] + 540) % 360) - 180; return d >= 0 || d < -45 ? l[1] : l[0] + 2 + Math.min(-d, 20) * 0.6; };
+  const leg = (l, s, ab) => { const zh = s * HW.hip, [k, zk, a, za, to, zt] = chain(root, zh, sc(dv(l[0]), LEN.th), sc(dv(knee(l)), LEN.sh), sc(dv(l[2] ?? 0), LEN.ft), ab, s); return { k, a, to, zk, za, zt, zh }; };
   return { hip: root, sh, neck, hc, t: p.t, h: p.h, aN: arm(p.aN, 1, AB.aN), aF: arm(p.aF, -1, AB.aF), lN: leg(p.lN, 1, AB.lN), lF: leg(p.lF, -1, AB.lF) };
 }
 const pt = (J, X) => ({ N: J.lN.a, F: J.lF.a, WN: J.aN.w, WF: J.aF.w })[X];

@@ -436,7 +436,7 @@ for (const [id, K, hit] of [['podsechka', PSK, 3], ['backtrip', BTK, 4], ['doubl
 // MMA: más baja y abierta, rodillas flexionadas, manos adelante y abiertas para frenar golpes y derribos.
 const MTG = { t: -92, h: -89, aF: [18, -86], aN: [26, -98], lF: [70, 90, 30], lN: [98, 95, 8], ab: { lF: 7, lN: 7 } };
 const BXG = { t: -87, h: -80, aF: [40, -66], aN: [52, -104], lF: [66, 98, 12], lN: [114, 100, 24], ab: { lF: -2, lN: -2 } };
-const MMG = { t: -78, h: -80, aF: [2, -36], aN: [22, -62], lF: [52, 106, 0], lN: [128, 92, 12], ab: { lF: 12, lN: 12 } };
+const MMG = { t: -78, h: -80, aF: [2, -36], aN: [22, -62], lF: [52, 106, 0], lN: [114, 128, 12], ab: { lF: 12, lN: 12 } };
 const swapSide = p => { const o = { ...p, aN: p.aF, aF: p.aN, lN: p.lF, lF: p.lN }; if (p.ab) o.ab = { aN: p.ab.aF, aF: p.ab.aN, lN: p.ab.lF, lF: p.ab.lN }; return o; };
 const SWG = swapSide(BXG);
 export const STANCES = { GUARD, MTG, BXG, MMG, SWG, swapSide };
