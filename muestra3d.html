@@ -21,6 +21,20 @@
   #load { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; opacity: .8; }
   small.cred { display: block; margin-top: 8px; font-size: 11px; opacity: .6; }
   a { color: #f5b82e; }
+  body.film header, body.film nav { display: none; }
+  .fx { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+  #fade { background: #17151c; }
+  #cap { inset: auto 0 0 0; padding: 0 22px 64px; background: linear-gradient(#17151c00, #17151ccc 45%); padding-top: 70px; }
+  #cap .tag { display: inline-block; background: #f5b82e; color: #17151c; font: 700 13px/1 Barlow, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 6px 9px; border-radius: 99px; }
+  #capH { display: block; font: 400 44px/1 Anton, Impact, sans-serif; letter-spacing: .02em; margin: 10px 0 6px; }
+  #capS { display: block; font: 600 19px/1.25 Barlow, system-ui, sans-serif; opacity: .95; }
+  #titlec { display: grid; place-content: center; text-align: center; background: radial-gradient(#17151c99, #17151cf2 75%); }
+  #titlec b { font: 400 64px/0.95 Anton, Impact, sans-serif; letter-spacing: .02em; } #titlec b i { font-style: normal; color: #f5b82e; }
+  #titlec span { font: 600 19px/1.3 Barlow, sans-serif; margin-top: 12px; opacity: .92; }
+  #endc { display: grid; place-content: center; text-align: center; gap: 12px; background: radial-gradient(#17151cb3, #17151cf5 70%); }
+  #endc .band { background: #d9302a; padding: 10px 22px; font: 400 54px/1 Anton, Impact, sans-serif; letter-spacing: .06em; transform: rotate(-2deg); }
+  #endc .cta { justify-self: center; background: #f5b82e; color: #17151c; font: 700 18px/1 Barlow, sans-serif; padding: 12px 18px; border-radius: 99px; }
+  #endc small { font: 500 12px/1.35 Barlow, sans-serif; opacity: .7; max-width: 300px; justify-self: center; }
 </style>
 </head>
 <body>
@@ -30,8 +44,14 @@
 <nav>
   <p id="now"></p>
   <div class="row" id="btns"></div>
-  <small class="cred">Coach de Martiall sobre el personaje "Superhero" y los movimientos libres (CC0) de Quaternius. Guantes: "Boxing Glove" de Incg5764 (CC-BY 4.0). <a href="./#inicio">Volver a Martiall</a></small>
+  <p style="margin:10px 2px 6px;font:700 11px/1 Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f5b82e">Mocap real · sesiones grabadas</p>
+  <div class="row" id="mbtns"></div>
+  <small class="cred">Coach de Martiall sobre el personaje "Superhero" y los movimientos libres (CC0) de Quaternius. Guantes: "Boxing Glove" de Incg5764 (CC-BY 4.0). Mocap real: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), creada con fondos de NSF EIA-0196217. <a href="./#inicio">Volver a Martiall</a></small>
 </nav>
+<div id="titlec" class="fx"><b>MOCAP<br><i>REAL</i></b><span>Boxeo y karate grabados<br>con captura de movimiento</span></div>
+<div id="cap" class="fx"><span class="tag">Mocap real · Martiall</span><span id="capH"></span><span id="capS"></span></div>
+<div id="fade" class="fx"></div>
+<div id="endc" class="fx"><div class="band">MARTIALL</div><div class="cta">Entrená con el coach en la app</div><small>Movimientos: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), NSF EIA-0196217. Personaje: Quaternius (CC0). Guantes: Incg5764 (CC-BY 4.0).</small></div>
 <script type="module">
 import * as T from './3d/three-lite.js';
 
@@ -152,6 +172,9 @@ if (body) {
   shorts.bind(new T.Skeleton(lm.skeleton.bones.map(b => sk.bones[names.indexOf(b.name)]), lm.skeleton.boneInverses.map(m => m.clone())), body.bindMatrix);
 }
 const box = new T.Box3().setFromObject(coach), h = box.max.y - box.min.y; coach.scale.setScalar(1.8 / h); coach.position.y = -box.min.y * (1.8 / h);
+// Pose de reposo de cada hueso (para el mocap)
+coach.updateMatrixWorld(true);
+const REST = new Map(skel.bones.map(b => [b, b.quaternion.clone()])), REST_PEL = bone('pelvis').position.clone();
 const mix = new T.AnimationMixer(coach), clips = {};
 const files = ['fighting-idle', ...MOVES.map(m => m[0]).filter(f => f !== 'hook')];
 await Promise.all(files.map(async f => { const a = await load(`./3d/anim/${f}.glb`); clips[f] = a.animations[0]; }));
@@ -194,6 +217,7 @@ function hookPose(t) {
   aimBone(ua, la, S.clone().addScaledVector(dir, a * ca).addScaledVector(perp, a * sa)); aimBone(la, ha, S.clone().addScaledVector(dir, d));
 }
 function play(id) {
+  if (MC.clip) stopMocap();
   const m = MOVES.find(x => x[0] === id);
   if (id === 'hook') {
     if (cur !== idle) { idle.reset(); idle.play(); cur.crossFadeTo(idle, 0.15, false); cur = idle; }
@@ -219,15 +243,126 @@ now.textContent = 'Elegí un movimiento.';
 let demo = 0, demoOn = true; btns.addEventListener('click', () => { demoOn = false; }, { once: true });
 setInterval(() => { if (demoOn && !busy) play(MOVES[demo++ % MOVES.length][0]); }, 2600);
 window.__play = play;
+// ---------- Mocap real: sesiones de la base CMU (mocap.cs.cmu.edu) llevadas al esqueleto del coach ----------
+// Cadera y pecho copian la orientación completa; brazos y piernas siguen la dirección de cada segmento y el plano
+// en que se doblan el codo y la rodilla; antebrazo, pierna, pie, cuello y cabeza apuntan al siguiente punto.
+const MOCAP = [
+  ['144_20', 'Combinación de golpes', 'Sombra de boxeo grabada con captura de movimiento.'],
+  ['135_09', 'Oi-zuki', 'Golpe recto de karate avanzando.'],
+  ['135_04', 'Mae-geri', 'Patada frontal de karate.'],
+  ['135_07', 'Mawashi-geri', 'Patada circular de karate.'],
+  ['135_11', 'Yoko-geri', 'Patada lateral de karate.'],
+  ['135_05', 'Gedan-barai', 'Bloqueo bajo de karate.'],
+];
+const MC = { clip: null, t: 0, cache: {} };
+const V = (a, i, j) => new T.Vector3(a[j * 3], a[j * 3 + 1], a[j * 3 + 2]);
+let RESTW = null;
+function restInfo() {
+  skel.bones.forEach(b => b.quaternion.copy(REST.get(b))); bone('pelvis').position.copy(REST_PEL); coach.updateMatrixWorld(true);
+  const q = b => b.getWorldQuaternion(new T.Quaternion()), d = (a, b) => wpos(bone(b)).sub(wpos(bone(a))).normalize();
+  const F = new T.Vector3(0, 0, 1).applyQuaternion(coach.quaternion).setY(0).normalize();
+  RESTW = { F, q: new Map(skel.bones.map(b => [b.name, q(b)])),
+    pel: [d('pelvis', 'spine_01'), d('thigh_r', 'thigh_l')], chest: [d('spine_03', 'neck_01'), d('upperarm_r', 'upperarm_l')],
+    legLen: wpos(bone('thigh_l')).distanceTo(wpos(bone('calf_l'))) + wpos(bone('calf_l')).distanceTo(wpos(bone('foot_l'))), ballY: wpos(bone('ball_l')).y };
+  for (const s of ['l', 'r']) { RESTW['arm' + s] = d('upperarm_' + s, 'lowerarm_' + s); RESTW['leg' + s] = d('thigh_' + s, 'calf_' + s); }
+}
+const frameQ = (p, s) => { p = p.clone().normalize(); s = s.clone().sub(p.clone().multiplyScalar(s.dot(p))).normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(p, s, new T.Vector3().crossVectors(p, s))); };
+function setWorld(b, qw) { const pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert(); b.quaternion.copy(pq.multiply(qw)); b.updateMatrixWorld(true); }
+function orient(name, pr, sr, pt, st) { // rota el hueso para que su marco de reposo (pr, sr) coincida con el del mocap (pt, st)
+  const R = frameQ(pt, st).multiply(frameQ(pr, sr).invert()); setWorld(bone(name), R.multiply(RESTW.q.get(name).clone()));
+}
+function aimDir(name, childName, dir) { const b = bone(name); b.updateMatrixWorld(true); const from = wpos(bone(childName)).sub(wpos(b)).normalize();
+  setWorld(b, new T.Quaternion().setFromUnitVectors(from, dir.clone().normalize()).multiply(b.getWorldQuaternion(new T.Quaternion()))); }
+async function loadMocap(id) {
+  if (MC.cache[id]) return MC.cache[id];
+  const js = await (await fetch(`./3d/mocap/${id}.json`)).json(), J = js.joints, ix = n => J.indexOf(n), fr = js.frames;
+  const p0 = fr[0], side0 = V(p0, 0, ix('LeftUpLeg')).sub(V(p0, 0, ix('RightUpLeg'))).setY(0).normalize(), fwd0 = new T.Vector3().crossVectors(side0, UP);
+  if (!RESTW) restInfo();
+  const yaw = new T.Quaternion().setFromUnitVectors(fwd0, RESTW.F), org = V(p0, 0, ix('Hips')).setY(0);
+  let g = 1e9; for (const f of fr) for (const n of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) g = Math.min(g, f[ix(n) * 3 + 1]);
+  const L = n => V(p0, 0, ix(n)), mlen = L('LeftUpLeg').distanceTo(L('LeftLeg')) + L('LeftLeg').distanceTo(L('LeftFoot')), sc = RESTW.legLen / mlen;
+  const P = fr.map(f => J.map((_, j) => { const v = V(f, 0, j); v.y -= g; v.x -= org.x; v.z -= org.z; return v.applyQuaternion(yaw).multiplyScalar(sc); }));
+  return (MC.cache[id] = { P, ix, dur: (fr.length - 1) / js.fps, fps: js.fps });
+}
+function mocapPose(clip, t) {
+  if (!RESTW) restInfo();
+  const fi = Math.min(clip.P.length - 1.001, Math.max(0, t * clip.fps)), i0 = Math.floor(fi), w = fi - i0, ix = clip.ix;
+  const at = n => clip.P[i0][ix(n)].clone().lerp(clip.P[i0 + 1][ix(n)], w), dv = (a, b) => at(b).sub(at(a));
+  skel.bones.forEach(b => b.quaternion.copy(REST.get(b))); coach.updateMatrixWorld(true);
+  const hips = at('Hips'), pel = bone('pelvis'); hips.y += RESTW.ballY * 0.6; if (clip.off) hips.add(clip.off);
+  pel.position.copy(pel.parent.worldToLocal(hips)); pel.updateMatrixWorld(true);
+  orient('pelvis', RESTW.pel[0], RESTW.pel[1], dv('Hips', 'LowerBack').add(dv('Hips', 'Spine1')), dv('RightUpLeg', 'LeftUpLeg'));
+  aimDir('spine_01', 'spine_02', dv('LowerBack', 'Spine1')); aimDir('spine_02', 'spine_03', dv('LowerBack', 'Spine1'));
+  orient('spine_03', RESTW.chest[0], RESTW.chest[1], dv('Spine1', 'Neck1'), dv('RightArm', 'LeftArm'));
+  aimDir('neck_01', 'head', dv('Neck1', 'Head'));
+  const chestF = new T.Vector3().crossVectors(dv('RightArm', 'LeftArm'), UP).normalize(), pelF = new T.Vector3().crossVectors(dv('RightUpLeg', 'LeftUpLeg'), UP).normalize();
+  for (const [s, S] of [['l', 'Left'], ['r', 'Right']]) {
+    const up = dv(S + 'Arm', S + 'ForeArm'), lo = dv(S + 'ForeArm', S + 'Hand');
+    let bend = lo.clone().sub(up.clone().normalize().multiplyScalar(lo.dot(up.clone().normalize()))); const k = Math.min(1, bend.length() / (lo.length() * 0.35 + 1e-6));
+    bend.normalize().multiplyScalar(k).add(chestF.clone().multiplyScalar(1 - k));
+    orient('upperarm_' + s, RESTW['arm' + s], RESTW.F, up, bend); aimDir('lowerarm_' + s, 'hand_' + s, lo);
+    const th = dv(S + 'UpLeg', S + 'Leg'), sh = dv(S + 'Leg', S + 'Foot');
+    let kb = sh.clone().sub(th.clone().normalize().multiplyScalar(sh.dot(th.clone().normalize()))); const kk = Math.min(1, kb.length() / (sh.length() * 0.3 + 1e-6));
+    kb.normalize().multiplyScalar(kk).add(pelF.clone().multiplyScalar(-(1 - kk)));
+    orient('thigh_' + s, RESTW['leg' + s], RESTW.F.clone().negate(), th, kb); aimDir('calf_' + s, 'foot_' + s, sh); aimDir('foot_' + s, 'ball_' + s, dv(S + 'Foot', S + 'ToeBase'));
+  }
+}
+async function playMocap(id) {
+  const m = MOCAP.find(x => x[0] === id); HOOK.t = -1; MC.clip = await loadMocap(id); MC.t = 0; MC.id = id; busy = id;
+  now.textContent = `${m[1]}: ${m[2]} (mocap real, CMU)`;
+  document.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+}
+function stopMocap() { MC.clip = null; skel.bones.forEach(b => b.quaternion.copy(REST.get(b))); bone('pelvis').position.copy(REST_PEL); idle.reset(); idle.play(); cur = idle; busy = null; document.querySelectorAll('button').forEach(b => b.classList.remove('on')); }
+const mbtns = document.getElementById('mbtns');
+mbtns.innerHTML = MOCAP.map(m => `<button data-id="${m[0]}">${m[1]}</button>`).join('');
+mbtns.onclick = e => { const b = e.target.closest('button'); if (b) { demoOn = false; playMocap(b.dataset.id); } };
+window.__mocapAt = async (id, t) => { R.setAnimationLoop(null); const c = await loadMocap(id); mocapPose(c, t); coach.updateMatrixWorld(true); const hp = wpos(bone('pelvis')); ctl.target.set(hp.x, 0.95, hp.z); ctl.update(); R.render(S, cam); return c.dur; };
+
 
 const clock = new T.Clock();
 function size() { const w = innerWidth, hh = innerHeight; R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
-R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); mix.update(dt);
+R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05);
+  if (MC.clip) { MC.t += dt; if (MC.t > MC.clip.dur) stopMocap(); else { mocapPose(MC.clip, MC.t); const hp = wpos(bone('pelvis')); ctl.target.lerp(new T.Vector3(hp.x, 0.95, hp.z), 0.08); } } else mix.update(dt);
   if (HOOK.t >= 0) { HOOK.t += dt; if (HOOK.t > HOOK.dur) { HOOK.t = -1; HOOK.base = null; busy = null; btns.querySelectorAll('button').forEach(b => b.classList.remove('on')); } else hookPose(HOOK.t); }
   ctl.update(); R.render(S, cam); });
 window.__hookAt = t => { R.setAnimationLoop(null); mix.update(0); hookPose(t === 0 ? 0 : t); coach.updateMatrixWorld(true); R.render(S, cam); const F = new T.Vector3(0,0,1).applyQuaternion(coach.quaternion), pel = wpos(bone('pelvis')); return ['l','r'].map(s => s + ' hand ' + wpos(bone('hand_'+s)).sub(pel).dot(F).toFixed(3) + ' sh ' + wpos(bone('upperarm_'+s)).sub(pel).dot(F).toFixed(3) + ' foot ' + wpos(bone('foot_'+s)).sub(pel).dot(F).toFixed(3) + ' hy ' + wpos(bone('hand_'+s)).y.toFixed(2) + ' shy ' + wpos(bone('upperarm_'+s)).y.toFixed(2)).join(' | '); };
 window.__side = a => { window.__cam0 = window.__cam0 || cam.position.clone(); cam.position.copy(__cam0); const v = cam.position.clone().sub(ctl.target); v.applyAxisAngle(new T.Vector3(0,1,0), a); cam.position.copy(ctl.target).add(v); cam.lookAt(ctl.target); };
+
+// ---------- Modo película (?film): recorre sesiones de mocap con cámara y textos, cuadro a cuadro ----------
+const FILM = [
+  { id: '144_20', a: 0.4, b: 11.6, cam: [-0.35, 0.25], h: 'Sombra de boxeo', s: 'Guardia alta, golpes cortos y agaches para esquivar' },
+  { id: '135_09', a: 5.0, b: 11.6, cam: [1.2, 1.45], h: 'Oi-zuki', s: 'Golpe recto de karate, avanzando con cada paso' },
+  { id: '135_04', a: 1.9, b: 7.6, cam: [1.25, 1.05], h: 'Mae-geri', s: 'Rodilla arriba, la pierna se extiende y vuelve' },
+  { id: '135_07', a: 2.6, b: 7.4, cam: [-0.75, -0.35], h: 'Mawashi-geri', s: 'Giro sobre el pie de apoyo y la cadera entra' },
+  { id: '135_11', a: 1.7, b: 8.2, cam: [0.15, -0.35], h: 'Yoko-geri', s: 'De perfil, el talón empuja hacia el costado' },
+];
+let FT = 0; const T0 = 2.2, TEND = 4.2; FILM.forEach(f => { f.t0 = T0 + FT; FT += f.b - f.a; f.t1 = T0 + FT; });
+const FILM_DUR = T0 + FT + TEND;
+window.__filmInit = async () => {
+  document.body.classList.add('film'); R.setAnimationLoop(null); ctl.autoRotate = false; ring.scale.set(1.6, 1, 1.6);   // ring más grande: las katas recorren varios metros
+  for (const f of FILM) { const c = await loadMocap(f.id); const n0 = Math.floor(f.a * c.fps), n1 = Math.floor(f.b * c.fps), ix = c.ix('Hips');
+    const m = new T.Vector3(); for (let i = n0; i <= n1; i++) m.add(c.P[i][ix]); m.divideScalar(n1 - n0 + 1); f.off = new T.Vector3(-m.x, 0, -m.z); }
+  return FILM_DUR;
+};
+const capH = document.getElementById('capH'), capS = document.getElementById('capS'), fade = document.getElementById('fade'), endc = document.getElementById('endc'), title = document.getElementById('titlec');
+window.__filmAt = t => {
+  let f = FILM.find(x => t < x.t1) || FILM[FILM.length - 1], lt;
+  if (t < T0) { f = FILM[0]; lt = f.a; } else lt = f.a + Math.min(t, f.t1) - f.t0;
+  const c = MC.cache[f.id]; c.off = f.off; mocapPose(c, lt); coach.updateMatrixWorld(true);
+  const u = Math.max(0, Math.min(1, (t - f.t0) / (f.t1 - f.t0))), ang = f.cam[0] + (f.cam[1] - f.cam[0]) * u, hp = wpos(bone('pelvis'));
+  const rad = t > FILM_DUR - TEND ? 3.4 : 3.1; if (cam.fov !== 48) { cam.fov = 48; cam.updateProjectionMatrix(); }
+  let rr = rad; while (rr > 1.9 && Math.max(Math.abs(hp.x + Math.sin(ang) * rr), Math.abs(hp.z + Math.cos(ang) * rr)) > 4.75) rr -= 0.05;   // la cámara no sale del ring
+  cam.position.set(hp.x + Math.sin(ang) * rr, 1.3, hp.z + Math.cos(ang) * rr); cam.lookAt(hp.x, 0.72, hp.z);
+  const edge = Math.min(Math.abs(t - f.t0), Math.abs(f.t1 - t));
+  fade.style.opacity = t < T0 ? 0 : t > FILM_DUR - TEND ? 0 : Math.max(0, 1 - edge / 0.22).toFixed(3);
+  const inSeg = t >= f.t0 && t <= f.t1 && t < FILM_DUR - TEND;
+  capH.textContent = inSeg ? f.h : ''; capS.textContent = inSeg ? f.s : '';
+  document.getElementById('cap').style.opacity = inSeg ? Math.min(1, (t - f.t0) / 0.4, (f.t1 - t) / 0.3) : 0;
+  title.style.opacity = t < T0 ? Math.min(1, t / 0.3, (T0 - t) / 0.35) : 0;
+  endc.style.opacity = t > FILM_DUR - TEND ? Math.min(1, (t - (FILM_DUR - TEND)) / 0.5) : 0;
+  R.render(S, cam);
+};
 window.__ready = true;
 </script>
 </body>
