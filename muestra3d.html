@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Martiall · Muestra 3D</title>
+<meta name="theme-color" content="#17151c">
+<style>
+  html, body { margin: 0; height: 100%; background: #17151c; color: #fff; font-family: Barlow, system-ui, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  header { position: fixed; top: 0; left: 0; right: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 10px; background: linear-gradient(#17151ce6, #17151c00); pointer-events: none; }
+  header b { display: block; font: 400 26px/1.05 Anton, Impact, sans-serif; letter-spacing: .02em; }
+  header span { font-size: 14px; opacity: .85; }
+  .kick { display: inline-block; background: #f5b82e; color: #17151c; font: 700 11px/1 Barlow, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 99px; margin-bottom: 6px; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(#17151c00, #17151cf0 35%); }
+  .row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  button { flex: 0 0 auto; border: 1.5px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; border-radius: 99px; padding: 11px 15px; font: 600 15px/1 Barlow, system-ui, sans-serif; }
+  button.on { background: #d9302a; border-color: #d9302a; }
+  #now { margin: 0 2px 8px; font-size: 14px; opacity: .9; min-height: 18px; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; opacity: .8; }
+  small.cred { display: block; margin-top: 8px; font-size: 11px; opacity: .6; }
+  a { color: #f5b82e; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">Cargando el coach 3D…</div>
+<header><span class="kick">Muestra · 3D real</span><b>El coach en 3D</b><span>Arrastrá para girar la cámara, pellizcá para acercar.</span></header>
+<nav>
+  <p id="now"></p>
+  <div class="row" id="btns"></div>
+  <small class="cred">Personaje y movimientos libres (CC0) de Quaternius, vía Mesh2Motion. <a href="./#inicio">Volver a Martiall</a></small>
+</nav>
+<script type="module">
+import * as T from './3d/three-lite.js';
+
+// Movimientos (animaciones CC0 del mismo esqueleto que el personaje)
+const MOVES = [
+  ['punch-jab', 'Jab', 'La mano de adelante sale recta y vuelve a la guardia.'],
+  ['punch-cross', 'Directo', 'La mano de atrás, con el giro de cadera y del pie.'],
+  ['melee-hook', 'Gancho', 'Codo a la altura del hombro, golpe corto de costado.'],
+  ['kick-front', 'Patada frontal', 'Rodilla arriba y extensión hacia adelante.'],
+  ['kick-roundhouse', 'Patada circular', 'Giro sobre el pie de apoyo y la cadera adentro.'],
+  ['kick-side', 'Patada lateral', 'De perfil, el talón empuja hacia el costado.'],
+];
+
+const cv = document.getElementById('c');
+const R = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+const S = new T.Scene(); S.background = new T.Color('#1d1820'); S.fog = new T.Fog('#1d1820', 9, 22);
+const cam = new T.PerspectiveCamera(38, 1, 0.1, 60); cam.position.set(2.6, 1.7, 4.2);
+const ctl = new T.OrbitControls(cam, cv); ctl.target.set(0, 0.95, 0); ctl.enableDamping = true; ctl.minDistance = 2; ctl.maxDistance = 9; ctl.maxPolarAngle = Math.PI * 0.52;
+ctl.autoRotate = true; ctl.autoRotateSpeed = 0.7; cv.addEventListener('pointerdown', () => { ctl.autoRotate = false; });
+
+// Luz: llave cálida desde arriba, relleno frío y contraluz
+S.add(new T.HemisphereLight('#ffe9d2', '#2a2340', 0.9));
+const key = new T.DirectionalLight('#fff1dc', 2.4); key.position.set(3, 6, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 20 }); S.add(key);
+const rim = new T.DirectionalLight('#9fc2ff', 1.2); rim.position.set(-4, 3, -4); S.add(rim);
+
+// Ring: lona azul, postes con protectores y tres cuerdas por lado
+const ring = new T.Group(); S.add(ring);
+const W = 3.2, mat = new T.Mesh(new T.BoxGeometry(W * 2, 0.12, W * 2), new T.MeshStandardMaterial({ color: '#2d4fb0', roughness: 0.9 }));
+mat.position.y = -0.06; mat.receiveShadow = true; ring.add(mat);
+const apron = new T.Mesh(new T.BoxGeometry(W * 2 + 0.4, 0.5, W * 2 + 0.4), new T.MeshStandardMaterial({ color: '#c8211b', roughness: 0.8 })); apron.position.y = -0.37; ring.add(apron);
+const logo = new T.Mesh(new T.CircleGeometry(0.9, 6), new T.MeshStandardMaterial({ color: '#3b61c8', roughness: 0.9 })); logo.rotation.x = -Math.PI / 2; logo.position.y = 0.002; logo.receiveShadow = true; ring.add(logo);
+const corners = [[-W, -W, '#d9302a'], [W, -W, '#ffffff'], [W, W, '#2d58d6'], [-W, W, '#ffffff']];
+for (const [x, z, col] of corners) {
+  const post = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 1.5, 10), new T.MeshStandardMaterial({ color: '#d9d9de', metalness: 0.6, roughness: 0.35 })); post.position.set(x, 0.75, z); post.castShadow = true; ring.add(post);
+  const pad = new T.Mesh(new T.BoxGeometry(0.2, 0.9, 0.2), new T.MeshStandardMaterial({ color: col, roughness: 0.6 })); pad.position.set(x, 0.85, z); ring.add(pad);
+}
+const ropeCol = ['#d9302a', '#ffffff', '#2d58d6'];
+[0.5, 0.85, 1.2].forEach((h, i) => {
+  for (let k = 0; k < 4; k++) {
+    const [x0, z0] = corners[k], [x1, z1] = corners[(k + 1) % 4], len = Math.hypot(x1 - x0, z1 - z0);
+    const r = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, len, 8), new T.MeshStandardMaterial({ color: ropeCol[i], roughness: 0.5 }));
+    r.position.set((x0 + x1) / 2, h, (z0 + z1) / 2); r.rotation.z = Math.PI / 2; r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); r.castShadow = true; ring.add(r);
+  }
+});
+const floor = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ color: '#16131a', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; S.add(floor);
+
+// Personaje y movimientos
+const L = new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder), load = u => new Promise((ok, ko) => L.load(u, ok, undefined, ko));
+const g = await load('./3d/coach.glb'), coach = g.scene; S.add(coach);
+coach.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) { o.material = o.material.clone(); o.material.color = new T.Color('#e3c4ae'); o.material.roughness = 0.75; o.material.metalness = 0; } } });
+const box = new T.Box3().setFromObject(coach), h = box.max.y - box.min.y; coach.scale.setScalar(1.8 / h); coach.position.y = -box.min.y * (1.8 / h);
+const mix = new T.AnimationMixer(coach), clips = {};
+const files = ['fighting-idle', ...MOVES.map(m => m[0])];
+await Promise.all(files.map(async f => { const a = await load(`./3d/anim/${f}.glb`); clips[f] = a.animations[0]; }));
+document.getElementById('load').remove();
+const idle = mix.clipAction(clips['fighting-idle']); idle.play();
+let cur = idle, busy = null;
+const now = document.getElementById('now'), btns = document.getElementById('btns');
+function play(id) {
+  const m = MOVES.find(x => x[0] === id), a = mix.clipAction(clips[id]);
+  a.reset(); a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.enabled = true;
+  cur.crossFadeTo(a, 0.18, false); a.play(); cur = a; busy = id;
+  now.textContent = `${m[1]}: ${m[2]}`;
+  btns.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+}
+mix.addEventListener('finished', e => {
+  if (e.action !== cur) return;
+  idle.reset(); idle.play(); cur.crossFadeTo(idle, 0.25, false); cur = idle; busy = null;
+  btns.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+});
+btns.innerHTML = MOVES.map(m => `<button data-id="${m[0]}">${m[1]}</button>`).join('');
+btns.onclick = e => { const b = e.target.closest('button'); if (b) play(b.dataset.id); };
+now.textContent = 'Elegí un movimiento.';
+// demo automática hasta que la persona toque algo
+let demo = 0, demoOn = true; btns.addEventListener('click', () => { demoOn = false; }, { once: true });
+setInterval(() => { if (demoOn && !busy) play(MOVES[demo++ % MOVES.length][0]); }, 2600);
+window.__play = play;
+
+const clock = new T.Clock();
+function size() { const w = innerWidth, hh = innerHeight; R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+R.setAnimationLoop(() => { mix.update(Math.min(clock.getDelta(), 0.05)); ctl.update(); R.render(S, cam); });
+window.__ready = true;
+</script>
+</body>
+</html>
