@@ -8,7 +8,7 @@ const sc = (a, k) => [a[0] * k, a[1] * k];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const LIGHT = [0.55, -0.83];
 // Cámara 2.5D: giro (yaw) alrededor del eje vertical. 0 = de costado, ~35 = diagonal, ~70 = casi de frente.
-export const HW = { sh: 13, hip: 8, torso: 12, head: 8.5 };
+export const HW = { sh: 14.5, hip: 7, torso: 12, head: 8.5 };
 // pitch: la cámara mira un poco desde arriba (grados); lo cercano (más profundidad = más cerca, como en el orden de dibujo) baja en pantalla y el piso se ve como un plano. 0 = de perfil puro.
 export const VIEW = { yaw: 35, pitch: 0 };
 const camOf = yaw => { const r = (yaw ?? VIEW.yaw) * RAD, p = (VIEW.pitch || 0) * RAD; return { C: Math.cos(r), S: Math.sin(r), cp: Math.cos(p), sp: Math.sin(p) }; };
@@ -166,9 +166,9 @@ function shade(h, f) { const [r, g, b] = hex2rgb(h); const m = c => Math.round(f
 const tri = h => [shade(h, 1.14), h, shade(h, 0.76)];
 export const CHARS = {
   kai: { n: 'Kai', W: 1.12, skin: '#d29563', hair: '#1b181f', bottom: '#2346c8', band: '#f2b230', glove: '#d6262a', top: null, wrap: '#f3efe6', shoe: '#f4f4f4', tail: 0, knot: 1, abs: 1,
-    w: { ua: [14, 18, 11.5], fa: [12, 14, 9], th: [21, 25, 15], sh: [14.5, 18, 9], neck: 13 } },
+    w: { ua: [14, 18, 11.5], fa: [12, 14, 9], th: [18, 21, 13.5], sh: [13, 16, 8.5], neck: 13 } },
   nia: { n: 'Nia', W: 0.92, skin: '#93603d', hair: '#231a20', bottom: '#26242b', band: '#7a3fd0', glove: '#10a3a0', top: '#7a3fd0', wrap: '#10a3a0', shoe: '#f4f4f4', tail: 1, knot: 0,
-    w: { ua: [10.5, 13, 8.5], fa: [9, 10.5, 7], th: [18, 22, 13], sh: [12, 15.5, 8], neck: 10 } }
+    w: { ua: [10.5, 13, 8.5], fa: [9, 10.5, 7], th: [16, 19, 12], sh: [11.5, 14, 7.5], neck: 10 } }
 };
 function palette(c, far, o = {}) {
   const s = h => far ? shade(h, 0.8) : h;
@@ -269,7 +269,7 @@ export function figure(J, ch, opt = {}) {
     tube(out, h3, k3, pt ? wide(w.th, 4) : w.th, pt || pal.skin, 0.36); tube(out, k3, a3, pt ? wide(w.sh, 4) : w.sh, pt || pal.skin, 0.28);
     if (!pt) { const v = sub(a, k), L = Math.hypot(v[0], v[1]) || 1, uu = [v[0] / L, v[1] / L], nn = [-uu[1], uu[0]], kc = ad(k, sc(uu, 2.5)); out.push([[ad(kc, sc(nn, 4)), ad(kc, sc(uu, -4)), ad(kc, sc(nn, -4)), ad(kc, sc(uu, 4.5))], tones(pal.skin)[1]]); }
     foot(out, a, to, fit === 'tac' ? pal.boot : opt.shoes || opt.shoeCol ? pal.shoe : pal.skin);
-    if (!pt) { const m3 = h3.map((v, i) => v + (k3[i] - v) * 0.5); tube(out, h3, m3, [w.th[0] + 7, w.th[1] + 8, w.th[1] + 6], pal.bottom, 0.5); }
+    if (!pt) { const m3 = h3.map((v, i) => v + (k3[i] - v) * 0.5); tube(out, h3, m3, [w.th[0] + 4.5, w.th[1] + 5.5, w.th[1] + 4], pal.bottom, 0.5); }
   });
   // prisma: un perfil del plano lateral extruido en profundidad; caras visibles + tapa cercana
   const prism = (out, pts, hw, colOf, cap) => {
@@ -290,7 +290,7 @@ export function figure(J, ch, opt = {}) {
     // Torso 3D: anillos de 12 lados de la cadera al cuello, con forma en V (cintura angosta, pecho y espalda anchos).
     // Cada cara se ilumina según hacia dónde mira, así de frente se ven pecho, esternón y abdomen, no una tabla lisa.
     const tu = dv(J.t), tv = [-tu[1], tu[0]], Wd = c.W;
-    const TR = [[-2, 10, 11.5, 10.6], [6, 11, 11.5, 11], [16, 11, 10.5, 10.2], [26, 12.4, 11, 11.4], [36, 15, 12.2, 13.2], [45, 16.6, 13.2, 14.2], [52, 13.4, 13.6, 13.4], [57, 8.6, 11.4, 11.6], [60.5, 3, 6, 7.4]];   // [a, adelante, atrás, medio ancho]
+    const TR = [[-2, 10.4, 11.6, 11.4], [6, 11, 11.6, 11.6], [16, 11.2, 10.8, 11], [26, 12.8, 11.4, 12.6], [36, 15.6, 12.6, 15], [45, 17.2, 13.6, 16.6], [52, 13.8, 14, 15.4], [57, 8.8, 11.6, 12.6], [60.5, 3, 6, 7.6]];   // [a, adelante, atrás, medio ancho]
     const TW3 = (a, b, z) => [J.hip[0] + tu[0] * a + tv[0] * b * Wd, J.hip[1] + tu[1] * a + tv[1] * b * Wd, z * Wd];
     const TK = 12, at = (a, t, o2 = 0) => { let r = 0; while (r < TR.length - 2 && TR[r + 1][0] < a) r++; const A0 = TR[r], A1 = TR[r + 1], k = Math.max(0, Math.min(1, (a - A0[0]) / (A1[0] - A0[0]))), ct = Math.cos(t), bf = (ct >= 0 ? A0[1] + (A1[1] - A0[1]) * k : A0[2] + (A1[2] - A0[2]) * k), hw = A0[3] + (A1[3] - A0[3]) * k; return TW3(a, (bf + o2) * ct, (hw + o2) * Math.sin(t)); };
     const nrmT = (p, q, r) => unit(crs(sub3(q, p), sub3(r, p)));
@@ -320,12 +320,15 @@ export function figure(J, ch, opt = {}) {
       for (const sd of [1, -1]) dec(44, 58, sd * 0.78, sd * 1.25, tones(near.skin)[1], 0.5);                   // sisas: piel bajo el hombro
       dec(52, 57.5, -0.35, 0.35, s4[3], 0.5);                                                                 // escote
     }
+    // short y cinturón: anillos que siguen la cintura del torso (un poco por fuera), no una caja más ancha que el pecho
+    const bc = fit === 'gi' && !opt.giTop ? near.gi : fit === 'tac' ? near.pant : near.bottom, beltC = fit ? '#1d1b20' : near.band[0];
+    const band = (a0, a1, o0, o1, pal) => { const R0 = Array.from({ length: TK }, (_, i2) => at(a0, i2 * 2 * Math.PI / TK, o0)), R1 = Array.from({ length: TK }, (_, i2) => at(a1, i2 * 2 * Math.PI / TK, o1));
+      for (let i2 = 0; i2 < TK; i2++) { const j2 = (i2 + 1) % TK; tf([R0[i2], R1[i2], R1[j2], R0[j2]], nm => shadeOf(nm, pal)); } };
+    const bpal = tones(bc), kpal = tones(tri(beltC));
+    const nF = F.length; band(-4.5, -1, 2.2, 1.6, bpal); band(-1, 5.5, 1.6, 1.2, bpal); const nB = F.length; band(5.5, 9.8, 1.7, 1.7, kpal);
+    for (let q2 = nF; q2 < F.length; q2++) F[q2][0] += q2 >= nB ? 7 : 6;   // por fuera del torso: se dibujan encima
     F.sort((x, y) => x[0] - y[0]).forEach(([, pts, col]) => out.push([pts, col]));
-    // pantalón corto y cinturón alrededor de la cadera
-    const shorts = [[-3, -14], [7, -14], [7, 13], [-3, 12]].map(T), bc = fit === 'gi' && !opt.giTop ? near.gi : fit === 'tac' ? near.pant : near.bottom;
-    prism(out, shorts, zz + 1, (i, mx, my, lit) => bc[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2], (o, hw) => o.push([shorts.map(p => P3(p, hw)), bc[1]]));
-    const belt = [[5, -14], [10, -13.5], [10, 13], [5, 13]].map(T), beltC = fit ? '#1d1b20' : near.band[0];
-    prism(out, belt, zz + 1.6, () => beltC, (o, hw) => { o.push([belt.map(p => P3(p, hw)), beltC]); if (fit === 'gi') o.push([[[8, 12], [-4, 15], [-2, 19], [9, 14]].map(p => P3(T(p), hw)), '#1d1b20']); });
+    if (fit === 'gi') out.push([[[8, 12], [-4, 15], [-2, 19], [9, 14]].map(p => P3(T(p), zz + 1.6)), '#1d1b20']);
   });
   part(depth(J.hc, 0) + 1, out => {
     seg(out, P3(ad(J.neck, sc(dv(J.t), -4)), 0), P3(ad(J.hc, sc(dv(J.h), -7)), 0), [w.neck + 7, w.neck + 1, w.neck - 1], near.skin, 0.3);
