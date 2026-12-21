@@ -126,7 +126,7 @@ const flat = c => new T.MeshStandardMaterial({ color: c, roughness: 0.55, flatSh
 // ---------- Manos y equipo ----------
 // Dedos: cada falange se dobla sobre el eje de los nudillos (índice → meñique). Puño cerrado para golpear,
 // mano abierta para técnicas de canto (shuto). El mocap no trae dedos, así que la mano la pone el coach según la técnica.
-const FING = [];
+const TSG = (new URLSearchParams(location.search).get('tsg') || '-1,1').split(',').map(Number), FING = [], THUMB_OPP = +(new URLSearchParams(location.search).get('opp') ?? -45);
 { const q = b => b.getWorldQuaternion(new T.Quaternion());
   for (const s of ['l', 'r']) {
     const a = wpos(bone('pinky_01_' + s)).sub(wpos(bone('index_01_' + s))).normalize(), hw = wpos(bone('hand_' + s));
@@ -136,20 +136,22 @@ const FING = [];
     let side = Math.sign(tip.dot(N)) || 1; if (Math.abs(tip.normalize().dot(N)) < 0.05) side = Math.sign(th.dot(N)) || 1;
     const PALM = N.clone().multiplyScalar(side), axis = new T.Vector3().crossVectors(Y, PALM).normalize();   // girar sobre este eje lleva la punta hacia la palma
     const mdir = wpos(bone('middle_02_' + s)).sub(wpos(bone('middle_01_' + s))).normalize();
-    for (const f of ['index', 'middle', 'ring', 'pinky']) [[1, 88, -6], [2, 100, -22], [3, 70, -18]].forEach(([n, deg, od]) => {
+    for (const f of ['index', 'middle', 'ring', 'pinky']) [[1, 95, -6], [2, 108, -22], [3, 80, -18]].forEach(([n, deg, od]) => {
       const b = bone(`${f}_0${n}_${s}`), qw = q(b); let pre = null;
       if (n === 1) { // dedos juntos: la primera falange se alinea casi con la del medio (sin abrirse en abanico)
         const fd = wpos(bone(`${f}_02_${s}`)).sub(wpos(b)).normalize(), R = new T.Quaternion().setFromUnitVectors(fd, fd.clone().lerp(mdir, 0.85).normalize());
         pre = qw.clone().invert().multiply(R).multiply(qw); }
       FING.push({ b, rest: b.quaternion.clone(), pre, ax: axis.clone().applyQuaternion(qw.invert()), fist: deg * Math.PI / 180, open: od * Math.PI / 180 }); });
     const tb = bone('thumb_01_' + s), td = wpos(bone('thumb_02_' + s)).sub(wpos(tb)).normalize(), tax = new T.Vector3().crossVectors(td, PALM).normalize();
-    [[1, 28, 8], [2, 42, 10], [3, 38, 6]].forEach(([n, deg, od]) => { const b = bone(`thumb_0${n}_${s}`);
-      FING.push({ b, rest: b.quaternion.clone(), ax: (n === 1 ? axis : tax).clone().applyQuaternion(q(b).invert()), fist: deg * Math.PI / 180, open: od * Math.PI / 180 }); });
+    [[1, -30, -25], [2, -45, -30], [3, -40, -15]].forEach(([n, deg, od]) => { const b = bone(`thumb_0${n}_${s}`);
+      // en el puño el pulgar además se cruza por delante de los dedos (oposición), en la mano abierta queda pegado al canto
+      const SG = s === 'r' ? TSG : [1, 1], opp = n === 1 ? new T.Quaternion().setFromAxisAngle(PALM.clone().applyQuaternion(q(b).invert()), SG[1] * THUMB_OPP * Math.PI / 180) : null;
+      FING.push({ b, rest: b.quaternion.clone(), opp, ax: (n === 1 ? axis : tax).clone().applyQuaternion(q(b).invert()), fist: SG[0] * deg * Math.PI / 180, open: od * Math.PI / 180 }); });
     HANDS[s] = { q0: q(bone('hand_' + s)), k1: wpos(bone('middle_01_' + s)).distanceTo(hw), X: N, Y, Z: a, PALM, d: wpos(bone('middle_02_' + s)).distanceTo(hw), w: wpos(bone('pinky_01_' + s)).distanceTo(wpos(bone('index_01_' + s))) };
   }
 }
 let HAND = 'fist', GEAR = 'box';
-function handPose() { for (const f of FING) { f.b.quaternion.copy(f.rest); if (f.pre) f.b.quaternion.multiply(f.pre); f.b.quaternion.multiply(new T.Quaternion().setFromAxisAngle(f.ax, HAND === 'open' ? f.open : f.fist)); } }
+function handPose() { for (const f of FING) { f.b.quaternion.copy(f.rest); if (f.pre) f.b.quaternion.multiply(f.pre); if (f.opp && HAND !== 'open') f.b.quaternion.multiply(f.opp); f.b.quaternion.multiply(new T.Quaternion().setFromAxisAngle(f.ax, HAND === 'open' ? f.open : f.fist)); } }
 // Guantes de boxeo (boxeo, kickboxing, muay thai): modelo "Boxing Glove" de Incg5764 (CC-BY 4.0), uno por mano, pegado al hueso.
 const GLOVES = { box: [], mma: [] };
 const attachFrame = (h, obj, X, Y, Z, pos, k = 1, mirror = false) => { const M = new T.Matrix4().makeBasis(X, Y, Z).scale(new T.Vector3(mirror ? -k : k, k, k)).setPosition(pos);
@@ -161,7 +163,7 @@ const attachFrame = (h, obj, X, Y, Z, pos, k = 1, mirror = false) => { const M =
     const Y = kw.clone().sub(hw).normalize(), Z = tw.clone().sub(hw), Zp = Z.sub(Y.clone().multiplyScalar(Z.dot(Y))).normalize(), X = new T.Vector3().crossVectors(Y, Zp);
     const g = src.clone(true); g.position.set(-gc.x, -gb.min.y, -gc.z);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); if (o.material.normalMap) o.material.normalScale.set(0.6, 0.6); } });
-    GLOVES.box.push(attachFrame(h, g, X, Y, Zp, hw.clone().addScaledVector(Y, -d * 0.55), d * 1.9 / gs.y, s === 'l'));
+    GLOVES.box.push(attachFrame(h, g, X, Y, Zp, hw.clone().addScaledVector(Y, -d * 0.55), d * 1.9 / gs.y, s === 'r'));
   }
 }
 // Guantines de MMA: palma y dedos libres, almohadilla sobre los nudillos y el dorso, y abrojo en la muñeca.
@@ -312,10 +314,11 @@ function restInfo() {
   RESTW = { F, q: new Map(skel.bones.map(b => [b.name, q(b)])),
     pel: [d('pelvis', 'spine_01'), d('thigh_r', 'thigh_l')], chest: [d('spine_03', 'neck_01'), d('upperarm_r', 'upperarm_l')],
     legLen: wpos(bone('thigh_l')).distanceTo(wpos(bone('calf_l'))) + wpos(bone('calf_l')).distanceTo(wpos(bone('foot_l'))), ballY: wpos(bone('ball_l')).y };
-  for (const s of ['l', 'r']) { RESTW['arm' + s] = d('upperarm_' + s, 'lowerarm_' + s); RESTW['leg' + s] = d('thigh_' + s, 'calf_' + s); }
+  for (const s of ['l', 'r']) { RESTW['arm' + s] = d('upperarm_' + s, 'lowerarm_' + s); RESTW['leg' + s] = d('thigh_' + s, 'calf_' + s);
+    RESTW['lo' + s] = d('lowerarm_' + s, 'hand_' + s); RESTW['hy' + s] = d('hand_' + s, 'middle_01_' + s); RESTW['ht' + s] = d('hand_' + s, 'thumb_01_' + s); }
 }
-const frameQ = (p, s) => { p = p.clone().normalize(); s = s.clone().sub(p.clone().multiplyScalar(s.dot(p))).normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(p, s, new T.Vector3().crossVectors(p, s))); };
-function setWorld(b, qw) { const pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert(); b.quaternion.copy(pq.multiply(qw)); b.updateMatrixWorld(true); }
+const frameQ = (p, s) => { p = p.clone().normalize(); s = s.clone().sub(p.clone().multiplyScalar(s.dot(p))); if (s.lengthSq() < 1e-8) s = Math.abs(p.y) < 0.9 ? new T.Vector3(0, 1, 0).sub(p.clone().multiplyScalar(p.y)) : new T.Vector3(1, 0, 0).sub(p.clone().multiplyScalar(p.x)); s.normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(p, s, new T.Vector3().crossVectors(p, s))); };
+function setWorld(b, qw) { const pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert(); b.quaternion.copy(pq.multiply(qw)).normalize(); b.updateMatrixWorld(true); }
 function orient(name, pr, sr, pt, st) { // rota el hueso para que su marco de reposo (pr, sr) coincida con el del mocap (pt, st)
   const R = frameQ(pt, st).multiply(frameQ(pr, sr).invert()); setWorld(bone(name), R.multiply(RESTW.q.get(name).clone()));
 }
@@ -348,7 +351,11 @@ function mocapPose(clip, t) {
     const up = dv(S + 'Arm', S + 'ForeArm'), lo = dv(S + 'ForeArm', S + 'Hand');
     let bend = lo.clone().sub(up.clone().normalize().multiplyScalar(lo.dot(up.clone().normalize()))); const k = Math.min(1, bend.length() / (lo.length() * 0.35 + 1e-6));
     bend.normalize().multiplyScalar(k).add(chestF.clone().multiplyScalar(1 - k));
-    orient('upperarm_' + s, RESTW['arm' + s], RESTW.F, up, bend); aimDir('lowerarm_' + s, 'hand_' + s, lo);
+    orient('upperarm_' + s, RESTW['arm' + s], RESTW.F, up, bend);
+    // antebrazo y muñeca: el mocap trae la orientación de la mano (dedos y pulgar), así la palma queda donde corresponde
+    const T_ = s === 'l' ? 'LThumbEnd' : 'RThumbEnd', hy = dv(S + 'Hand', S + 'HandEnd'), ht = ix(T_) >= 0 ? dv(S + 'Hand', T_) : null;
+    if (ht) { orient('lowerarm_' + s, RESTW['lo' + s], RESTW['ht' + s], lo, ht); }   // la muñeca queda recta respecto del antebrazo
+    else aimDir('lowerarm_' + s, 'hand_' + s, lo);
     const th = dv(S + 'UpLeg', S + 'Leg'), sh = dv(S + 'Leg', S + 'Foot');
     let kb = sh.clone().sub(th.clone().normalize().multiplyScalar(sh.dot(th.clone().normalize()))); const kk = Math.min(1, kb.length() / (sh.length() * 0.3 + 1e-6));
     kb.normalize().multiplyScalar(kk).add(pelF.clone().multiplyScalar(-(1 - kk)));
@@ -377,9 +384,11 @@ R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05);
   if (HOOK.t >= 0) { HOOK.t += dt; if (HOOK.t > HOOK.dur) { HOOK.t = -1; HOOK.base = null; busy = null; btns.querySelectorAll('button').forEach(b => b.classList.remove('on')); } else hookPose(HOOK.t); }
   handPose(); ctl.update(); R.render(S, cam); });
 window.__hookAt = t => { R.setAnimationLoop(null); mix.update(0); hookPose(t === 0 ? 0 : t); coach.updateMatrixWorld(true); R.render(S, cam); const F = new T.Vector3(0,0,1).applyQuaternion(coach.quaternion), pel = wpos(bone('pelvis')); return ['l','r'].map(s => s + ' hand ' + wpos(bone('hand_'+s)).sub(pel).dot(F).toFixed(3) + ' sh ' + wpos(bone('upperarm_'+s)).sub(pel).dot(F).toFixed(3) + ' foot ' + wpos(bone('foot_'+s)).sub(pel).dot(F).toFixed(3) + ' hy ' + wpos(bone('hand_'+s)).y.toFixed(2) + ' shy ' + wpos(bone('upperarm_'+s)).y.toFixed(2)).join(' | '); };
+window.__dbgW = s => { const b = bone('hand_' + s), sc = new T.Vector3(), q = new T.Quaternion(), ps = new T.Vector3(); b.matrixWorld.decompose(ps, q, sc); const lb = bone('lowerarm_' + s); return JSON.stringify({ sc: sc.toArray().map(x => x.toFixed(3)), q: q.toArray().map(x => x.toFixed(2)), lq: lb.quaternion.toArray().map(x => x.toFixed(2)), hq: b.quaternion.toArray().map(x => x.toFixed(2)) }); };
 window.__dbgHand = s => { coach.updateMatrixWorld(true); const dir = f => wpos(bone(f + '_04_leaf_' + s)).sub(wpos(bone(f + '_02_' + s))).normalize(), m = dir('middle');
   const out = ['index', 'ring', 'pinky'].map(f => f + ' ' + (Math.acos(Math.min(1, dir(f).dot(m))) * 57.3).toFixed(1));
   const fb = FING.filter(x => x.b.name.endsWith('_01_' + s)).map(x => x.b.name + (x.pre ? ' pre' : ' -')).join(','); return out.join(' | ') + ' || ' + fb + ' | HAND ' + HAND; };
+window.__gloveSee = o => { GLOVES.box.forEach(g => g.traverse(m => { if (m.isMesh) { m.material.transparent = o < 1; m.material.opacity = o; m.material.depthWrite = o >= 1; } })); };
 window.__handCam = (s, dist = 0.45, palm = 0) => { const hw = wpos(bone('hand_' + s)); const H = HANDS[s], rq = bone('hand_' + s).getWorldQuaternion(new T.Quaternion()).multiply(H.q0.clone().invert()), pv = H.PALM.clone().applyQuaternion(rq);
   if (palm) { const c = hw.clone().addScaledVector(pv, dist * palm); cam.position.copy(c); cam.up.set(0, 1, 0); } else cam.position.set(hw.x + dist * 0.7, hw.y + dist * 0.3, hw.z + dist); cam.lookAt(hw); R.render(S, cam); };
 window.__side = a => { window.__cam0 = window.__cam0 || cam.position.clone(); cam.position.copy(__cam0); const v = cam.position.clone().sub(ctl.target); v.applyAxisAngle(new T.Vector3(0,1,0), a); cam.position.copy(ctl.target).add(v); cam.lookAt(ctl.target); };
