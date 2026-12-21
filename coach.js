@@ -21,6 +21,46 @@ export function screen(J, o = {}) {
   return { hip: X(J.hip, 0), sh: X(J.sh, 0), neck: X(J.neck, 0), hc: X(J.hc, 0), t: J.t, h: J.h, aN: A(J.aN), aF: A(J.aF), lN: L(J.lN), lF: L(J.lF) };
 }
 
+// ---------- Pasos reales (desplazamiento) ----------
+// Para cada técnica: cuánto avanza cada pie en el plano lateral y cuándo ([desde, hasta, distancia], en segundos de la técnica).
+// 'r' = ese pie va con la cadera (es la pierna que patea). La cadera va entre los pies, o cargada sobre el pie de apoyo (w).
+// Los pies que están en el piso quedan fijos y la pierna se resuelve con IK de dos huesos, con la rodilla hacia adelante,
+// así el cuerpo se traslada sin que los pies patinen.
+const KICKS = (T, d = 12) => ({ lF: [[0, 0.15, d], [T - 0.28, T - 0.08, -d]], lN: 'r', w: 0.7, sup: 'lF' });
+const FRONTLEG = (T, d = 10) => ({ lN: [[0, 0.18, d], [T - 0.3, T - 0.06, -d]], lF: 'r', w: 0.7, sup: 'lN' });
+export const STEPS = {
+  jab: { lF: [[0, 0.16, 14], [0.58, 0.74, -14]], lN: [[0.12, 0.3, 14], [0.47, 0.62, -14]] },
+  cross: { lF: [[0, 0.15, 8], [0.62, 0.78, -8]], lN: [[0.14, 0.3, 8], [0.53, 0.66, -8]] },
+  lowkick: KICKS(0.86), rkick: KICKS(0.9), highkick: KICKS(0.96), maegeri: KICKS(0.93, 10), frontkick: KICKS(0.9, 10), knee: KICKS(0.97, 8),
+  teep: FRONTLEG(0.9), sidekick: FRONTLEG(0.94),
+};
+const sm = u => u * u * (3 - 2 * u);
+const dispAt = (L, t) => L.reduce((s, [a, b, d]) => s + d * (t <= a ? 0 : t >= b ? 1 : sm((t - a) / (b - a))), 0);
+const liftAt = (L, t) => L.reduce((s, [a, b]) => s + (t > a && t < b ? Math.sin(Math.PI * (t - a) / (b - a)) : 0), 0);
+export function applySteps(m, t, J) {
+  const S = m && STEPS[m.id]; if (!S) return J;
+  const dN = Array.isArray(S.lN) ? dispAt(S.lN, t) : null, dF = Array.isArray(S.lF) ? dispAt(S.lF, t) : null;
+  const root = S.w ? (S.sup === 'lF' ? dF : dN) * S.w : ((dN || 0) + (dF || 0)) / 2;
+  if (!root && !dN && !dF) return J;
+  const mv = p => [p[0] + root, p[1]], hip = mv(J.hip);
+  const arm = A => ({ ...A, e: mv(A.e), w: mv(A.w) });
+  const leg = (L, d, sched) => {
+    const k = mv(L.k), a = mv(L.a), to = mv(L.to);
+    if (d === null) return { ...L, k, a, to };
+    const lift = liftAt(sched, t) * 5, tgt = [L.a[0] + d, L.a[1] - lift];
+    if (Math.abs(tgt[0] - a[0]) < 0.3 && lift < 0.2) return { ...L, k, a, to };
+    // IK de dos huesos: cadera fija, tobillo al objetivo, rodilla del lado de adelante
+    const l1 = Math.hypot(L.k[0] - J.hip[0], L.k[1] - J.hip[1]), l2 = Math.hypot(L.a[0] - L.k[0], L.a[1] - L.k[1]);
+    let dx = tgt[0] - hip[0], dy = tgt[1] - hip[1], dd = Math.hypot(dx, dy) || 1; const mx = (l1 + l2) * 0.999;
+    if (dd > mx) { dx *= mx / dd; dy *= mx / dd; dd = mx; }
+    const ca = Math.max(-1, Math.min(1, (l1 * l1 + dd * dd - l2 * l2) / (2 * l1 * dd))), ang = Math.acos(ca), ux = dx / dd, uy = dy / dd;
+    let nx = -uy, ny = ux; if (nx < 0) { nx = -nx; ny = -ny; }
+    const k2 = [hip[0] + (ux * Math.cos(ang) + nx * Math.sin(ang)) * l1, hip[1] + (uy * Math.cos(ang) + ny * Math.sin(ang)) * l1], a2 = [hip[0] + dx, hip[1] + dy];
+    return { ...L, k: k2, a: a2, to: [a2[0] + L.to[0] - L.a[0], a2[1] + L.to[1] - L.a[1]] };
+  };
+  return { ...J, hip, sh: mv(J.sh), neck: mv(J.neck), hc: mv(J.hc), aN: arm(J.aN), aF: arm(J.aF), lN: leg(J.lN, dN, S.lN), lF: leg(J.lF, dF, S.lF), travel: root };
+}
+
 export function joints(p, root = [0, 0]) {
   const t = dv(p.t), neck = ad(root, sc(t, LEN.torso)), sh = ad(root, sc(t, LEN.torso - 6));
   const hc = ad(neck, sc(dv(p.h), LEN.neck + LEN.head));
@@ -247,12 +287,40 @@ export function figure(J, ch, opt = {}) {
   const OUT = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'], tl = OUT.map(k => TORSO[k]);
   part(depth(T([30, 0]), 0), out => {
     const zz = HW.torso * c.W;
-    prism(out, tl.map(T), zz, (i, mx, my, lit) => { const pal = torsoPal((tl[i][0] + tl[(i + 1) % tl.length][0]) / 2); return pal[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2]; }, (o, hw) => {
-      const Q = p => P3(T(p), hw);
-      TT.forEach(([a, b, m, s]) => { const ctr = (TORSO[a][0] + TORSO[b][0] + TORSO[m][0]) / 3; o.push([[Q(TORSO[a]), Q(TORSO[b]), Q(TORSO[m])], torsoPal(ctr)[s]]); });
-      if (fit === 'gi') o.push([[Q([20, 10]), Q([58, 1]), Q([56, 8]), Q([24, 13])], near.gi[2]]);
-      if (c.abs && !fit && !near.sing) { for (let i = 0; i < 3; i++) { const a = 13 + i * 8; o.push([[Q([a, 5]), Q([a + 6, 6]), Q([a + 6.5, 12.5]), Q([a + 0.5, 12])], near.skin[i % 2 ? 1 : 0]]); o.push([[Q([a, 5]), Q([a + 6, 6]), Q([a + 3, 3])], near.skin[2]]); } o.push([[Q([38, 16]), Q([49, 17]), Q([45, 6]), Q([37, 7])], near.skin[0]]); }
-    });
+    // Torso 3D: anillos de 12 lados de la cadera al cuello, con forma en V (cintura angosta, pecho y espalda anchos).
+    // Cada cara se ilumina según hacia dónde mira, así de frente se ven pecho, esternón y abdomen, no una tabla lisa.
+    const tu = dv(J.t), tv = [-tu[1], tu[0]], Wd = c.W;
+    const TR = [[-2, 10, 11.5, 10.6], [6, 11, 11.5, 11], [16, 11, 10.5, 10.2], [26, 12.4, 11, 11.4], [36, 15, 12.2, 13.2], [45, 16.6, 13.2, 14.2], [52, 13.4, 13.6, 13.4], [57, 8.6, 11.4, 11.6], [60.5, 3, 6, 7.4]];   // [a, adelante, atrás, medio ancho]
+    const TW3 = (a, b, z) => [J.hip[0] + tu[0] * a + tv[0] * b * Wd, J.hip[1] + tu[1] * a + tv[1] * b * Wd, z * Wd];
+    const TK = 12, at = (a, t, o2 = 0) => { let r = 0; while (r < TR.length - 2 && TR[r + 1][0] < a) r++; const A0 = TR[r], A1 = TR[r + 1], k = Math.max(0, Math.min(1, (a - A0[0]) / (A1[0] - A0[0]))), ct = Math.cos(t), bf = (ct >= 0 ? A0[1] + (A1[1] - A0[1]) * k : A0[2] + (A1[2] - A0[2]) * k), hw = A0[3] + (A1[3] - A0[3]) * k; return TW3(a, (bf + o2) * ct, (hw + o2) * Math.sin(t)); };
+    const nrmT = (p, q, r) => unit(crs(sub3(q, p), sub3(r, p)));
+    const tpal = tones(torsoPal(40)), skinT = !fit && !near.sing && !c.top, F = [];
+    const tf = (pts, col, nn) => { const n = nn || nrmT(pts[0], pts[1], pts[2]), nm = [n[0] * mz, n[1], n[2]]; if (dot3(nm, Vw) <= 0.02) return; F.push([pts.reduce((s2, q) => s2 + dW(q), 0) / pts.length + 0.01, pts.map(PJ), typeof col === 'function' ? col(nm) : col]); };
+    const RG = TR.map(([a]) => Array.from({ length: TK }, (_, i2) => at(a, i2 * 2 * Math.PI / TK)));
+    for (let r = 0; r < RG.length - 1; r++) for (let i2 = 0; i2 < TK; i2++) { const j2 = (i2 + 1) % TK; tf([RG[r][i2], RG[r + 1][i2], RG[r + 1][j2], RG[r][j2]], nm => shadeOf(nm, tpal)); }
+    tf(RG[RG.length - 1].slice(), nm => shadeOf(nm, tpal));
+    // detalles en la superficie: una franja entre alturas a0..a1 y ángulos t0..t1 (0 = centro del pecho), un poco hacia afuera
+    const dec = (a0, a1, t0, t1, col, o2 = 0.35) => tf([at(a0, t0, o2), at(a1, t0, o2), at(a1, t1, o2), at(a0, t1, o2)], col, (() => { const tm = (t0 + t1) / 2, n = [tv[0] * Math.cos(tm), tv[1] * Math.cos(tm), Math.sin(tm)]; return n; })());
+    if (skinT) {
+      const sk4 = tones(near.skin);
+      for (const sd of [1, -1]) {
+        dec(38.5, 49, sd * 0.06, sd * 0.95, nm => shadeOf(nm, [sk4[0], sk4[0], sk4[1], sk4[2]]), 0.45);     // pectoral
+        dec(37.2, 38.6, sd * 0.05, sd * 0.95, sk4[3], 0.5);                                                   // pliegue bajo el pecho
+        dec(54.5, 55.8, sd * 0.18, sd * 0.95, sk4[0], 0.4);                                                   // clavícula
+        if (c.abs) for (const [a0, a1] of [[14, 20.4], [21.4, 27.6], [28.6, 35.6]]) dec(a0, a1, sd * 0.05, sd * 0.42, nm => shadeOf(nm, [sk4[0], sk4[1], sk4[1], sk4[2]]), 0.5);   // abdominales
+        dec(10, 34, sd * 0.62, sd * 0.78, sk4[2], 0.42);                                                      // borde de los oblicuos
+      }
+      dec(12, 49, -0.04, 0.04, sk4[3], 0.55);                                                                 // línea alba y esternón
+      dec(9.4, 11, -0.06, 0.06, sk4[3], 0.6);                                                                 // ombligo
+    } else if (fit === 'gi') {
+      const g4 = tones(near.gi);
+      for (const sd of [1, -1]) { for (let s2 = 0; s2 < 6; s2++) { const a0 = 58 - s2 * 5, t0 = sd * (0.42 - s2 * 0.07); dec(a0 - 5.2, a0, t0, t0 - sd * 0.12, g4[3], 0.6); } }   // solapas cruzadas
+    } else if (near.sing) {
+      const s4 = tones(near.sing);
+      for (const sd of [1, -1]) dec(44, 58, sd * 0.78, sd * 1.25, tones(near.skin)[1], 0.5);                   // sisas: piel bajo el hombro
+      dec(52, 57.5, -0.35, 0.35, s4[3], 0.5);                                                                 // escote
+    }
+    F.sort((x, y) => x[0] - y[0]).forEach(([, pts, col]) => out.push([pts, col]));
     // pantalón corto y cinturón alrededor de la cadera
     const shorts = [[-3, -14], [7, -14], [7, 13], [-3, 12]].map(T), bc = fit === 'gi' && !opt.giTop ? near.gi : fit === 'tac' ? near.pant : near.bottom;
     prism(out, shorts, zz + 1, (i, mx, my, lit) => bc[lit > 0.25 ? 0 : lit > -0.35 ? 1 : 2], (o, hw) => o.push([shorts.map(p => P3(p, hw)), bc[1]]));

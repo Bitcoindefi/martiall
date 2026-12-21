@@ -4,7 +4,7 @@
 import { M } from './moves.js';
 import { STANCES } from './moves2.js';
 import { renderCoach, partnerOpts } from './fx.js';
-import { VIEW, GROUND, joints, figure, svgOf, poseAt, project, prep } from './coach.js';
+import { VIEW, GROUND, joints, figure, svgOf, poseAt, project, prep, applySteps } from './coach.js';
 import { sceneBack, LOGO } from './scenes.js';
 import * as VO from './voice.js';
 
@@ -166,7 +166,7 @@ CLASES.pasos = pasos(SENT_PASOS);
 const SENT_GOLPES = [[0.0, 5.24], [5.44, 7.68], [8.08, 12.96], [13.04, 16.24], [16.48, 20.56], [20.64, 24.08], [24.56, 28.32], [28.36, 31.6], [32.0, 35.36], [35.44, 36.96], [37.0, 38.8]];
 function golpes(S) {
   const s = i => S[i][0], e = i => S[i][1], fin = e(10) + 0.4;
-  const WIDE = [-58, -130, 190, 337.8], UPPER = [-40, -95, 165, 293.3], PUNCH = [-30, -70, 150, 266.7], END = [-105, -150, 210, 373.3];
+  const WIDE = [-50, -130, 190, 337.8], UPPER = [-30, -95, 165, 293.3], PUNCH = [-18, -70, 150, 266.7], END = [-100, -150, 210, 373.3];
   const I = { jab: 0.17, cross: 0.2, hook: 0.2 }, R = { jab: 0.77, cross: 0.83, hook: 0.83 };
   // golpe a velocidad real que impacta en el segundo `at`; golpe lento: llega al impacto en `a..b`, lo sostiene y vuelve
   const real = (id, at) => [at - I[id], at - I[id] + R[id], id, 0, R[id]];
@@ -494,7 +494,7 @@ const AT = { lowkick: [1.75, 0.62], rkick: [0.6, 0.62], highkick: [0.65, 0.62], 
 const IMP = { lowkick: 0.3, rkick: 0.32, highkick: 0.36, jab: 0.17, cross: 0.2, hook: 0.2 };
 // punto de impacto: la espinilla en las patadas, el puño (con el guante) en los golpes
 const FIST = { jab: 'aF', cross: 'aN', hook: 'aF' };
-const shinAt = (() => { const cache = {}; return id => cache[id] || (cache[id] = (() => { const q = poseAt(M[id], IMP[id]), J = joints(q.p, q.root);
+const shinAt = (() => { const cache = {}; return id => cache[id] || (cache[id] = (() => { const q = poseAt(M[id], IMP[id]), J = applySteps(M[id], IMP[id], joints(q.p, q.root));
   if (FIST[id]) { const A = J[FIST[id]], d = [A.w[0] - A.e[0], A.w[1] - A.e[1]], L = Math.hypot(...d) || 1; return [A.w[0] + d[0] / L * 7, A.w[1] + d[1] / L * 7, A.zw]; }
   const k = J.lN.k, a = J.lN.a, u = 0.62; return [k[0] + (a[0] - k[0]) * u, k[1] + (a[1] - k[1]) * u, (J.lN.zk + (J.lN.za - J.lN.zk) * u)]; })()); })();
 const lerpP = (A, B, u) => Object.fromEntries(Object.keys(A).map(k => [k, Array.isArray(A[k]) ? A[k].map((v, i) => v + (B[k][i] - v) * u) : A[k] + (B[k] - A[k]) * u]));

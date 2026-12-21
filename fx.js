@@ -1,5 +1,5 @@
 // Capa de detalle de animación: rebote de guardia, respiración, inercia de pelo, sombra en la lona, estela del golpe y estallido de impacto.
-import { prep, poseAt, joints, figure, svgOf, effector, GROUND, ukeAt, screen, VIEW, project } from './coach.js';
+import { prep, poseAt, joints, figure, svgOf, effector, GROUND, ukeAt, screen, VIEW, project , applySteps } from './coach.js';
 
 const ST = new WeakMap();
 const f1 = n => Math.round(n * 10) / 10;
@@ -52,7 +52,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   const lastGuard = m.f[m.f.length - 1].p === m.f[0].p ? P.times[m.f.length - 2] : P.T;
   const idle = extra.idle || t >= P.T - 0.02 || (tt >= lastGuard && !m.loop) || (P.T > 0 && tt <= 0.001);
   const base = poseAt(m, tt), ip = idlePose(base.p, base.root, m, now, idle && !m.hold);
-  const yaw = extra.yaw ?? m.yaw ?? VIEW.yaw, OZ = extra.oz || 0, OX = extra.ox || 0, J3 = joints(ip.p, ip.root), J = screen(J3, { yaw, oz: OZ, ox: OX }), SJ = (q) => screen(joints(q.p, q.root), { yaw, oz: OZ, ox: OX });
+  const yaw = extra.yaw ?? m.yaw ?? VIEW.yaw, OZ = extra.oz || 0, OX = extra.ox || 0, J3 = applySteps(m, tt, joints(ip.p, ip.root)), J = screen(J3, { yaw, oz: OZ, ox: OX }), SJ = (q, tq = tt) => screen(applySteps(m, tq, joints(q.p, q.root)), { yaw, oz: OZ, ox: OX });
   // inercia del pelo y de la cinta: reacciona a la velocidad de la cabeza y de la cadera
   const s = ST.get(stage) || { h: J.h, x: J.hc[0], y: J.hc[1], sw: 0, last: now };
   const dt = Math.max(0.008, Math.min(0.1, now - s.last));
@@ -70,7 +70,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   out += `<ellipse cx="${f1(cx)}" cy="${f1(gy - 1)}" rx="${f1(Math.min(120, span) * (1 - air * 0.5) / 2 + 8)}" ry="${f1((5 + (VIEW.pitch || 0) * 0.35) * (1 - air * 0.4))}" fill="rgba(8,10,40,${f1(0.28 * (1 - air * 0.6) * 100) / 100})"/>`;
   // estela del golpe: puntos previos del efector, solo cuando se mueve rápido
   if (m.fx && !idle && !extra.still) {
-    const pts = []; for (let i = 0; i < 7; i++) { const q = poseAt(m, Math.max(0, tt - i * 0.024)); pts.push(effector(SJ(q), m.fx)); }
+    const pts = []; for (let i = 0; i < 7; i++) { const tq = Math.max(0, tt - i * 0.024), q = poseAt(m, tq); pts.push(effector(SJ(q, tq), m.fx)); }
     const len = pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     if (len > 14) for (let i = 0; i < pts.length - 1; i++) {
       const k = 1 - i / (pts.length - 1);
@@ -85,7 +85,7 @@ export function renderCoach(stage, m, t, ch, opts, extra = {}) {
   // estallido de papel en el instante del impacto
   if (m.fx && !m.hold && !extra.still) (P.hitT || []).forEach(ht => {
     const d = tt - ht; if (d < -0.02 || d > 0.2) return;
-    const q = poseAt(m, ht), e = effector(SJ(q), m.fx), k = clamp(d / 0.2, 0, 1), r = 10 + k * 16;
+    const q = poseAt(m, ht), e = effector(SJ(q, ht), m.fx), k = clamp(d / 0.2, 0, 1), r = 10 + k * 16;
     out += `<polygon points="${star(e[0], e[1], r)}" fill="#f5b82e" fill-opacity="${f1((1 - k) * 100) / 100}"/><polygon points="${star(e[0], e[1], r * 0.55, 6)}" fill="#fff" fill-opacity="${f1((1 - k) * 100) / 100}"/>`;
     for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4, dd = 12 + k * 26, px = e[0] + Math.cos(a) * dd, py = e[1] + Math.sin(a) * dd; out += `<polygon points="${f1(px)},${f1(py - 3)} ${f1(px + 3)},${f1(py + 2)} ${f1(px - 3)},${f1(py + 2)}" fill="${i % 2 ? '#e63b2e' : '#fff'}" fill-opacity="${f1((1 - k) * 100) / 100}"/>`; }
   });
