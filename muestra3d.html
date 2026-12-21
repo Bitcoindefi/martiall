@@ -48,7 +48,7 @@
   <div class="row" id="mbtns"></div>
   <p style="margin:10px 2px 6px;font:700 11px/1 Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f5b82e">Equipo</p>
   <div class="row" id="gbtns"><button data-g="box">Guantes · boxeo, kick, muay thai</button><button data-g="mma">Guantines · MMA</button><button data-g="karate">Manos libres · karate</button></div>
-  <small class="cred">Coach de Martiall sobre el personaje "Superhero" y los movimientos libres (CC0) de Quaternius. Guantes: "Boxing Glove" de Incg5764 (CC-BY 4.0). Mocap real: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), creada con fondos de NSF EIA-0196217. <a href="./#inicio">Volver a Martiall</a></small>
+  <small class="cred">Coach de Martiall sobre el personaje "Superhero" y los movimientos libres (CC0) de Quaternius. Guantes: "Boxing Glove" de Incg5764 (CC-BY 4.0). Poses de mano: Handy.js de Stewart Smith (MIT). Mocap real: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), creada con fondos de NSF EIA-0196217. <a href="./#inicio">Volver a Martiall</a></small>
 </nav>
 <div id="titlec" class="fx"><b>MOCAP<br><i>REAL</i></b><span>Boxeo y karate grabados<br>con captura de movimiento</span></div>
 <div id="cap" class="fx"><span class="tag">Mocap real · Martiall</span><span id="capH"></span><span id="capS"></span></div>
@@ -151,7 +151,25 @@ const TSG = (new URLSearchParams(location.search).get('tsg') || '-1,1').split(',
   }
 }
 let HAND = 'fist', GEAR = 'box';
-function handPose() { for (const f of FING) { f.b.quaternion.copy(f.rest); if (f.pre) f.b.quaternion.multiply(f.pre); if (f.opp && HAND !== 'open') f.b.quaternion.multiply(f.opp); f.b.quaternion.multiply(new T.Quaternion().setFromAxisAngle(f.ax, HAND === 'open' ? f.open : f.fist)); } }
+// Poses reales de mano (Handy.js, grabadas con seguimiento de manos): puño "asl s" con el pulgar cruzado por delante,
+// mano plana "asl b" con el pulgar plegado (shuto). Cada falange del coach apunta como en la grabación, medida en el marco de la mano.
+const HMR = { l: /hml=1/.test(location.search), r: /hmr=1/.test(location.search) };
+const HP = await (await fetch('./3d/hands/poses.json')).json().catch(() => null);
+const FINGERS = [['thumb', 1], ['index', 5], ['middle', 10], ['ring', 15], ['pinky', 20]];
+const basisOf = (y, a) => { y = y.clone().normalize(); a = a.clone().sub(y.clone().multiplyScalar(a.dot(y))).normalize(); return new T.Matrix4().makeBasis(y, a, new T.Vector3().crossVectors(y, a)); };
+function handFromPose(s, P) {
+  const h = bone('hand_' + s); h.updateMatrixWorld(true);
+  const pv = i => new T.Vector3(...P[i]), hw = wpos(h);
+  const R = basisOf(wpos(bone('middle_01_' + s)).sub(hw), wpos(bone('pinky_01_' + s)).sub(wpos(bone('index_01_' + s))))
+    .multiply(basisOf(pv(11).sub(pv(0)), pv(21).sub(pv(6))).transpose());
+  for (const [f, k] of FINGERS) {
+    const js = f === 'thumb' ? [k, k + 1, k + 2, k + 3] : [k + 1, k + 2, k + 3, k + 4];
+    for (let n = 1; n <= 3; n++) aimDir(`${f}_0${n}_${s}`, n < 3 ? `${f}_0${n + 1}_${s}` : `${f}_04_leaf_${s}`, pv(js[n]).sub(pv(js[n - 1])).transformDirection(R));
+  }
+}
+function handPose() {
+  if (HP) { for (const f of FING) f.b.quaternion.copy(f.rest); const ps = HAND === 'open' ? HP.open : HP.fist; for (const s of ['l', 'r']) handFromPose(s, HMR[s] ? ps[s === 'l' ? 'r' : 'l'].map(([x, y, z]) => [-x, y, z]) : ps[s]); return; }
+  for (const f of FING) { f.b.quaternion.copy(f.rest); if (f.pre) f.b.quaternion.multiply(f.pre); if (f.opp && HAND !== 'open') f.b.quaternion.multiply(f.opp); f.b.quaternion.multiply(new T.Quaternion().setFromAxisAngle(f.ax, HAND === 'open' ? f.open : f.fist)); } }
 // Guantes de boxeo (boxeo, kickboxing, muay thai): modelo "Boxing Glove" de Incg5764 (CC-BY 4.0), uno por mano, pegado al hueso.
 const GLOVES = { box: [], mma: [] };
 const attachFrame = (h, obj, X, Y, Z, pos, k = 1, mirror = false) => { const M = new T.Matrix4().makeBasis(X, Y, Z).scale(new T.Vector3(mirror ? -k : k, k, k)).setPosition(pos);
@@ -384,6 +402,7 @@ R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05);
   if (HOOK.t >= 0) { HOOK.t += dt; if (HOOK.t > HOOK.dur) { HOOK.t = -1; HOOK.base = null; busy = null; btns.querySelectorAll('button').forEach(b => b.classList.remove('on')); } else hookPose(HOOK.t); }
   handPose(); ctl.update(); R.render(S, cam); });
 window.__hookAt = t => { R.setAnimationLoop(null); mix.update(0); hookPose(t === 0 ? 0 : t); coach.updateMatrixWorld(true); R.render(S, cam); const F = new T.Vector3(0,0,1).applyQuaternion(coach.quaternion), pel = wpos(bone('pelvis')); return ['l','r'].map(s => s + ' hand ' + wpos(bone('hand_'+s)).sub(pel).dot(F).toFixed(3) + ' sh ' + wpos(bone('upperarm_'+s)).sub(pel).dot(F).toFixed(3) + ' foot ' + wpos(bone('foot_'+s)).sub(pel).dot(F).toFixed(3) + ' hy ' + wpos(bone('hand_'+s)).y.toFixed(2) + ' shy ' + wpos(bone('upperarm_'+s)).y.toFixed(2)).join(' | '); };
+window.__dbgCurl = s => { coach.updateMatrixWorld(true); return ['index', 'middle', 'ring', 'pinky'].map(f => { const a = wpos(bone(f + '_02_' + s)).sub(wpos(bone(f + '_01_' + s))).normalize(), b = wpos(bone(f + '_04_leaf_' + s)).sub(wpos(bone(f + '_03_' + s))).normalize(), y = wpos(bone('middle_01_' + s)).sub(wpos(bone('hand_' + s))).normalize(); return (Math.acos(a.dot(b)) * 57.3).toFixed(0) + '/' + (Math.acos(a.dot(y)) * 57.3).toFixed(0); }).join(' '); };
 window.__dbgW = s => { const b = bone('hand_' + s), sc = new T.Vector3(), q = new T.Quaternion(), ps = new T.Vector3(); b.matrixWorld.decompose(ps, q, sc); const lb = bone('lowerarm_' + s); return JSON.stringify({ sc: sc.toArray().map(x => x.toFixed(3)), q: q.toArray().map(x => x.toFixed(2)), lq: lb.quaternion.toArray().map(x => x.toFixed(2)), hq: b.quaternion.toArray().map(x => x.toFixed(2)) }); };
 window.__dbgHand = s => { coach.updateMatrixWorld(true); const dir = f => wpos(bone(f + '_04_leaf_' + s)).sub(wpos(bone(f + '_02_' + s))).normalize(), m = dir('middle');
   const out = ['index', 'ring', 'pinky'].map(f => f + ' ' + (Math.acos(Math.min(1, dir(f).dot(m))) * 57.3).toFixed(1));
