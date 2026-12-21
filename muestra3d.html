@@ -30,7 +30,7 @@
 <nav>
   <p id="now"></p>
   <div class="row" id="btns"></div>
-  <small class="cred">Personaje "Superhero" y movimientos libres (CC0) de Quaternius; vestido como el coach de Martiall. <a href="./#inicio">Volver a Martiall</a></small>
+  <small class="cred">Coach de Martiall sobre el personaje "Superhero" y los movimientos libres (CC0) de Quaternius. Guantes: "Boxing Glove" de Incg5764 (CC-BY 4.0). <a href="./#inicio">Volver a Martiall</a></small>
 </nav>
 <script type="module">
 import * as T from './3d/three-lite.js';
@@ -39,7 +39,7 @@ import * as T from './3d/three-lite.js';
 const MOVES = [
   ['punch-jab', 'Jab', 'La mano de adelante sale recta y vuelve a la guardia.'],
   ['punch-cross', 'Directo', 'La mano de atrás, con el giro de cadera y del pie.'],
-  ['melee-hook', 'Gancho', 'Codo a la altura del hombro, golpe corto de costado.'],
+  ['hook', 'Gancho', 'Codo doblado a 90° y a la altura del hombro; el golpe sale del giro de cadera y del pie, no del brazo.'],
   ['kick-front', 'Patada frontal', 'Rodilla arriba y extensión hacia adelante.'],
   ['kick-roundhouse', 'Patada circular', 'Giro sobre el pie de apoyo y la cadera adentro.'],
   ['kick-side', 'Patada lateral', 'De perfil, el talón empuja hacia el costado.'],
@@ -88,7 +88,7 @@ const L = new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder), load = u => ne
 const g = await load('./3d/ubc/coach.gltf'), coach = g.scene; S.add(coach);
 // El coach: personaje "Superhero" libre (CC0) de Quaternius, con short azul de Muay Thai pintado en su textura,
 // guantes rojos con vendas, cinta blanca en la frente y rodete, todo pegado a los huesos para que siga los movimientos.
-const HAIR = '#1d1714', GLOVE = '#d6262a', WRAP = '#f3efe6', MONG = '#f4f1ea';
+const HAIR = '#1d1714', GLOVE = '#d6262a', WRAP = '#f3efe6', MONG = '#f4f1ea', BAND_GOLD = '#f2b230';
 let skel = null;
 coach.traverse(o => {
   if (!o.isMesh) return;
@@ -100,29 +100,106 @@ coach.updateMatrixWorld(true);
 const bone = nm => skel.bones.find(b => b.name === nm), wpos = b => new T.Vector3().setFromMatrixPosition(b.matrixWorld);
 const attach = (b, mesh, w) => { mesh.position.copy(b.worldToLocal(w.clone())); b.add(mesh); mesh.castShadow = true; return mesh; };
 const flat = c => new T.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true });
-for (const s of ['l', 'r']) {
-  const h = bone('hand_' + s), k = bone('middle_02_' + s), hw = wpos(h), kw = wpos(k), d = kw.distanceTo(hw);
-  const glove = new T.Mesh(new T.IcosahedronGeometry(d * 0.5, 1), flat(GLOVE)); attach(h, glove, hw.clone().lerp(kw, 0.55)); glove.scale.set(1.2, 1, 1);
-  const cuff = new T.Mesh(new T.CylinderGeometry(d * 0.3, d * 0.33, d * 0.55, 10), flat(WRAP)); attach(h, cuff, hw.clone().lerp(kw, -0.2));
-  cuff.quaternion.copy(h.getWorldQuaternion(new T.Quaternion()).invert().multiply(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), kw.clone().sub(hw).normalize())));
+// Guantes de boxeo: modelo 3D "Boxing Glove" de Incg5764 (CC-BY 4.0), uno por mano, orientado con los huesos de la mano
+// (puño hacia los nudillos, palma hacia adentro, pulgar del lado del pulgar) y pegado al hueso para que siga los golpes.
+{ const gl = await load('./3d/glove/glove.gltf'), src = gl.scene; src.updateMatrixWorld(true);
+  const gb = new T.Box3().setFromObject(src), gc = gb.getCenter(new T.Vector3()), gs = gb.getSize(new T.Vector3());
+  for (const s of ['l', 'r']) {
+    const h = bone('hand_' + s), hw = wpos(h), kw = wpos(bone('middle_02_' + s)), tw = wpos(bone('thumb_01_' + s)), d = kw.distanceTo(hw);
+    const Y = kw.clone().sub(hw).normalize(), Z = tw.clone().sub(hw), Zp = Z.sub(Y.clone().multiplyScalar(Z.dot(Y))).normalize(), X = new T.Vector3().crossVectors(Y, Zp);
+    const g = src.clone(true), inner = new T.Group(); inner.add(g); g.position.set(-gc.x, -gb.min.y, -gc.z);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); if (o.material.normalMap) o.material.normalScale.set(0.6, 0.6); } });
+    const k = d * 1.75 / gs.y, M = new T.Matrix4().makeBasis(X, Y, Zp).scale(new T.Vector3(s === 'l' ? -k : k, k, k)).setPosition(hw.clone().addScaledVector(Y, -d * 0.55));
+    const loc = new T.Matrix4().copy(h.matrixWorld).invert().multiply(M); loc.decompose(inner.position, inner.quaternion, inner.scale); h.add(inner);
+  }
 }
-{ const hd = bone('head'), hp = wpos(hd), hb = new T.Box3();
-  coach.traverse(o => { if (!o.isSkinnedMesh || /Hair|Eye/.test(o.material.name)) return; const g2 = o.geometry, P = g2.attributes.position, SI = g2.attributes.skinIndex, SW = g2.attributes.skinWeight, hi = o.skeleton.bones.indexOf(hd), v = new T.Vector3();
-    for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === hi && SW.getComponent(i, k) > 0.6) { o.getVertexPosition(i, v); o.localToWorld(v); hb.expandByPoint(v); } });
-  const top = hb.max.y, hh = top - hb.min.y, cz = (hb.min.z + hb.max.z) / 2, rx = (hb.max.x - hb.min.x) / 2, rz = (hb.max.z - hb.min.z) / 2;
-  window.__head = [hb.min.toArray(), hb.max.toArray()];
-  const band = new T.Mesh(new T.TorusGeometry(1, 0.11, 6, 18), flat(MONG)); attach(hd, band, new T.Vector3(hp.x, hb.min.y + hh * 0.76, cz + rz * 0.02)); band.scale.set(rx * 0.94, rz * 0.98, rx * 0.94); band.rotation.x = Math.PI / 2 + 0.1;
-  attach(hd, new T.Mesh(new T.IcosahedronGeometry(hh * 0.13, 1), flat(HAIR)), new T.Vector3(hp.x, top - hh * 0.02, hb.min.z + rz * 0.35)); }
+// Cabeza: medidas a partir de los vértices que mueve el hueso de la cabeza
+const hd = bone('head'), hp = wpos(hd), hb = new T.Box3();
+let body = null;
+coach.traverse(o => { if (!o.isSkinnedMesh || /Hair|Eye/.test(o.material.name)) return; body = o; const g2 = o.geometry, P = g2.attributes.position, SI = g2.attributes.skinIndex, SW = g2.attributes.skinWeight, hi = o.skeleton.bones.indexOf(hd), v = new T.Vector3();
+  for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === hi && SW.getComponent(i, k) > 0.6) { o.getVertexPosition(i, v); o.localToWorld(v); hb.expandByPoint(v); } });
+const top = hb.max.y, hh = top - hb.min.y, cz = (hb.min.z + hb.max.z) / 2, rx = (hb.max.x - hb.min.x) / 2, rz = (hb.max.z - hb.min.z) / 2;
+coach.traverse(o => { if (o.isMesh && o.material && /Hair/.test(o.material.name)) o.visible = false; });   // el pelo corto original se reemplaza
+// Pelo largo: modelo "Hair_Long" libre (CC0) de Quaternius, hecho para este mismo esqueleto; se engancha a los huesos del coach
+{ const hg = await load('./3d/ubc/hair/Hair_Long.gltf'); let hm = null; hg.scene.traverse(o => { if (o.isSkinnedMesh) hm = o; });
+  const sk = body.skeleton, names = sk.bones.map(b => b.name);
+  const bones = hm.skeleton.bones.map(b => sk.bones[names.indexOf(b.name)]), inv = hm.skeleton.boneInverses.map(m => m.clone());
+  const hair = new T.SkinnedMesh(hm.geometry, hm.material); hair.material.color = new T.Color('#3a2c24'); if (hair.material.normalMap) hair.material.normalScale.set(0.8, 0.8);
+  hair.castShadow = true; hair.frustumCulled = false; body.parent.add(hair); hair.position.copy(body.position); hair.quaternion.copy(body.quaternion); hair.scale.copy(body.scale);
+  hair.bind(new T.Skeleton(bones, inv), body.bindMatrix);
+}
+// Short holgado de Muay Thai: copia de la malla de cadera y muslos, inflada hacia afuera (más abajo, más ancha) y con cintura dorada;
+// usa el mismo esqueleto, así se mueve con las piernas
+if (body) {
+  const G = body.geometry, P = G.attributes.position, N = G.attributes.normal, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, idx = G.index, bones = body.skeleton.bones.map(b => b.name);
+  const bpos = body.skeleton.boneInverses.map(m => new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(m).invert())), yOf = nm => bpos[bones.indexOf(nm)].y;
+  const yPel = yOf('pelvis'), yKnee = yOf('calf_l'), yLow = yKnee + (yPel - yKnee) * 0.32, yTop = yPel + (yPel - yKnee) * 0.2;
+  const ok = i => { let b = '', w = 0; for (let k = 0; k < 4; k++) if (SW.getComponent(i, k) > w) { w = SW.getComponent(i, k); b = bones[SI.getComponent(i, k)]; } const y = P.getY(i); return /pelvis|thigh|spine_01/.test(b) && y > yLow && y < yTop; };
+  const tris = []; for (let f = 0; f < idx.count; f += 3) { const a = idx.getX(f), b = idx.getX(f + 1), c = idx.getX(f + 2); if (ok(a) && ok(b) && ok(c)) tris.push(a, b, c); }
+  const n = tris.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), si = new Float32Array(n * 4), sw = new Float32Array(n * 4), col = new Float32Array(n * 3);
+  const cB = new T.Color('#1f3fae'), cG = new T.Color(BAND_GOLD);
+  tris.forEach((v, k) => {
+    const y = P.getY(v), flare = 0.018 + 0.03 * Math.max(0, (yPel - y) / (yPel - yLow));
+    pos.set([P.getX(v) + N.getX(v) * flare, y + N.getY(v) * flare * 0.3, P.getZ(v) + N.getZ(v) * flare], k * 3); nor.set([N.getX(v), N.getY(v), N.getZ(v)], k * 3);
+    for (let q = 0; q < 4; q++) { si[k * 4 + q] = SI.getComponent(v, q); sw[k * 4 + q] = SW.getComponent(v, q); }
+  });
+  for (let f = 0; f < n; f += 3) { const ym = (pos[f * 3 + 1] + pos[f * 3 + 4] + pos[f * 3 + 7]) / 3, c = ym > yTop - (yTop - yLow) * 0.13 ? cG : cB; for (let q = 0; q < 3; q++) col.set([c.r, c.g, c.b], (f + q) * 3); }
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(pos, 3)); sg.setAttribute('normal', new T.BufferAttribute(nor, 3)); sg.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); sg.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); sg.setAttribute('color', new T.BufferAttribute(col, 3)); sg.computeVertexNormals();
+  const shorts = new T.SkinnedMesh(sg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.08, flatShading: true, side: T.DoubleSide }));
+  shorts.castShadow = true; shorts.frustumCulled = false; body.parent.add(shorts); shorts.position.copy(body.position); shorts.quaternion.copy(body.quaternion); shorts.scale.copy(body.scale);
+  shorts.bind(body.skeleton, body.bindMatrix);
+}
 const box = new T.Box3().setFromObject(coach), h = box.max.y - box.min.y; coach.scale.setScalar(1.8 / h); coach.position.y = -box.min.y * (1.8 / h);
 const mix = new T.AnimationMixer(coach), clips = {};
-const files = ['fighting-idle', ...MOVES.map(m => m[0])];
+const files = ['fighting-idle', ...MOVES.map(m => m[0]).filter(f => f !== 'hook')];
 await Promise.all(files.map(async f => { const a = await load(`./3d/anim/${f}.glb`); clips[f] = a.animations[0]; }));
 document.getElementById('load').remove();
 const idle = mix.clipAction(clips['fighting-idle']); idle.play();
 let cur = idle, busy = null;
 const now = document.getElementById('now'), btns = document.getElementById('btns');
+// Gancho de mano adelantada armado sobre el esqueleto (las animaciones libres sólo traen un golpe de arma "volado"):
+// codo fijo a 90°, brazo paralelo al piso, el antebrazo cruza por delante a la altura del mentón y la potencia sale del giro de cadera y torso.
+const UP = new T.Vector3(0, 1, 0), HOOK = { t: -1, dur: 1.05 }, ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+let LEAD = null, SGN = 1;
+function aimBone(b, child, target) {
+  b.updateMatrixWorld(true);
+  const bp = wpos(b), from = wpos(child).sub(bp).normalize(), to = target.clone().sub(bp).normalize();
+  const wq = b.getWorldQuaternion(new T.Quaternion()), pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  b.quaternion.copy(pq.multiply(new T.Quaternion().setFromUnitVectors(from, to).multiply(wq))); b.updateMatrixWorld(true);
+}
+function yawBone(b, ang) {
+  const wq = b.getWorldQuaternion(new T.Quaternion()), pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  b.quaternion.copy(pq.multiply(new T.Quaternion().setFromAxisAngle(UP, ang).multiply(wq))); b.updateMatrixWorld(true);
+}
+function hookPose(t) {
+  coach.updateMatrixWorld(true);
+  const F = new T.Vector3(0, 0, 1).applyQuaternion(coach.quaternion).setY(0).normalize(), pel = wpos(bone('pelvis'));
+  if (!LEAD) { LEAD = wpos(bone('hand_l')).sub(pel).dot(F) > wpos(bone('hand_r')).sub(pel).dot(F) ? 'l' : 'r';
+    const Lv0 = wpos(bone('upperarm_' + LEAD)).sub(pel).setY(0); SGN = Math.sign(new T.Vector3().crossVectors(UP, Lv0).dot(F)) || 1; }
+  const s = LEAD, o = s === 'l' ? 'r' : 'l', ua = bone('upperarm_' + s), la = bone('lowerarm_' + s), ha = bone('hand_' + s);
+  const touched = [bone('pelvis'), bone('spine_01'), bone('spine_02'), bone('spine_03'), ua, la];
+  if (t === 0 || !HOOK.base) HOOK.base = touched.map(b => b.quaternion.clone());   // pose de partida: se repone en cada cuadro para no acumular giros
+  touched.forEach((b, i) => b.quaternion.copy(HOOK.base[i])); coach.updateMatrixWorld(true);
+  const load = ease(t / 0.16) * (1 - ease((t - 0.16) / 0.1)), strike = ease((t - 0.18) / 0.17) * (1 - ease((t - 0.62) / 0.33));
+  const ang = (-0.12 * load + 0.6 * strike) * SGN;
+  yawBone(bone('pelvis'), ang * 0.4); yawBone(bone('spine_01'), ang * 0.2); yawBone(bone('spine_02'), ang * 0.2); yawBone(bone('spine_03'), ang * 0.2);
+  const S = wpos(ua), E0 = wpos(la), H0 = wpos(ha), a = E0.distanceTo(S), b = H0.distanceTo(E0);
+  const Lv = S.clone().sub(wpos(bone('upperarm_' + o))).setY(0).normalize(), Fc = new T.Vector3().crossVectors(Lv, UP); if (Fc.dot(F) < 0) Fc.negate();
+  const E = S.clone().addScaledVector(Fc, a * 0.78).addScaledVector(Lv, a * 0.55).addScaledVector(UP, a * 0.02), H = E.clone().addScaledVector(Lv, -b * 0.95).addScaledVector(Fc, b * 0.3).addScaledVector(UP, a * 0.32);
+  const tgt = H0.clone().lerp(H, strike), pole = E0.clone().sub(S).lerp(E.clone().sub(S), strike);
+  const dv = tgt.clone().sub(S), d = Math.min(Math.max(dv.length(), 0.05 * (a + b)), (a + b) * 0.999), dir = dv.normalize();
+  const ca = (a * a + d * d - b * b) / (2 * a * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), perp = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+  aimBone(ua, la, S.clone().addScaledVector(dir, a * ca).addScaledVector(perp, a * sa)); aimBone(la, ha, S.clone().addScaledVector(dir, d));
+}
 function play(id) {
-  const m = MOVES.find(x => x[0] === id), a = mix.clipAction(clips[id]);
+  const m = MOVES.find(x => x[0] === id);
+  if (id === 'hook') {
+    if (cur !== idle) { idle.reset(); idle.play(); cur.crossFadeTo(idle, 0.15, false); cur = idle; }
+    HOOK.t = 0; HOOK.base = null; busy = id; now.textContent = `${m[1]}: ${m[2]}`;
+    btns.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id)); return;
+  }
+  HOOK.t = -1;
+  const a = mix.clipAction(clips[id]);
   a.reset(); a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.enabled = true;
   cur.crossFadeTo(a, 0.18, false); a.play(); cur = a; busy = id;
   now.textContent = `${m[1]}: ${m[2]}`;
@@ -144,7 +221,11 @@ window.__play = play;
 const clock = new T.Clock();
 function size() { const w = innerWidth, hh = innerHeight; R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
-R.setAnimationLoop(() => { mix.update(Math.min(clock.getDelta(), 0.05)); ctl.update(); R.render(S, cam); });
+R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); mix.update(dt);
+  if (HOOK.t >= 0) { HOOK.t += dt; if (HOOK.t > HOOK.dur) { HOOK.t = -1; HOOK.base = null; busy = null; btns.querySelectorAll('button').forEach(b => b.classList.remove('on')); } else hookPose(HOOK.t); }
+  ctl.update(); R.render(S, cam); });
+window.__hookAt = t => { R.setAnimationLoop(null); mix.update(0); hookPose(t === 0 ? 0 : t); coach.updateMatrixWorld(true); R.render(S, cam); const F = new T.Vector3(0,0,1).applyQuaternion(coach.quaternion), pel = wpos(bone('pelvis')); return ['l','r'].map(s => s + ' hand ' + wpos(bone('hand_'+s)).sub(pel).dot(F).toFixed(3) + ' sh ' + wpos(bone('upperarm_'+s)).sub(pel).dot(F).toFixed(3) + ' foot ' + wpos(bone('foot_'+s)).sub(pel).dot(F).toFixed(3) + ' hy ' + wpos(bone('hand_'+s)).y.toFixed(2) + ' shy ' + wpos(bone('upperarm_'+s)).y.toFixed(2)).join(' | '); };
+window.__side = a => { window.__cam0 = window.__cam0 || cam.position.clone(); cam.position.copy(__cam0); const v = cam.position.clone().sub(ctl.target); v.applyAxisAngle(new T.Vector3(0,1,0), a); cam.position.copy(ctl.target).add(v); cam.lookAt(ctl.target); };
 window.__ready = true;
 </script>
 </body>
