@@ -128,26 +128,28 @@ coach.traverse(o => { if (o.isMesh && o.material && /Hair/.test(o.material.name)
   hair.castShadow = true; hair.frustumCulled = false; body.parent.add(hair); hair.position.copy(body.position); hair.quaternion.copy(body.quaternion); hair.scale.copy(body.scale);
   hair.bind(new T.Skeleton(bones, inv), body.bindMatrix);
 }
-// Short holgado de Muay Thai: copia de la malla de cadera y muslos, inflada hacia afuera (más abajo, más ancha) y con cintura dorada;
-// usa el mismo esqueleto, así se mueve con las piernas
+// Short de Muay Thai: pantalón libre (CC0) "Male_Peasant_Legs" de Quaternius, hecho para este esqueleto, recortado arriba de la rodilla,
+// más holgado y con la cintura dorada; se engancha a los huesos del coach, así se mueve con las piernas
 if (body) {
-  const G = body.geometry, P = G.attributes.position, N = G.attributes.normal, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, idx = G.index, bones = body.skeleton.bones.map(b => b.name);
-  const bpos = body.skeleton.boneInverses.map(m => new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(m).invert())), yOf = nm => bpos[bones.indexOf(nm)].y;
-  const yPel = yOf('pelvis'), yKnee = yOf('calf_l'), yLow = yKnee + (yPel - yKnee) * 0.32, yTop = yPel + (yPel - yKnee) * 0.2;
-  const ok = i => { let b = '', w = 0; for (let k = 0; k < 4; k++) if (SW.getComponent(i, k) > w) { w = SW.getComponent(i, k); b = bones[SI.getComponent(i, k)]; } const y = P.getY(i); return /pelvis|thigh|spine_01/.test(b) && y > yLow && y < yTop; };
-  const tris = []; for (let f = 0; f < idx.count; f += 3) { const a = idx.getX(f), b = idx.getX(f + 1), c = idx.getX(f + 2); if (ok(a) && ok(b) && ok(c)) tris.push(a, b, c); }
-  const n = tris.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), si = new Float32Array(n * 4), sw = new Float32Array(n * 4), col = new Float32Array(n * 3);
-  const cB = new T.Color('#1f3fae'), cG = new T.Color(BAND_GOLD);
+  const lg = await load('./3d/ubc/shorts/legs.gltf'); let lm = null; lg.scene.traverse(o => { if (o.isSkinnedMesh) lm = o; });
+  const G = lm.geometry, P = G.attributes.position, N = G.attributes.normal, UV = G.attributes.uv, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, idx = G.index;
+  const lb = lm.skeleton.bones.map(b => b.name), lpos = lm.skeleton.boneInverses.map(m => new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(m).invert()));
+  const yPel = lpos[lb.indexOf('pelvis')].y, yKnee = lpos[lb.indexOf('calf_l')].y, yCut = yKnee + (yPel - yKnee) * 0.3;
+  let yTop = -1; for (let v = 0; v < P.count; v++) yTop = Math.max(yTop, P.getY(v));
+  const tris = []; for (let f = 0; f < idx.count; f += 3) { const a = idx.getX(f), b = idx.getX(f + 1), c = idx.getX(f + 2); if (P.getY(a) > yCut && P.getY(b) > yCut && P.getY(c) > yCut) tris.push(a, b, c); }
+  const n = tris.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Float32Array(n * 4), sw = new Float32Array(n * 4), col = new Float32Array(n * 3);
+  const cB = new T.Color('#1d3db0'), cG = new T.Color(BAND_GOLD), cW = new T.Color('#f1efe9');
   tris.forEach((v, k) => {
-    const y = P.getY(v), flare = 0.018 + 0.03 * Math.max(0, (yPel - y) / (yPel - yLow));
-    pos.set([P.getX(v) + N.getX(v) * flare, y + N.getY(v) * flare * 0.3, P.getZ(v) + N.getZ(v) * flare], k * 3); nor.set([N.getX(v), N.getY(v), N.getZ(v)], k * 3);
+    const y = P.getY(v), flare = 0.02 + 0.035 * Math.max(0, Math.min(1, (yPel - y) / (yPel - yCut)));
+    pos.set([P.getX(v) + N.getX(v) * flare, y + N.getY(v) * flare * 0.2, P.getZ(v) + N.getZ(v) * flare], k * 3); nor.set([N.getX(v), N.getY(v), N.getZ(v)], k * 3); uv.set([UV.getX(v), UV.getY(v)], k * 2);
+    const ys = y, c = ys > yTop - 0.055 ? cG : ys < yCut + 0.025 ? cW : cB; col.set([c.r, c.g, c.b], k * 3);
     for (let q = 0; q < 4; q++) { si[k * 4 + q] = SI.getComponent(v, q); sw[k * 4 + q] = SW.getComponent(v, q); }
   });
-  for (let f = 0; f < n; f += 3) { const ym = (pos[f * 3 + 1] + pos[f * 3 + 4] + pos[f * 3 + 7]) / 3, c = ym > yTop - (yTop - yLow) * 0.13 ? cG : cB; for (let q = 0; q < 3; q++) col.set([c.r, c.g, c.b], (f + q) * 3); }
-  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(pos, 3)); sg.setAttribute('normal', new T.BufferAttribute(nor, 3)); sg.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); sg.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); sg.setAttribute('color', new T.BufferAttribute(col, 3)); sg.computeVertexNormals();
-  const shorts = new T.SkinnedMesh(sg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.08, flatShading: true, side: T.DoubleSide }));
+  const sg = new T.BufferGeometry(); [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['skinIndex', si, 4], ['skinWeight', sw, 4], ['color', col, 3]].forEach(([k, a, s]) => sg.setAttribute(k, new T.BufferAttribute(a, s)));
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.1, side: T.DoubleSide, normalMap: lm.material.normalMap || null }); if (mat.normalMap) mat.normalScale.set(0.9, 0.9);
+  const shorts = new T.SkinnedMesh(sg, mat), sk = body.skeleton, names = sk.bones.map(b => b.name);
   shorts.castShadow = true; shorts.frustumCulled = false; body.parent.add(shorts); shorts.position.copy(body.position); shorts.quaternion.copy(body.quaternion); shorts.scale.copy(body.scale);
-  shorts.bind(body.skeleton, body.bindMatrix);
+  shorts.bind(new T.Skeleton(lm.skeleton.bones.map(b => sk.bones[names.indexOf(b.name)]), lm.skeleton.boneInverses.map(m => m.clone())), body.bindMatrix);
 }
 const box = new T.Box3().setFromObject(coach), h = box.max.y - box.min.y; coach.scale.setScalar(1.8 / h); coach.position.y = -box.min.y * (1.8 / h);
 const mix = new T.AnimationMixer(coach), clips = {};
