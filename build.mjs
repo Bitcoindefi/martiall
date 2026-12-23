@@ -9,6 +9,8 @@ for (const f of ['index.html', 'app.js', 'coach.js', 'moves.js', 'track.js', 'fx
 await cp('icons', `${OUT}/icons`, { recursive: true });
 // Muestra 3D: personaje y animaciones CC0 (Quaternius vía Mesh2Motion) con three.js
 await cp('muestra3d.html', `${OUT}/muestra3d.html`); await cp('3d', `${OUT}/3d`, { recursive: true });
+// Tutoriales grabados con el coach 3D: ya traen la voz y los efectos (ElevenLabs)
+await cp('ring', `${OUT}/ring`, { recursive: true });
 await cp('voice.json', `${OUT}/voice/voice.json`);
 // Comunidad: la URL y la clave pública (anon) de Supabase van al cliente; la base se prepara con supabase/schema.sql.
 const E = process.env, SBURL = E.NEXT_PUBLIC_SUPABASE_URL || E.SUPABASE_URL || '', SBKEY = E.NEXT_PUBLIC_SUPABASE_ANON_KEY || E.SUPABASE_ANON_KEY || E.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';

@@ -186,6 +186,7 @@ function home() {
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
     ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
+    ${caminoHTML()}
     <h2>¿Qué quieres entrenar?</h2>
   </div></section>
   <div class="dtiles">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length, r = SESSIONS.filter(x => x.d === k).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Tutorial nuevo</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas · ${r} ${r === 1 ? 'rutina' : 'rutinas'}</span></div></a>`; }).join('')}
@@ -357,6 +358,38 @@ function techs(f) {
 let metroT = null;
 function stopMetro() { clearInterval(metroT); metroT = null; }
 const claseLink = id => { const c = Object.values(CLASES).find(x => x.tech === id || x.practice.some(p => p[0] === id)); return c ? `<a class="clPromo" href="#clase/${c.id}"><b>Clase con el coach</b><span>${c.title}: te la explica con su voz, paso a paso. Y la grabás como reel.</span></a>` : ''; };
+// tutoriales grabados con el coach 3D en el estadio: ring/<técnica>.mp4
+const RING = { calor: 'Calentamiento', gmt: 'La guardia', jab: 'El jab', cross: 'El directo', hook: 'El gancho', upper: 'Uppercut', combo: 'Uno, dos, tres', combo2: 'Uno, dos, patada baja', combo3: 'Teep, directo, circular', elbow: 'Codazo', knee: 'Rodillazo', teep: 'Teep', frontkick: 'Patada frontal', rkick: 'Patada circular', lowkick: 'Patada baja', highkick: 'Patada alta', sidekick: 'Patada lateral', check: 'Bloqueo de patada', contra: 'Bloqueá y contestá', esquiva: 'Esquivá y contestá', blancos: 'Dónde pega cada golpe', serie: 'Ocho golpes seguidos', serie2: 'Ocho golpes con patadas' };
+const ringVid = id => `<video controls playsinline preload="none" poster="ring/${id}.jpg" src="ring/${id}.mp4"></video>`;
+// recorrido: los videos del ring en orden, con lo que ya viste marcado; un video cuenta como visto cuando termina
+const CAMINO = [['Empezá por acá', ['calor', 'gmt', 'jab', 'cross', 'combo']], ['Sumá golpes', ['hook', 'upper', 'elbow', 'knee']], ['Patadas', ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos']], ['Combinaciones', ['combo2', 'combo3', 'serie', 'serie2']], ['Defensa y contraataque', ['check', 'contra', 'esquiva']]];
+const RONDAS = { asalto: 'Solo: leés el golpe y lo tirás con el coach.', sparring: 'Con rival: él ataca, vos te defendés y contestás.' };
+// si hay una lista, solo se muestran los videos que ya están (sirve mientras se graban de nuevo)
+const RINGSI = ['serie', 'serie2'];
+if (RINGSI) { for (const o of [RING, RONDAS]) for (const k in o) if (!RINGSI.includes(k)) delete o[k]; for (const c of CAMINO) c[1] = c[1].filter(id => RING[id]); CAMINO.splice(0, CAMINO.length, ...CAMINO.filter(c => c[1].length)); }
+const caminoIds = () => CAMINO.flatMap(c => c[1]);
+const caminoSigue = () => caminoIds().find(id => !(DB.vistos || {})[id]);
+const caminoFig = (id, txt, sig) => `<figure data-ring="${id}" class="${(DB.vistos || {})[id] ? 'visto' : ''}${id === sig ? ' sigue' : ''}">${ringVid(id)}<figcaption>${txt}</figcaption></figure>`;
+const caminoTxt = () => {
+  const V = DB.vistos || {}, ids = caminoIds(), n = ids.filter(i => V[i]).length, s = caminoSigue();
+  return !n ? `${ids.length > 1 ? `Son ${ids.length} videos cortos, en orden.` : 'Hay un video corto.'}${RING.calor ? ' Empezá por el calentamiento.' : ''}` : s ? `Viste ${n} de ${ids.length}. Sigue: ${RING[s]}.` : Object.keys(RONDAS).length ? 'Viste todos. Ahora probá los asaltos de un minuto.' : 'Viste todos.';
+};
+function caminoHTML() {
+  const V = DB.vistos || {}, sig = caminoSigue();
+  const nombre = id => M[id] ? `<a href="#t/${id}">${RING[id]}</a>` : `<span>${RING[id]}</span>`;
+  const tramos = CAMINO.map(([n, ids], k) => `<details class="camD"${ids.includes(sig) || (!sig && !k) ? ' open' : ''}><summary class="camN"><b>${k + 1}. ${n}</b><span data-camn="${k}">${ids.filter(i => V[i]).length} de ${ids.length}</span></summary><div class="tutV">${ids.map(id => caminoFig(id, nombre(id), sig)).join('')}</div></details>`).join('');
+  const rondas = Object.entries(RONDAS).map(([id, t]) => caminoFig(id, `<span>${t}</span>`)).join('');
+  return `<div class="ringBox"><b class="tutH">Aprendé en el ring</b><p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}<p class="camC">Coach 3D: cuerpo de MakeHuman (CC0), cabeza de Quaternius (CC0), animaciones de Mesh2Motion (CC0) y CMU Mocap. Guante: “Boxing Glove” de Incg5764, CC BY 4.0. Manos: Handy.js (MIT). Estadio con piezas de OpenGame (Apache 2.0) y luz de Poly Haven (CC0). Voz: ElevenLabs.</p></div>`;
+}
+document.addEventListener('ended', e => {
+  const f = e.target && e.target.closest && e.target.closest('[data-ring]');
+  if (!f) return;
+  DB.vistos = DB.vistos || {}; DB.vistos[f.dataset.ring] = Date.now(); save(); f.classList.add('visto');
+  const s = caminoSigue();
+  document.querySelectorAll('[data-ring]').forEach(x => x.classList.toggle('sigue', x.dataset.ring === s));
+  CAMINO.forEach(([, ids], k) => { const c = document.querySelector(`[data-camn="${k}"]`); if (c) c.textContent = `${ids.filter(i => DB.vistos[i]).length} de ${ids.length}`; });
+  const p = document.querySelector('[data-camp]'); if (p) p.textContent = caminoTxt();
+}, true);
 function tut(id) {
   const m = M[id], P = prep(m), d = m.d[0], phases = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
   const crit = [...new Set((m.hits || []).flatMap(h => h.c.map(c => c.m)))];
