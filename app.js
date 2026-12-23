@@ -184,9 +184,9 @@ function home() {
     <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
     <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
+    ${caminoHTML()}
     ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
-    ${caminoHTML()}
     <h2>¿Qué quieres entrenar?</h2>
   </div></section>
   <div class="dtiles">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length, r = SESSIONS.filter(x => x.d === k).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Tutorial nuevo</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas · ${r} ${r === 1 ? 'rutina' : 'rutinas'}</span></div></a>`; }).join('')}
@@ -365,7 +365,7 @@ const ringVid = id => `<video controls playsinline preload="none" poster="ring/$
 const CAMINO = [['Empezá por acá', ['calor', 'gmt', 'jab', 'cross', 'combo']], ['Sumá golpes', ['hook', 'upper', 'elbow', 'knee']], ['Patadas', ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos']], ['Combinaciones', ['combo2', 'combo3', 'serie', 'serie2']], ['Defensa y contraataque', ['check', 'contra', 'esquiva']]];
 const RONDAS = { asalto: 'Solo: leés el golpe y lo tirás con el coach.', sparring: 'Con rival: él ataca, vos te defendés y contestás.' };
 // si hay una lista, solo se muestran los videos que ya están (sirve mientras se graban de nuevo)
-const RINGSI = ['serie', 'serie2'];
+const RINGSI = ['cross', 'hook', 'jab', 'serie', 'serie2'];
 if (RINGSI) { for (const o of [RING, RONDAS]) for (const k in o) if (!RINGSI.includes(k)) delete o[k]; for (const c of CAMINO) c[1] = c[1].filter(id => RING[id]); CAMINO.splice(0, CAMINO.length, ...CAMINO.filter(c => c[1].length)); }
 const caminoIds = () => CAMINO.flatMap(c => c[1]);
 const caminoSigue = () => caminoIds().find(id => !(DB.vistos || {})[id]);
