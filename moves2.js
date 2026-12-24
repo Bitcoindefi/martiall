@@ -415,7 +415,7 @@ NEW.push(
   { id: 'arbol', n: 'El árbol', num: 'AR', d: ['yo'], lv: 1, pl: 'F', fx: null, yaw: 58, sum: 'Vrksasana: equilibrio en un pie con la planta del otro en la pantorrilla y los brazos arriba.',
     f: [{ n: 'De pie, manos al pecho', p: Y_TR0 }, { n: 'Planta del pie a la pantorrilla y brazos arriba', p: Y_TR, d: 1.3 }, { n: 'Mirá un punto fijo y crecé', p: Y_TR, d: 2.6 }, { n: 'Bajá con control', p: Y_TR0, d: 1.1 }, G(Y_TR0, 0.5)],
     hits: [{ f: 2, c: [{ k: 'tilt', max: 12, tol: 15, w: 1.5, m: 'Torso erguido y quieto' }, { k: 'above', p: ['Lw', 'Ls'], v: 0.3, tol: 0.4, w: 1, m: 'Brazos arriba' }] }],
-    how: ['Apoyá el peso en un pie y mirá un punto fijo.', 'Llevá la planta del otro pie al interior del muslo o de la pantorrilla, nunca sobre la rodilla.', 'La rodilla abre hacia el costado; manos juntas arriba, como ramas.', 'Crece hacia el techo, respira y baja con control. Repetí del otro lado.'],
+    how: ['Apoyá el peso en un pie y mirá un punto fijo.', 'Llevá la planta del otro pie al interior del muslo o de la pantorrilla, nunca sobre la rodilla.', 'La rodilla abre hacia el costado; manos juntas arriba, como ramas.', 'Crecé hacia el techo, respirá y bajá con control. Repetí del otro lado.'],
     err: ['Apoyar el pie sobre la rodilla.', 'Sacar la cadera hacia un costado.', 'Aguantar la respiración.'], src: YOGA_SRC },
   { id: 'cobra', n: 'La cobra', num: 'CO', d: ['yo'], lv: 1, pl: 'WN', fx: null, yaw: 40, sum: 'Bhujangasana: boca abajo, despega el pecho con la cadera apoyada.',
     f: [{ n: 'Boca abajo, manos bajo los hombros', p: Y_PRONE }, { n: 'Inhala: despega el pecho', p: Y_COB, d: 1.4 }, { n: 'Hombros lejos de las orejas', p: Y_COB, d: 1.8 }, { n: 'Exhala: bajá despacio', p: Y_PRONE, d: 1.3 }, G(Y_PRONE, 0.6)],
