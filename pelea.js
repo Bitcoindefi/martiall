@@ -46,23 +46,26 @@ const CSS = `
 .pl .pad{position:absolute;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pl .pad[hidden]{display:none}.pl .pad button{min-height:62px;font-size:18px}.pl .pad button small{display:block;font-weight:500;color:#a59db0;font-size:12px}
 .pl .pad .es{background:#f5b82e;border-color:#f5b82e;color:#17151c}.pl .pad .cu{background:#2f5be0;border-color:#2f5be0}.pl .pad .es small,.pl .pad .cu small{color:inherit;opacity:.8}
-.pl .capa{position:absolute;inset:0;background:#0f0d13f2;display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));overflow:auto}
+.pl .capa{position:absolute;inset:0;background:#0f0d13f2;display:flex;padding:calc(70px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.pl.pre .capa{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:0;background:#0f0d13}.pl.pre .hud,.pl.pre .top2,.pl.pre .pad,.pl.pre .pip,.pl.pre .sin3d{display:none}
 .pl .capa[hidden]{display:none}.pl .capa.clara{background:#0f0d13b8}
-.pl .caja{width:min(100%,520px);display:grid;gap:12px}
+.pl .caja{width:min(100%,520px);display:grid;gap:12px;margin:auto}
+.pl .cab{display:flex;align-items:center;justify-content:space-between;gap:10px}.pl .cab button{min-height:44px}
+.pl .pie{position:sticky;bottom:0;display:grid;gap:8px;margin:0 -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:#0f0d13;border-top:1px solid #2a2633}
 .pl h2{font:400 clamp(30px,8vw,44px)/1.05 Anton,sans-serif;margin:0}.pl p{margin:0;color:#d9d3df;font-size:16px;line-height:1.45}
 .pl ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}.pl li{display:grid;grid-template-columns:26px 1fr;gap:10px;color:#d9d3df;font-size:15px;line-height:1.4}
 .pl li i{width:26px;height:26px;border-radius:8px;display:block}.pl li b{color:#fff}
 .pl .fila{display:flex;gap:8px;flex-wrap:wrap}.pl .fila>*{flex:1}
 .pl .chip2{min-height:44px;border-radius:99px;padding:6px 12px}.pl .chip2[aria-pressed=true]{background:#fff;color:#17151c;border-color:#fff}
 .pl label.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:#d9d3df}.pl label.chk input{width:22px;height:22px;accent-color:#d9302a;flex:none}
-.pl .est{font-size:14px;color:#f5b82e;min-height:1.3em}
+.pl .est{font-size:14px;color:#f5b82e}.pl .est:empty{display:none}
 .pl .cuenta{font:400 120px/1 Anton,sans-serif;text-align:center}
 .pl .aro{width:150px;height:150px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font:700 16px Barlow,sans-serif;background:conic-gradient(#35d07f var(--p,0%),#2a2633 0)}
 .pl .aro span{width:122px;height:122px;border-radius:50%;background:#0f0d13;display:grid;place-items:center;text-align:center;padding:10px}
 .pl .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pl .nums div{background:#1b1822;border-radius:14px;padding:10px 6px;text-align:center}
 .pl .nums b{display:block;font:400 28px/1.1 Anton,sans-serif}.pl .nums span{font-size:12px;color:#a59db0}
 .pl .tip{background:#1b1822;border-left:5px solid #f5b82e;border-radius:12px;padding:12px 14px;color:#fff}
-.pelea-in{max-width:760px}.pelea-in .pasos{display:grid;gap:10px;margin:16px 0}.pelea-in .pasos div{background:var(--soft);border-radius:16px;padding:14px}.pelea-in .pasos b{display:block;font:700 20px/1.15 "Barlow Condensed",sans-serif}.pelea-in .pasos span{color:var(--mute);font-size:15px}
+.pelea-in{max-width:760px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}.pelea-in .pasos{display:grid;gap:10px;margin:16px 0}.pelea-in .pasos div{background:var(--soft);border-radius:16px;padding:14px}.pelea-in .pasos b{display:block;font:700 20px/1.15 "Barlow Condensed",sans-serif}.pelea-in .pasos span{color:var(--mute);font-size:15px}
 .pelea-in .marca{color:var(--mute);margin:10px 0 0}.pelea-in .prueba{display:inline-block;font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#17151c;background:var(--gold);padding:7px 10px;border-radius:8px;margin:18px 0 10px}
 `;
 const HTML = `
@@ -140,17 +143,16 @@ export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
   const muestra = html => { caja.innerHTML = html; capa.hidden = false; capa.classList.remove('clara'); const b = caja.querySelector('button'); if (b) b.focus({ preventScroll: true }); };
 
   function puerta() {
-    modo = 'puerta';
-    muestra(`<h2>Pelea de boxeo</h2><p>Tres rounds de 45 segundos contra ${RIVAL}. Pegás, esquivás y te cubrís con tu cuerpo.</p>
-      <ul><li><i style="background:#f5b82e"></i><span><b>Cartel amarillo: esquivá.</b> Mové la cabeza y el tronco a un costado, o agachate.</span></li>
-      <li><i style="background:#2f5be0"></i><span><b>Cartel azul: cubrite.</b> Los dos guantes pegados a la cara.</span></li>
-      <li><i style="background:#1f9d6b"></i><span><b>Cartel verde: pegá.</b> Jab y directo bien estirados. La otra mano queda arriba.</span></li></ul>
+    modo = 'puerta'; el.classList.add('pre');
+    muestra(`<div class="cab"><h2>Pelea de boxeo</h2><button id="plX">Cerrar</button></div><p>Tres rounds de 45 segundos contra ${RIVAL}. Pegás, esquivás y te cubrís con tu cuerpo.</p>
+      <ul><li><i style="background:#f5b82e"></i><span><b>Amarillo: esquivá.</b> Tronco a un costado, o agachate.</span></li>
+      <li><i style="background:#2f5be0"></i><span><b>Azul: cubrite.</b> Los dos guantes pegados a la cara.</span></li>
+      <li><i style="background:#1f9d6b"></i><span><b>Verde: pegá.</b> Jab y directo, con la otra mano arriba.</span></li></ul>
       <div class="fila" role="group" aria-label="Nivel">${Object.entries(NIVEL).map(([k, v]) => `<button class="chip2" data-n="${k}" aria-pressed="${k === nivel}">${v.n}</button>`).join('')}</div>
-      <label class="chk"><input type="checkbox" id="plSuave"><span>Movimientos chicos: alcanza con inclinarte un poco y no hace falta agacharse.</span></label>
-      <p style="font-size:14px">Dejá 2 metros libres alrededor. Apoyá el teléfono a la altura del pecho, a 2 metros, y parate un poco en diagonal. Si te mareás o algo duele, pará.</p>
-      <p class="est" id="plEst"></p>
-      <div class="fila"><button class="go" id="plCam">Activar cámara</button><button id="plBot">Jugar con botones</button></div>
-      <p style="font-size:13px;color:#a59db0">El video no sale del teléfono: la postura se calcula acá mismo.</p>`);
+      <label class="chk"><input type="checkbox" id="plSuave"><span>Movimientos chicos: alcanza con inclinarte un poco, sin agacharte.</span></label>
+      <p style="font-size:14px">Dejá 2 metros libres. Teléfono a la altura del pecho, a 2 metros, y parate un poco en diagonal. Si te mareás o algo duele, pará. El video no sale del teléfono.</p>
+      <div class="pie"><p class="est" id="plEst"></p><div class="fila"><button class="go" id="plCam">Activar cámara</button><button id="plBot">Jugar con botones</button></div></div>`);
+    $('#plX').onclick = cierra;
     caja.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { nivel = b.dataset.n; caja.querySelectorAll('[data-n]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#plBot').onclick = () => { A.despierta(); suave = $('#plSuave').checked; cam = false; arranca(); };
     $('#plCam').onclick = async () => {
@@ -162,7 +164,7 @@ export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
     };
   }
   function arranca() {
-    P = crearPelea({ nivel }); P.tolerancia(cam ? 0.22 : 0.03); G = crearGestos({ zurdo: zurdo(), suave }); if (R) R.levanta();
+    el.classList.remove('pre'); P = crearPelea({ nivel }); P.tolerancia(cam ? 0.22 : 0.03); G = crearGestos({ zurdo: zurdo(), suave }); if (R) R.levanta();
     $('#plPip').hidden = !cam; $('#plPad').hidden = cam; sign.hidden = true; pinta();
     if (cam) { modo = 'calibra'; muestra(`<h2>Ponete en guardia</h2><div class="aro" id="plAro"><span id="plAroT">Buscándote…</span></div><p style="text-align:center">Los dos puños a la altura de la cara, quieto un segundo. Tenés que verte de la cadera para arriba.</p>`); capa.classList.add('clara'); }
     else cuentaAtras();
@@ -257,8 +259,9 @@ export function pelea(view) {
   estilos(); const D = lee(), marca = Object.entries(NIVEL).filter(([k]) => D[k]).map(([k, v]) => `${v.n}: ${D[k].g} ganadas, ${D[k].p} perdidas`).join(' · ');
   view.innerHTML = `<section class="sec pelea-in"><span class="prueba">Nuevo · en prueba</span><h1>Pelea de boxeo</h1>
     <p class="lead2">Ya no es solo imitar al coach: enfrente hay un rival que ataca. Esquivás y te cubrís de verdad, y pegás cuando queda abierto. Cuanto mejor la técnica, más daño.</p>
+    <div class="ctas" style="margin-top:16px"><button class="btn big" id="plAbre">Pelear</button></div>
     <div class="pasos"><div><b>Leé el golpe</b><span>${RIVAL} avisa antes de pegar. Amarillo se esquiva, azul se cubre.</span></div><div><b>Contragolpeá</b><span>Después de una buena defensa queda abierto un segundo: ahí tus golpes valen el doble.</span></div><div><b>Cuidá el aire</b><span>Tirar golpes sin parar te deja sin aguante y pegás la mitad.</span></div></div>
-    <div class="ctas"><button class="btn" id="plAbre">Pelear</button><a class="btn alt" href="#d/bx">Practicar boxeo antes</a></div>
+    <div class="ctas"><a class="btn alt" href="#d/bx">Practicar boxeo antes</a></div>
     ${marca ? `<p class="marca">Tu marca. ${marca}</p>` : ''}</section>`;
   view.querySelector('#plAbre').onclick = () => abrirPelea({ alCerrar: () => { if (location.hash === '#pelea') pelea(view); } });
 }
