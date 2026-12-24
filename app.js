@@ -6,6 +6,7 @@ import * as TR from './track.js';
 import { renderCoach, guideFrames } from './fx.js';
 import { HOJA, foto, cuadro, pasos } from './fotos.js';
 import * as VO from './voice.js';
+import * as FX from './sfx.js';
 import * as S3 from './stage3d.js';
 import { openStudio, fmtPace } from './studio.js';
 import { openRun, showRun, routeSVG } from './run.js';
@@ -29,13 +30,16 @@ const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { g
 
 // ---------- audio y voz ----------
 let AC = null;
-function ensureAudio() { VO.unlock(); if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); }
+function ensureAudio() { VO.unlock(); if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); if (AC && DB.set.snd) FX.carga(AC, UISFX); }
+// Sonidos del juego generados con ElevenLabs (sfx/ui). fx() devuelve false si ese sonido todavía no cargó y entonces suena el tono sintetizado de siempre
+const UISFX = ['ritmo', 'perfecto', 'bien', 'ok', 'fallo', 'cuenta', 'tic'].map(n => 'ui/' + n);
+const fx = (n, v = 1, vel = 1) => !!(AC && DB.set.snd && FX.toca(AC, 'ui/' + n, v, vel));
 function tone(f, d, type = 'sine', v = 0.25, t0 = 0, f2) {
   if (!AC || !DB.set.snd) return;
   try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.05); } catch (e) {}
 }
-const kick = () => tone(150, 0.18, 'sine', 0.55, 0, 45);
-const SFX = { p: () => { tone(880, 0.12, 'triangle', 0.2); tone(1320, 0.2, 'triangle', 0.18, 0.08); }, b: () => tone(988, 0.15, 'triangle', 0.18), o: () => tone(660, 0.12, 'triangle', 0.15), f: () => tone(160, 0.2, 'sawtooth', 0.1) };
+const kick = () => fx('ritmo', 0.9) || tone(150, 0.18, 'sine', 0.55, 0, 45);
+const SFX = { p: () => { if (!fx('perfecto', 0.8)) { tone(880, 0.12, 'triangle', 0.2); tone(1320, 0.2, 'triangle', 0.18, 0.08); } }, b: () => fx('bien', 0.7) || tone(988, 0.15, 'triangle', 0.18), o: () => fx('ok', 0.6) || tone(660, 0.12, 'triangle', 0.15), f: () => fx('fallo', 0.7) || tone(160, 0.2, 'sawtooth', 0.1) };
 function say(t) { if (!DB.set.voz) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-AR'; u.rate = 1.1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
 
 // ---------- escenario ----------
@@ -508,7 +512,7 @@ function tut(id) {
   const tg = $('#tGo'); if (tg) tg.onclick = () => play({ id: 'tec-' + id, title: m.n, sub: 'Práctica de técnica', disc: d, items: [{ m: id, n: m.hold ? 3 : 8 }] });
   if (m.nocam) {
     const r = $('#spm'), upd = () => { $('#spmV').textContent = r.value; k = (120 / +r.value) / P.T; if (metroT) { stopMetro(); startM(); } };
-    const startM = () => { ensureAudio(); metroT = setInterval(() => tone(1200, 0.05, 'square', 0.12), 60000 / +r.value); };
+    const startM = () => { ensureAudio(); metroT = setInterval(() => fx('tic', 0.8) || tone(1200, 0.05, 'square', 0.12), 60000 / +r.value); };
     r.oninput = upd; upd(); sp = 1; view.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', x.dataset.sp === '1'));
     $('#spmGo').onclick = e => { if (metroT) { stopMetro(); e.target.setAttribute('aria-pressed', 'false'); } else { startM(); e.target.setAttribute('aria-pressed', 'true'); } };
   }
@@ -661,7 +665,7 @@ function tick(now) {
       }
     } else {
       $('#pName').firstChild.textContent = st.m.n; $('#pSub').textContent = st.lab; renderTrack();
-      if (st.m.loop) tone(1200, 0.05, 'square', 0.1);
+      if (st.m.loop && !fx('tic', 0.7)) tone(1200, 0.05, 'square', 0.1);
       // una vez dicho el nombre, se cuentan las repeticiones; en sombra se anuncia cada combinación
       if (st.sh) { if (!st.combo || st.combo[0] === st.id) sayCombo(st.combo || [st.id]); }
       else if (!st.m.loop && (!st.combo || st.combo[0] === st.id)) voice('c' + (st.rep + 1), String(st.rep + 1));
@@ -671,7 +675,7 @@ function tick(now) {
     const rem = st.t0 + st.T - ct, ev = PL.ev || (PL.ev = {});
     if (!st.prep && st.mod && rem <= 6.2 && !ev.mod) { ev.mod = true; announceMod(st.mod); }
     if (!ev.name && rem <= (st.prep ? PREP - 1.5 : 4.4)) { ev.name = true; sayName(st.nm); }
-    for (const n of [3, 2, 1]) if (rem <= n && !ev['n' + n]) { ev['n' + n] = true; tone(n === 1 ? 880 : 660, 0.12, 'square', 0.15); }
+    for (const n of [3, 2, 1]) if (rem <= n && !ev['n' + n]) { ev['n' + n] = true; if (!fx('cuenta', 0.7, n === 1 ? 1.335 : 1)) tone(n === 1 ? 880 : 660, 0.12, 'square', 0.15); }
     $('#count').textContent = rem <= (st.prep ? PREP : 5) ? Math.max(1, Math.ceil(rem)) : '';
   } else if (PL.run && PL.ev && PL.ev.n1 && !PL.ev.go) { PL.ev.go = true; $('#count').textContent = ''; }
   if (PL.run && st.rest) $('#pSub').textContent = `${st.prep ? 'Ahora' : 'Sigue'}: ${st.nm ? st.nm.txt : st.m.n} · ${Math.min(Math.ceil(st.T), Math.max(0, Math.ceil(st.t0 + st.T - Math.max(0, ct))))} s`;

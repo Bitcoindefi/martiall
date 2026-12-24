@@ -3,6 +3,7 @@
 import * as TR from './track.js';
 import { crearPelea, NIVEL, ROUNDS, consejo } from './pelea-motor.js';
 import { crearGestos } from './pelea-gestos.js';
+import * as FX from './sfx.js';
 
 const KEY = 'mt-pelea', RIVAL = 'Rojo';
 const lee = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
@@ -83,31 +84,31 @@ const HTML = `
 <video id="plVid" playsinline muted hidden></video>`;
 
 // ---------- sonido ----------
-// Golpes, campana y público: efectos generados con ElevenLabs (sfx/pelea, ver FUENTE.md). Avisos y cuenta: sintetizados.
-// Si un archivo todavía no cargó o no hay red, suena la versión sintetizada.
-const SFX = ['campana', 'golpe-1', 'golpe-2', 'golpe-3', 'bloqueo', 'aire', 'esquive', 'recibido', 'ovacion', 'publico'];
+// Efectos generados con ElevenLabs (sfx/pelea, ver sfx/FUENTE.md). Si un archivo todavía no cargó o no hay red, suena la versión sintetizada.
+const SFX = ['campana', 'golpe-1', 'golpe-2', 'golpe-3', 'jab-1', 'jab-2', 'jab-3', 'bloqueo', 'aire', 'esquive', 'recibido', 'ovacion', 'publico', 'aviso', 'abre', 'tac'].map(n => 'pelea/' + n);
 function audio() {
   let AC = null; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
-  const on = sonido(), B = {}, usos = {}; let amb = null, quiere = false, turno = 0;
+  const on = sonido(); let amb = null, quiere = false, turno = 0;
   const tono = (f, d, tipo = 'sine', v = 0.2, t0 = 0, f2) => { if (!AC || !on) return; try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0; o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.05); } catch (e) {} };
   const ruido = (d, v, f) => { if (!AC || !on) return; try { const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AC.createBufferSource(), g = AC.createGain(), q = AC.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = f; g.gain.value = v; s.buffer = b; s.connect(q).connect(g).connect(AC.destination); s.start(); } catch (e) {} };
-  // devuelve false si ese sonido no está: quien llama pone el sintetizado
-  const toca = (n, v = 1, vel = 1, t0 = 0) => { const b = B[n]; if (!b || !AC || !on) return false; try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; s.playbackRate.value = vel; g.gain.value = v; s.connect(g).connect(AC.destination); s.start(AC.currentTime + t0); usos[n] = (usos[n] || 0) + 1; return true; } catch (e) { return false; } };
+  const toca = (n, v = 1, vel = 1, t0 = 0) => on && !!FX.toca(AC, 'pelea/' + n, v, vel, t0);
   function ambiente(v) {
     quiere = v; if (!AC || !on) return;
-    if (v && !amb && B.publico) { try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = B.publico; s.loop = true; s.loopStart = 0.08; s.loopEnd = B.publico.duration - 0.08; g.gain.setValueAtTime(0.0001, AC.currentTime); g.gain.linearRampToValueAtTime(0.2, AC.currentTime + 1.2); s.connect(g).connect(AC.destination); s.start(0, 0.08); amb = { s, g }; usos.publico = 1; } catch (e) {} }
-    else if (!v && amb) { const a = amb; amb = null; try { a.g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); a.s.stop(AC.currentTime + 2); } catch (e) {} }
+    if (v && !amb && FX.listo('pelea/publico')) { const a = FX.toca(AC, 'pelea/publico', 0.0001); if (!a) return; try { a.s.loop = true; a.s.loopStart = 0.08; a.s.loopEnd = a.s.buffer.duration - 0.08; a.g.gain.setValueAtTime(0.0001, AC.currentTime); a.g.gain.linearRampToValueAtTime(0.2, AC.currentTime + 1.2); amb = a; } catch (e) {} }
+    else if (!v && amb) { const a = amb; amb = null; try { a.g.gain.cancelScheduledValues(AC.currentTime); a.g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); a.s.stop(AC.currentTime + 2); } catch (e) {} }
   }
-  if (AC && on) for (const n of SFX) fetch(`sfx/pelea/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, ko) => AC.decodeAudioData(a, ok, ko))).then(b => { B[n] = b; if (n === 'publico' && quiere) ambiente(true); }).catch(() => {});
+  if (AC && on) FX.carga(AC, SFX).then(() => { if (quiere) ambiente(true); });
   return { despierta() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); },   // en iPhone, para que suene con el interruptor de silencio
     cierra() { try { AC && AC.close(); } catch (e) {} }, pausa(v) { if (!AC) return; try { v ? AC.suspend() : AC.resume(); } catch (e) {} },
-    ambiente, get listos() { return Object.keys(B).length; }, usos,
+    ambiente, get listos() { return SFX.filter(FX.listo).length; }, usos: FX.usos,
     // el público se levanta un momento con un buen golpe
     anima(k) { if (!amb) return; try { const t = AC.currentTime; amb.g.gain.cancelScheduledValues(t); amb.g.gain.setTargetAtTime(0.2 + 0.3 * k, t, 0.08); amb.g.gain.setTargetAtTime(0.2, t + 0.5, 0.6); } catch (e) {} },
     ovacion: v => toca('ovacion', v),
-    aviso: () => tono(520, 0.09, 'square', 0.12), abre: () => { tono(660, 0.08, 'triangle', 0.16); tono(990, 0.14, 'triangle', 0.16, 0.07); }, tic: () => tono(880, 0.07, 'square', 0.1),
-    // k de 0 a 1: un golpe flojo suena más corto y agudo, uno fuerte más grave y lleno
-    pega: k => { turno = (turno + 1) % 3; if (!toca('golpe-' + (turno + 1), 0.4 + 0.6 * k, 1.3 - 0.35 * k)) { ruido(0.12, 0.25 + 0.5 * k, 900 + 1600 * k); tono(140, 0.14, 'sine', 0.2 + 0.35 * k, 0, 50); } },
+    aviso: () => { if (!toca('aviso', 0.8)) tono(520, 0.09, 'square', 0.12); },
+    abre: () => { if (!toca('abre', 0.8)) { tono(660, 0.08, 'triangle', 0.16); tono(990, 0.14, 'triangle', 0.16, 0.07); } },
+    tic: () => { if (!toca('tac', 0.7)) tono(880, 0.07, 'square', 0.1); },
+    // k de 0 a 1: los golpes flojos suenan a jab, seco y corto; los fuertes, a golpe lleno y más grave
+    pega: k => { turno = (turno + 1) % 3; const ok = k < 0.4 ? toca('jab-' + (turno + 1), 0.55 + 0.6 * k, 1.05) : toca('golpe-' + (turno + 1), 0.4 + 0.6 * k, 1.15 - 0.2 * k); if (!ok) { ruido(0.12, 0.25 + 0.5 * k, 900 + 1600 * k); tono(140, 0.14, 'sine', 0.2 + 0.35 * k, 0, 50); } },
     guardia: () => { if (!toca('bloqueo', 0.75)) ruido(0.07, 0.18, 500); },
     aire: () => { if (!toca('aire', 0.5)) ruido(0.12, 0.07, 2600); },
     duele: (k = 1) => { if (!toca('recibido', 0.6 + 0.4 * k)) { ruido(0.2, 0.7, 700); tono(90, 0.25, 'sine', 0.5, 0, 38); } },
