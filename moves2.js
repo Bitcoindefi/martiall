@@ -391,7 +391,7 @@ const Y_COB = YA(body({ t: -34, h: -56, hip: [-50, -8], lN: [178, 180, 182], lF:
 const Y_W1a = body({ t: -90, h: -90, hip: [0, -64], fF: [38, 0], fN: [-52, 0, -20], aN: [110, -30], aF: [108, -30] });
 const Y_W1 = body({ t: -93, h: -102, hip: [2, -60], fF: [42, 0], fN: [-52, 0, -20], aN: [-96, -98], aF: [-94, -96] });
 const Y_TR0 = { ...Y_TAD };
-const Y_TR = { ...body({ t: -90, h: -90, hip: [0, -83], fF: [1, 0], lN: [90, 90, 0], aN: [-94, -92], aF: [-92, -90] }), ab: { lN: [62, -86] } };
+const Y_TR = { ...body({ t: -90, h: -90, hip: [0, -83], fF: [1, 0], lN: [90, 90, -40], aN: [-94, -92], aF: [-92, -90] }), ab: { lN: [42, -58] } };
 const YOGA_SRC = 'Yoga Journal, guías de postura (Adho Mukha Svanasana, Virabhadrasana I, Vrksasana, Bhujangasana, Balasana, Surya Namaskar A)';
 NEW.push(
   { id: 'saludo', n: 'Saludo al sol', num: 'SS', d: ['yo'], lv: 1, pl: 'F', fx: null, yaw: 40, sum: 'Surya Namaskar A: una vuelta completa encadenando posturas con la respiración.',
@@ -412,8 +412,8 @@ NEW.push(
     hits: [{ f: 3, c: [{ k: 'ang', p: ['Lh', 'Lk', 'La'], max: 125, tol: 35, w: 1.5, m: 'Doblá la rodilla de adelante sobre el tobillo' }, { k: 'ang', p: ['Rh', 'Rk', 'Ra'], min: 160, tol: 30, w: 1, m: 'Pierna de atrás firme' }, { k: 'above', p: ['Lw', 'Ls'], v: 0.3, tol: 0.4, w: 1, m: 'Brazos arriba' }] }],
     how: ['Desde de pie, da un paso largo hacia atrás.', 'Rodilla de adelante doblada sobre el tobillo; pierna de atrás firme con el talón apoyado y el pie un poco hacia afuera.', 'Cadera mirando al frente. Inhalá y subí los brazos, con los hombros lejos de las orejas.', 'Sostené unas respiraciones y volvé con control.'],
     err: ['Rodilla de adelante pasando la punta del pie.', 'Levantar el talón de atrás.', 'Arquear demasiado la zona lumbar.'], src: YOGA_SRC },
-  { id: 'arbol', n: 'El árbol', num: 'AR', d: ['yo'], lv: 1, pl: 'F', fx: null, yaw: 58, sum: 'Vrksasana: equilibrio en un pie con la planta del otro en el muslo y los brazos arriba.',
-    f: [{ n: 'De pie, manos al pecho', p: Y_TR0 }, { n: 'Plantá del pie al muslo y brazos arriba', p: Y_TR, d: 1.3 }, { n: 'Mirá un punto fijo y crecé', p: Y_TR, d: 2.6 }, { n: 'Bajá con control', p: Y_TR0, d: 1.1 }, G(Y_TR0, 0.5)],
+  { id: 'arbol', n: 'El árbol', num: 'AR', d: ['yo'], lv: 1, pl: 'F', fx: null, yaw: 58, sum: 'Vrksasana: equilibrio en un pie con la planta del otro en la pantorrilla y los brazos arriba.',
+    f: [{ n: 'De pie, manos al pecho', p: Y_TR0 }, { n: 'Planta del pie a la pantorrilla y brazos arriba', p: Y_TR, d: 1.3 }, { n: 'Mirá un punto fijo y crecé', p: Y_TR, d: 2.6 }, { n: 'Bajá con control', p: Y_TR0, d: 1.1 }, G(Y_TR0, 0.5)],
     hits: [{ f: 2, c: [{ k: 'tilt', max: 12, tol: 15, w: 1.5, m: 'Torso erguido y quieto' }, { k: 'above', p: ['Lw', 'Ls'], v: 0.3, tol: 0.4, w: 1, m: 'Brazos arriba' }] }],
     how: ['Apoyá el peso en un pie y mirá un punto fijo.', 'Llevá la planta del otro pie al interior del muslo o de la pantorrilla, nunca sobre la rodilla.', 'La rodilla abre hacia el costado; manos juntas arriba, como ramas.', 'Crece hacia el techo, respira y baja con control. Repetí del otro lado.'],
     err: ['Apoyar el pie sobre la rodilla.', 'Sacar la cadera hacia un costado.', 'Aguantar la respiración.'], src: YOGA_SRC },
