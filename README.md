@@ -13,6 +13,23 @@ Publicada en https://martiall.vercel.app
 - Arma tu entrenamiento: combina módulos de cualquier disciplina (rutinas, sombra libre, cardio, técnicas sueltas) con descansos.
 - Funciona sin conexión una vez instalada (service worker) y se instala como app.
 
+## Pelea de boxeo (en prueba)
+
+`#pelea`: tres rounds de 45 segundos contra un rival que ataca. La cámara lee jab, directo, esquive, cubrirse y la guardia; también se juega con botones o teclado (J, K, A, S).
+
+- El rival avisa cada golpe: cartel amarillo se esquiva, azul se cubre. Una buena defensa lo deja abierto y ahí los golpes valen el doble.
+- La técnica es el daño: velocidad, altura del golpe y la otra mano arriba. Pegar sin parar gasta el aguante y se pega la mitad.
+- Si repetís siempre el mismo golpe, el rival lo lee y contesta. Si la cámara te pierde, la pelea espera.
+- `pelea-motor.js` tiene las reglas, `pelea-gestos.js` pasa la postura a gestos y `pelea.js` es la pantalla. Los dos primeros no tocan el DOM.
+
+```
+npm test
+```
+
+corre las 16 pruebas de reglas y de gestos, con 200 peleas simuladas por nivel y por habilidad. `tests/gestos-video.html` pasa un video por el detector de postura real; no se publica.
+
+Falta: probarlo personas en un teléfono real (demora de la cámara, golpes de frente a la cámara, esquive), más rivales y la voz del coach.
+
 ## Estructura
 
 | Archivo | Qué hace |
@@ -25,6 +42,7 @@ Publicada en https://martiall.vercel.app
 | `scenes.js` | Fondos por disciplina (ring, dojo, parque, pista, ruinas, bosque, jaula, colchoneta, Daguestán, templo Shaolin) y logo. |
 | `duo.js` | Técnicas en pareja: agarres pegados al cuerpo del compañero en cada fase (derribos y proyecciones). |
 | `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. |
+| `pelea.js`, `pelea-motor.js`, `pelea-gestos.js` | Pelea de boxeo: pantalla y rival 3D, reglas, y lectura de gestos con la cámara. |
 | `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
 | `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
 
