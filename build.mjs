@@ -39,7 +39,7 @@ await writeFile(`${OUT}/voice/status.json`, JSON.stringify({ ok: ok.sort(), miss
 console.log(`voces: ${ok.length} listas, ${miss.length} sin descargar ${miss.join(',')}`);
 // Tutoriales en video: el video de cada clase (tutoriales/<id>.mp4, sin sonido) + la voz del coach (voice/clase-<id>.mp3)
 // se unen acá en dist/videos/<id>.mp4, con audio. Si no se puede, se recupera el del despliegue anterior.
-const TUT = ['patadas', 'guardias', 'pasos', 'golpes', 'yoga', 'karate'], vids = [];
+const TUT = ['patadas', 'rkick', 'guardias', 'pasos', 'golpes', 'calistenia', 'yoga', 'karate'], vids = [];
 await mkdir(`${OUT}/videos`, { recursive: true });
 let FF = null; try { FF = (await import('ffmpeg-static')).default; } catch (e) { console.log('ffmpeg no disponible:', e.message); }
 const { execFileSync } = await import('node:child_process'), { existsSync } = await import('node:fs');
