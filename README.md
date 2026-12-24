@@ -20,7 +20,7 @@ Publicada en https://martiall.vercel.app
 - El rival avisa cada golpe: cartel amarillo se esquiva, azul se cubre. Una buena defensa lo deja abierto y ahí los golpes valen el doble.
 - La técnica es el daño: velocidad, altura del golpe y la otra mano arriba. Pegar sin parar gasta el aguante y se pega la mitad.
 - Si repetís siempre el mismo golpe, el rival lo lee y contesta. Si la cámara te pierde, la pelea espera.
-- Sonido: golpes, bloqueo, campana y público generados con ElevenLabs (`sfx/pelea/`, con el detalle en `FUENTE.md`). Los avisos son sintetizados, y si un archivo no carga suena la versión sintetizada.
+- Sonido: golpes, avisos, campana y público generados con ElevenLabs (`sfx/pelea/`). Si un archivo no carga suena la versión sintetizada.
 - `pelea-motor.js` tiene las reglas, `pelea-gestos.js` pasa la postura a gestos y `pelea.js` es la pantalla. Los dos primeros no tocan el DOM.
 
 ```
@@ -44,6 +44,7 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, golpes de f
 | `duo.js` | Técnicas en pareja: agarres pegados al cuerpo del compañero en cada fase (derribos y proyecciones). |
 | `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. |
 | `pelea.js`, `pelea-motor.js`, `pelea-gestos.js` | Pelea de boxeo: pantalla y rival 3D, reglas, y lectura de gestos con la cámara. |
+| `sfx.js`, `sfx/` | Efectos de sonido del juego y de la pelea, generados con ElevenLabs. De dónde sale cada uno: `sfx/FUENTE.md`. |
 | `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
 | `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
 
