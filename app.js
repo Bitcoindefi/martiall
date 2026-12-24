@@ -365,7 +365,7 @@ const ringVid = id => `<video controls playsinline preload="none" poster="ring/$
 const CAMINO = [['Empezá por acá', ['calor', 'gmt', 'jab', 'cross', 'combo']], ['Sumá golpes', ['hook', 'upper', 'elbow', 'knee']], ['Patadas', ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos']], ['Combinaciones', ['combo2', 'combo3', 'serie', 'serie2']], ['Defensa y contraataque', ['check', 'contra', 'esquiva']]];
 const RONDAS = { asalto: 'Solo: leés el golpe y lo tirás con el coach.', sparring: 'Con rival: él ataca, vos te defendés y contestás.' };
 // si hay una lista, solo se muestran los videos que ya están (sirve mientras se graban de nuevo)
-const RINGSI = ['asalto', 'blancos', 'check', 'combo', 'combo2', 'combo3', 'contra', 'cross', 'elbow', 'esquiva', 'frontkick', 'gmt', 'highkick', 'hook', 'jab', 'knee', 'lowkick', 'rkick', 'serie', 'serie2', 'sidekick', 'sparring', 'teep', 'upper'];
+const RINGSI = null;
 if (RINGSI) { for (const o of [RING, RONDAS]) for (const k in o) if (!RINGSI.includes(k)) delete o[k]; for (const c of CAMINO) c[1] = c[1].filter(id => RING[id]); CAMINO.splice(0, CAMINO.length, ...CAMINO.filter(c => c[1].length)); }
 const caminoIds = () => CAMINO.flatMap(c => c[1]);
 const caminoSigue = () => caminoIds().find(id => !(DB.vistos || {})[id]);
