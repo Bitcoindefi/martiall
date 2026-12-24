@@ -82,17 +82,37 @@ const HTML = `
 <div class="capa" id="plCapa"><div class="caja" id="plCaja"></div></div>
 <video id="plVid" playsinline muted hidden></video>`;
 
-// ---------- sonido: todo sintetizado, sin archivos ----------
+// ---------- sonido ----------
+// Golpes, campana y público: efectos generados con ElevenLabs (sfx/pelea, ver FUENTE.md). Avisos y cuenta: sintetizados.
+// Si un archivo todavía no cargó o no hay red, suena la versión sintetizada.
+const SFX = ['campana', 'golpe-1', 'golpe-2', 'golpe-3', 'bloqueo', 'aire', 'esquive', 'recibido', 'ovacion', 'publico'];
 function audio() {
   let AC = null; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
-  const on = sonido();
+  const on = sonido(), B = {}, usos = {}; let amb = null, quiere = false, turno = 0;
   const tono = (f, d, tipo = 'sine', v = 0.2, t0 = 0, f2) => { if (!AC || !on) return; try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0; o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.05); } catch (e) {} };
   const ruido = (d, v, f) => { if (!AC || !on) return; try { const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AC.createBufferSource(), g = AC.createGain(), q = AC.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = f; g.gain.value = v; s.buffer = b; s.connect(q).connect(g).connect(AC.destination); s.start(); } catch (e) {} };
-  return { despierta() { if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); }, cierra() { try { AC && AC.close(); } catch (e) {} },
-    aviso: () => tono(520, 0.09, 'square', 0.12), abre: () => { tono(660, 0.08, 'triangle', 0.16); tono(990, 0.14, 'triangle', 0.16, 0.07); },
-    pega: k => { ruido(0.12, 0.25 + 0.5 * k, 900 + 1600 * k); tono(140, 0.14, 'sine', 0.2 + 0.35 * k, 0, 50); }, guardia: () => ruido(0.07, 0.18, 500),
-    aire: () => ruido(0.12, 0.07, 2600), duele: () => { ruido(0.2, 0.7, 700); tono(90, 0.25, 'sine', 0.5, 0, 38); }, esquive: () => ruido(0.2, 0.12, 3400),
-    campana: (n = 1) => { for (let i = 0; i < n; i++) { tono(1318, 0.9, 'sine', 0.22, i * 0.28); tono(2637, 0.5, 'sine', 0.08, i * 0.28); } }, tic: () => tono(880, 0.07, 'square', 0.1) };
+  // devuelve false si ese sonido no está: quien llama pone el sintetizado
+  const toca = (n, v = 1, vel = 1, t0 = 0) => { const b = B[n]; if (!b || !AC || !on) return false; try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; s.playbackRate.value = vel; g.gain.value = v; s.connect(g).connect(AC.destination); s.start(AC.currentTime + t0); usos[n] = (usos[n] || 0) + 1; return true; } catch (e) { return false; } };
+  function ambiente(v) {
+    quiere = v; if (!AC || !on) return;
+    if (v && !amb && B.publico) { try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = B.publico; s.loop = true; s.loopStart = 0.08; s.loopEnd = B.publico.duration - 0.08; g.gain.setValueAtTime(0.0001, AC.currentTime); g.gain.linearRampToValueAtTime(0.2, AC.currentTime + 1.2); s.connect(g).connect(AC.destination); s.start(0, 0.08); amb = { s, g }; usos.publico = 1; } catch (e) {} }
+    else if (!v && amb) { const a = amb; amb = null; try { a.g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); a.s.stop(AC.currentTime + 2); } catch (e) {} }
+  }
+  if (AC && on) for (const n of SFX) fetch(`sfx/pelea/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => new Promise((ok, ko) => AC.decodeAudioData(a, ok, ko))).then(b => { B[n] = b; if (n === 'publico' && quiere) ambiente(true); }).catch(() => {});
+  return { despierta() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); },   // en iPhone, para que suene con el interruptor de silencio
+    cierra() { try { AC && AC.close(); } catch (e) {} }, pausa(v) { if (!AC) return; try { v ? AC.suspend() : AC.resume(); } catch (e) {} },
+    ambiente, get listos() { return Object.keys(B).length; }, usos,
+    // el público se levanta un momento con un buen golpe
+    anima(k) { if (!amb) return; try { const t = AC.currentTime; amb.g.gain.cancelScheduledValues(t); amb.g.gain.setTargetAtTime(0.2 + 0.3 * k, t, 0.08); amb.g.gain.setTargetAtTime(0.2, t + 0.5, 0.6); } catch (e) {} },
+    ovacion: v => toca('ovacion', v),
+    aviso: () => tono(520, 0.09, 'square', 0.12), abre: () => { tono(660, 0.08, 'triangle', 0.16); tono(990, 0.14, 'triangle', 0.16, 0.07); }, tic: () => tono(880, 0.07, 'square', 0.1),
+    // k de 0 a 1: un golpe flojo suena más corto y agudo, uno fuerte más grave y lleno
+    pega: k => { turno = (turno + 1) % 3; if (!toca('golpe-' + (turno + 1), 0.4 + 0.6 * k, 1.3 - 0.35 * k)) { ruido(0.12, 0.25 + 0.5 * k, 900 + 1600 * k); tono(140, 0.14, 'sine', 0.2 + 0.35 * k, 0, 50); } },
+    guardia: () => { if (!toca('bloqueo', 0.75)) ruido(0.07, 0.18, 500); },
+    aire: () => { if (!toca('aire', 0.5)) ruido(0.12, 0.07, 2600); },
+    duele: (k = 1) => { if (!toca('recibido', 0.6 + 0.4 * k)) { ruido(0.2, 0.7, 700); tono(90, 0.25, 'sine', 0.5, 0, 38); } },
+    esquive: () => { if (!toca('esquive', 0.6)) ruido(0.2, 0.12, 3400); },
+    campana: (n = 1) => { for (let i = 0; i < n; i++) if (!toca('campana', 0.8, 1, i * 0.42)) { tono(1318, 0.9, 'sine', 0.22, i * 0.28); tono(2637, 0.5, 'sine', 0.08, i * 0.28); } } };
 }
 
 // ---------- rival 3D: usa el ring y el personaje que la app ya tiene cargados ----------
@@ -126,7 +146,8 @@ async function escena(el) {
   } catch (e) { console.warn('pelea 3D:', e && e.message); return null; }
 }
 
-let estilo = false;
+let estilo = false, abierta = null;
+export const estadoPelea = () => abierta && abierta();
 function estilos() { if (estilo) return; estilo = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
 
 // ---------- la pelea ----------
@@ -176,7 +197,7 @@ export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
     $('#plSigue').onclick = () => { A.despierta(); P.seguir(); };
   }
   function fin() {
-    modo = 'fin'; const E = P.E, S = E.st, D = lee(), tit = E.gana === 'vos' ? '¡Ganaste!' : E.gana === 'rival' ? 'Ganó ' + RIVAL : 'Empate', sig = { facil: 'normal', normal: 'dificil' }[nivel];
+    modo = 'fin'; A.ambiente(false); const E = P.E, S = E.st, D = lee(), tit = E.gana === 'vos' ? '¡Ganaste!' : E.gana === 'rival' ? 'Ganó ' + RIVAL : 'Empate', sig = { facil: 'normal', normal: 'dificil' }[nivel];
     D.peleas = (D.peleas || 0) + 1; D[nivel] = D[nivel] || { g: 0, p: 0 }; D[nivel][E.gana === 'vos' ? 'g' : 'p']++; guarda(D);
     muestra(`<h2>${tit}</h2><p>${E.por === 'KO' ? 'Por nocaut en el round ' + E.round : 'Por puntos, después de ' + ROUNDS + ' rounds'} · nivel ${NIVEL[nivel].n}</p>
       <div class="nums"><div><b>${S.llegaron}/${S.tirados}</b><span>golpes que llegaron</span></div><div><b>${S.tirados ? Math.round(S.qs / S.tirados * 100) : 0}%</b><span>técnica media</span></div><div><b>${S.contras}</b><span>contragolpes</span></div>
@@ -198,15 +219,15 @@ export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
       miraL = null; if (sign.classList.contains('esq') || sign.classList.contains('cub')) sign.hidden = true;
       if (e.res === 'esquive') { A.esquive(); pop('¡Esquive!', 'b', 52); }
       else if (e.res === 'cubre') { A.guardia(); pop(e.d ? 'Cubierto −' + Math.round(e.d) : 'Bloqueado', 'b', 52); }
-      else { A.duele(); dolor = e.res === 'limpio' ? 1 : 0.6; if (R) R.golpeado(e.res === 'limpio' ? 1 : 0.6); pop((e.res === 'limpio' ? '¡Sin guardia! −' : 'Te llegó −') + Math.round(e.d), 'm', 52); if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {} }
+      else { A.duele(e.res === 'limpio' ? 1 : 0.5); dolor = e.res === 'limpio' ? 1 : 0.6; if (R) R.golpeado(e.res === 'limpio' ? 1 : 0.6); pop((e.res === 'limpio' ? '¡Sin guardia! −' : 'Te llegó −') + Math.round(e.d), 'm', 52); if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {} }
     }
     else if (e.k === 'abre') { A.abre(); cartel('pega', '¡PEGÁ!', 'Está abierto', e.dur); }
-    else if (e.k === 'pega') { const f = e.mult > 1; A.pega(cl(e.d / 9)); if (R) { R.sacude(cl(e.d / 6, 0.15, 1)); if (f) R.impacto(); } pop(f ? TR.grade(e.q)[0] + ' ' + Math.round(e.d) : e.cansado ? 'Sin aire' : 'En la guardia', f ? 'b' : 'n', 30); }
+    else if (e.k === 'pega') { const f = e.mult > 1; A.pega(cl(e.d / 9)); if (f) A.anima(cl(e.d / 9)); if (R) { R.sacude(cl(e.d / 6, 0.15, 1)); if (f) R.impacto(); } pop(f ? TR.grade(e.q)[0] + ' ' + Math.round(e.d) : e.cansado ? 'Sin aire' : 'En la guardia', f ? 'b' : 'n', 30); }
     else if (e.k === 'aire') pop('Al aire', 'n', 30);
     else if (e.k === 'leido') { if (R) R.juega('esquiva'); cartel('info', 'Te leyó', 'Variá los golpes', 1); A.aire(); }
     else if (e.k === 'descanso') { A.campana(2); sign.hidden = true; miraL = null; descanso(e.n); }
     else if (e.k === 'round') { A.campana(1); modo = 'pelea'; capa.hidden = true; }
-    else if (e.k === 'fin') { A.campana(3); sign.hidden = true; miraL = null; if (e.quien === 'vos' && e.por === 'KO' && R) R.cae(); if (e.quien === 'rival' && e.por === 'KO') dolor = 1.6; modo = 'cierre'; finT = 1.7; }
+    else if (e.k === 'fin') { A.campana(3); A.ovacion(e.por === 'KO' ? 0.9 : 0.55); sign.hidden = true; miraL = null; if (e.quien === 'vos' && e.por === 'KO' && R) R.cae(); if (e.quien === 'rival' && e.por === 'KO') dolor = 1.6; modo = 'cierre'; finT = 1.7; }
   }
   function cuadro(now) {
     if (cerrado) return; raf = requestAnimationFrame(cuadro); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
@@ -218,7 +239,7 @@ export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
       $('#plPipT').textContent = !g || !g.ok ? 'No te veo' : g.esquiva ? 'Esquivando' : g.cubre ? 'Cubierto' : g.guardia ? 'En guardia' : 'Guardia baja';
     }
     if (modo === 'calibra' && g) { $('#plAro').style.setProperty('--p', Math.round(g.listo * 100) + '%'); $('#plAroT').textContent = !g.ok ? 'No te veo de la cadera para arriba' : g.guardia ? 'Quieto…' : 'Subí los puños a la cara'; if (G.base) cuentaAtras(); }
-    else if (modo === 'cuenta' && !pausa) { const a = Math.ceil(cuenta - 0.3); cuenta -= dt; const b = Math.ceil(cuenta - 0.3); if (b !== a && b > 0) A.tic(); $('#plN').textContent = b > 0 ? b : '¡Pelea!'; if (cuenta <= 0) { modo = 'pelea'; capa.hidden = true; A.campana(1); } }
+    else if (modo === 'cuenta' && !pausa) { const a = Math.ceil(cuenta - 0.3); cuenta -= dt; const b = Math.ceil(cuenta - 0.3); if (b !== a && b > 0) A.tic(); $('#plN').textContent = b > 0 ? b : '¡Pelea!'; if (cuenta <= 0) { modo = 'pelea'; capa.hidden = true; A.campana(1); A.ambiente(true); } }
     else if ((modo === 'pelea' || modo === 'descanso') && !pausa) {
       // si la cámara te pierde, la pelea espera: nadie recibe un golpe por salirse del cuadro
       if (cam && modo === 'pelea') { sinVerte = g && g.ok ? 0 : sinVerte + dt; if (sinVerte > 1.2) { cartel('info', 'No te veo', 'Volvé al cuadro: la pelea espera'); R && R.dibuja(dt); return; } if (sign.classList.contains('info') && sign.children[0].textContent === 'No te veo') sign.hidden = true; }
@@ -234,7 +255,7 @@ export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
     if (R) R.dibuja(pausa ? 0 : dt);
   }
   function pausar(v) {
-    if (modo !== 'pelea' && modo !== 'cuenta') return; pausa = v; $('#plPausa').textContent = v ? 'Seguir' : 'Pausa';
+    if (modo !== 'pelea' && modo !== 'cuenta') return; pausa = v; $('#plPausa').textContent = v ? 'Seguir' : 'Pausa'; A.pausa(v);
     if (v) { muestra('<h2>Pausa</h2><div class="fila"><button class="go" id="plVuelve">Seguir</button><button id="plDeja">Salir</button></div>'); $('#plVuelve').onclick = () => pausar(false); $('#plDeja').onclick = cierra; }
     else if (modo === 'cuenta') { muestra('<div class="cuenta" id="plN"></div>'); capa.classList.add('clara'); } else capa.hidden = true;
   }
@@ -250,8 +271,8 @@ export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
   el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => pegaBoton(b.dataset.g));
   el.querySelectorAll('[data-d]').forEach(b => { const on = v => e => { e.preventDefault(); tec[b.dataset.d] = v; }; b.onpointerdown = on(true); b.onpointerup = b.onpointercancel = b.onpointerleave = on(false); });
   $('#plPausa').onclick = () => pausar(!pausa); $('#plSalir').onclick = cierra;
-  puerta(); raf = requestAnimationFrame(cuadro);
-  return { cierra, get estado() { return { modo, pausa, cam, E: P && P.E, base: G && G.base }; } };
+  puerta(); raf = requestAnimationFrame(cuadro); abierta = () => ({ modo, pausa, sonidos: A.listos, usos: A.usos });
+  return { cierra, get estado() { return { modo, pausa, cam, E: P && P.E, base: G && G.base, sonidos: A.listos, usos: A.usos }; } };
 }
 
 // ---------- página de entrada (#pelea) ----------
