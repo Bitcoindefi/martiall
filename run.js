@@ -5,7 +5,7 @@ const hav = (a, b) => { const R = 6371e3, r = Math.PI / 180, dLa = (b[0] - a[0])
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
 let R = null;
 
-function say(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+function say(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-AR'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
 async function wake() { try { R.lock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
 
 export function routeSVG(route, col = '#e11d48') {
@@ -35,7 +35,7 @@ export function openRun(hooks) {
   $('#rEnd').onclick = finish;
   R.tick = setInterval(() => { if (R.st !== 'run') return; R.sec = R.acc + (Date.now() - R.t0) / 1000; paint(); }, 500);
 }
-function confirmEnd() { const b = $('#rEnd'); if (b.dataset.sure === '1') return true; b.dataset.sure = '1'; b.hidden = false; b.textContent = 'Tocá Terminar para guardar'; return false; }
+function confirmEnd() { const b = $('#rEnd'); if (b.dataset.sure === '1') return true; b.dataset.sure = '1'; b.hidden = false; b.textContent = 'Terminar y guardar'; $('#rX').textContent = 'Descartar'; return false; }
 function toggle() {
   const b = $('#rGo');
   if (R.st === 'ready' || R.st === 'pause') { R.st = 'run'; R.t0 = Date.now(); R.last = null; b.textContent = 'Pausa'; $('#rEnd').hidden = false; wake(); if (R.sec === 0) say('Empezamos'); }

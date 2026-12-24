@@ -5,6 +5,7 @@ import { prep, poseAt, joints, figure, svgOf, stageBack, picto, portrait, phaseA
 import * as TR from './track.js';
 import { renderCoach, guideFrames } from './fx.js';
 import * as VO from './voice.js';
+import * as S3 from './stage3d.js';
 import { openStudio, fmtPace } from './studio.js';
 import { openRun, showRun, routeSVG } from './run.js';
 import { SB } from './config.js';
@@ -12,7 +13,7 @@ import { clase, stopClase, CLASES, TUTV, tutVideos, tutOfDay, tutTechs, claseFor
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
-const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true };
+const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true, c3d: true, gallo: false };
 let DB; try { DB = JSON.parse(localStorage.getItem('rdp') || '{}'); } catch (e) { DB = {}; }
 DB.set = { ...DEF, ...(DB.set || {}) }; DB.runs = DB.runs || []; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return '1'; } }, lsSet = k => { try { localStorage.setItem(k, '1'); } catch (e) {} };
@@ -33,7 +34,7 @@ function tone(f, d, type = 'sine', v = 0.25, t0 = 0, f2) {
 }
 const kick = () => tone(150, 0.18, 'sine', 0.55, 0, 45);
 const SFX = { p: () => { tone(880, 0.12, 'triangle', 0.2); tone(1320, 0.2, 'triangle', 0.18, 0.08); }, b: () => tone(988, 0.15, 'triangle', 0.18), o: () => tone(660, 0.12, 'triangle', 0.15), f: () => tone(160, 0.2, 'sawtooth', 0.1) };
-function say(t) { if (!DB.set.voz) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+function say(t) { if (!DB.set.voz) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-AR'; u.rate = 1.1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
 
 // ---------- escenario ----------
 function initStage(el, disc = 'mt') {
@@ -44,7 +45,11 @@ function initStage(el, disc = 'mt') {
 }
 const SPLIT = [32, 74];
 const splitHTML = id => `<div class="split"${id ? ` id="${id}"` : ''}><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">Diagonal</span></div><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">De frente</span></div></div>`;
+// El coach 3D reemplaza al dibujado en el tutorial y en el juego cuando la técnica y el teléfono lo permiten
+const want3d = (m, d) => (S3.setMask(DB.set.gallo), DB.set.c3d && DB.set.ch === 'kai' && S3.supports(m, d) && S3.status() !== 'no');
 function drawCoach(g, m, t, extra) {
+  if (g._twin) { const el = g.closest('.split'), d = g.dataset.disc;
+    if (el && want3d(m, d)) { if (S3.status() === 'espera') S3.load(); if (S3.draw(el, m, t, d, { yaws: SPLIT, south: DB.set.stance === 's', bag: !!el.closest('#ts') })) return; } else if (el && el.classList.contains('is3d')) S3.unmount(); }
   for (const x of g._twin ? [g, g._twin] : [g]) {
     const s = renderCoach(x, m, t, DB.set.ch, coachOpts(m, g.dataset.disc), x.dataset.yaw ? { ...(extra || {}), yaw: +x.dataset.yaw } : extra);
     x.innerHTML = DB.set.stance === 's' ? `<g transform="scale(-1 1)">${s}</g>` : s;
@@ -71,7 +76,8 @@ function animate(fn) { stopAnim(); let last = performance.now(); const loop = no
 function stopAnim() { if (anim) cancelAnimationFrame(anim); anim = null; }
 
 // ---------- cabecera ----------
-function paintCoachBtn() { $('#coachAv').innerHTML = portrait(DB.set.ch); $('#coachName').textContent = CHARS[DB.set.ch].n; }
+const avatar = ch => ch === 'kai' && DB.set.c3d && S3.webgl2() ? '<img src="icons/kai.jpg" alt="" width="40" height="40">' : portrait(ch);
+function paintCoachBtn() { $('#coachAv').innerHTML = avatar(DB.set.ch); $('#coachName').textContent = CHARS[DB.set.ch].n; }
 $('#coachBtn').onclick = () => { DB.set.ch = DB.set.ch === 'kai' ? 'nia' : 'kai'; save(); paintCoachBtn(); route(); };
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#install').hidden = false; });
@@ -79,7 +85,7 @@ $('#install').onclick = async () => { if (!deferredInstall) return; deferredInst
 
 // ---------- rutas ----------
 function route() {
-  stopAnim(); stopMetro(); VO.stop(); stopClase();
+  S3.unmount(); stopAnim(); stopMetro(); VO.stop(); stopClase();
   const h = decodeURIComponent(location.hash.slice(1)) || 'inicio'; const [a, b] = h.split('/');
   if (tileIO) { tileIO.disconnect(); tileIO = null; }
   document.querySelectorAll('.tabbar a').forEach(x => x.setAttribute('aria-current', (x.dataset.tab === a || (a === 'd' && x.dataset.tab === 'inicio') || (a === 't' && x.dataset.tab === 'tecnicas')) ? 'page' : 'false'));
@@ -184,10 +190,10 @@ function home() {
     <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
     <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
-    ${caminoHTML()}
-    ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Arma tu entrenamiento</a></div>
+    ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Armá tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
-    <h2>¿Qué quieres entrenar?</h2>
+    ${caminoHTML()}
+    <h2>¿Qué querés entrenar?</h2>
   </div></section>
   <div class="dtiles">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length, r = SESSIONS.filter(x => x.d === k).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Tutorial nuevo</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas · ${r} ${r === 1 ? 'rutina' : 'rutinas'}</span></div></a>`; }).join('')}
     <a class="dt mix" href="#armar"><div class="stage mixart"><div class="stripes">${ks.map(k => `<i style="background:${DISC[k].c}"></i>`).join('')}</div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z" fill="currentColor"/></svg></div><div class="ft"><b>Mezcla a tu gusto</b><span>Combina módulos de todas</span></div></a></div>
@@ -196,15 +202,16 @@ function home() {
     <a class="btn alt" href="#armar" style="margin-top:14px">Armar desde cero</a></section>
   ${DB.plans.length ? `<section class="sec"><h2>Tus entrenamientos</h2><div class="saved">${DB.plans.slice(-3).reverse().map(savedCard).join('')}</div></section>` : ''}
   <section class="sec"><h2>Cómo funciona</h2><div class="how3">
-    <div><i>1</i><b>Mira al coach</b><span>Cada técnica en cámara lenta, por fases, con la voz del coach marcando el ritmo.</span></div>
-    <div><i>2</i><b>Imítalo frente a la cámara</b><span>Apoya el teléfono a 2–3 metros. La app sigue tus articulaciones, sin enviar video a ningún lado.</span></div>
-    <div><i>3</i><b>Suma puntos y corrige</b><span>Perfecto, Bien, OK o Fallo en cada golpe, con la corrección exacta y tu video si quieres grabarlo.</span></div></div>
-    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${portrait(k)}</span>${c.n}</button>`).join('')}</div></section>
+    <div><i>1</i><b>Mirá al coach</b><span>Cada técnica en cámara lenta, por fases, con la voz del coach marcando el ritmo.</span></div>
+    <div><i>2</i><b>Imitalo frente a la cámara</b><span>Apoyá el teléfono a 2–3 metros. La app sigue tus articulaciones, sin enviar video a ningún lado.</span></div>
+    <div><i>3</i><b>Suma puntos y corrige</b><span>Perfecto, Bien, OK o Fallo en cada golpe, con la corrección exacta y tu video si querés grabarlo.</span></div></div>
+    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${avatar(k)}</span>${c.n}</button>`).join('')}</div></section>
   ${DB.hist.length ? `<section class="sec"><h2>Tu semana</h2><div class="kpis"><div><b>${s.wk}</b><span>sesiones en 7 días</span></div><div><b>${s.reps}</b><span>repeticiones puntuadas</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas ganadas</span></div></div></section>` : ''}`;
   view.querySelectorAll('.coachsel button[data-ch]').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
   setTimeout(news, 1200);
   tutVideos().then(ok => { const box = document.getElementById('tutBox'); if (!box) return; box.querySelectorAll('figure').forEach(f => { f.hidden = !ok.includes(f.dataset.id); }); box.hidden = !ok.length; });
   $('#goNow').onclick = () => playPlan(SAMPLER);
+  view.querySelectorAll('.clase').forEach(claseBoton);
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
   bindSaved(view);
   const tiles = [...view.querySelectorAll('.dt[data-k]')].map((el, j) => {
@@ -237,11 +244,11 @@ function builder(b) {
   const pr = PRESETS.find(p => p.id === b);
   if (pr) { const prev = clone(DB.draft); DB.draft = { n: pr.n, rest: pr.rest, mods: clone(pr.mods) }; save(); paintBadge(); history.replaceState(null, '', '#armar');
     if (prev.mods.length) setTimeout(() => { const e = toast(`Idea cargada: <b>${pr.n}</b>`, '<button id="undo">Deshacer</button>'); e.querySelector('#undo').onclick = () => { DB.draft = prev; save(); paintBadge(); builder(); e.classList.remove('show'); }; }, 50); }
-  view.innerHTML = `<section class="sec bld" style="margin-top:18px"><h1>Arma tu entrenamiento</h1>
-    <p class="lead2">Elige módulos de cualquier disciplina y ponlos en el orden que quieras. En cada módulo cambia el escenario y el coach se viste para esa disciplina.</p>
+  view.innerHTML = `<section class="sec bld" style="margin-top:18px"><h1>Armá tu entrenamiento</h1>
+    <p class="lead2">Elegí módulos de cualquier disciplina y ponelos en el orden que quieras. En cada módulo cambia el escenario y el coach se viste para esa disciplina.</p>
     <div class="planbox" id="planbox"></div>
     <h2 style="margin-top:30px">Ideas para empezar</h2><div class="presets">${PRESETS.map(presetCard).join('')}</div>
-    <h2 style="margin-top:30px">Añadir módulos</h2><p class="lead2" style="margin-top:4px">Elige una disciplina y toca <b>+ Añadir</b>. Puedes mezclar todas las que quieras.</p>
+    <h2 style="margin-top:30px">Añadir módulos</h2><p class="lead2" style="margin-top:4px">Elegí una disciplina y tocá <b>+ Añadir</b>. Podés mezclar todas las que quieras.</p>
     <div id="cat"></div><div id="saved"></div></section>
     <div class="planbar" id="planbar"></div>`;
   view.querySelectorAll('[data-preset]').forEach(x => x.onclick = () => builder(x.dataset.preset));
@@ -258,10 +265,10 @@ function paintPlan() {
   $('#planbox').innerHTML = `<div class="ph"><h2>Tu entrenamiento</h2>${n ? '<button class="chip" id="pClear">Vaciar</button>' : ''}</div>
     <label class="plname"><span>Nombre</span><input id="pn" value="${esc(d.n || '')}" placeholder="Mi entrenamiento" maxlength="40" autocomplete="off"></label>
     ${n ? `${segs(d)}<ol class="pml">${d.mods.map((md, i) => { const me = modMeta(md); return `<li class="pm" style="--c:${DISC[me.d].c}"><div class="picto">${pic(me.ids[0])}</div><div class="info"><b>${i + 1}. ${me.name}</b><span>${DISC[me.d].n} · ${me.type} · ${fmtDur(modSecs(md))}</span>${stepper(md, i)}</div><div class="ctrl"><button data-mv="${i}" data-dir="-1" aria-label="Subir ${me.name}" ${i ? '' : 'disabled'}>${IC.up}</button><button data-mv="${i}" data-dir="1" aria-label="Bajar ${me.name}" ${i < n - 1 ? '' : 'disabled'}>${IC.dn}</button><button data-rm="${i}" aria-label="Quitar ${me.name}">${IC.x}</button></div></li>`; }).join('')}</ol>
-    ${n > 1 ? `<div class="restrow"><span>Descanso entre módulos</span>${[0, 15, 30, 60].map(r => `<button class="chip" data-rest="${r}" aria-pressed="${(d.rest || 0) === r}">${r ? r + ' s' : 'Sin descanso'}</button>`).join('')}</div>` : ''}`
-    : `<div class="empty"><b>Todavía no hay módulos.</b> Usa una de las ideas de abajo o añade rutinas, sombra, cardio o técnicas sueltas de cualquier disciplina.</div>`}`;
+    ${n > 1 ? `<div class="restrow"><span>Descanso entre módulos</span>${[0, 15, 20, 30, 60].map(r => `<button class="chip" data-rest="${r}" aria-pressed="${(d.rest || 0) === r}">${r ? r + ' s' : 'Sin descanso'}</button>`).join('')}</div>` : ''}`
+    : `<div class="empty"><b>Todavía no hay módulos.</b> Usá una de las ideas de abajo o añadí rutinas, sombra, cardio o técnicas sueltas de cualquier disciplina.</div>`}`;
   const pb = $('#planbar'), secs = planSecs(d);
-  pb.innerHTML = `<div class="wrap pb-in"><div class="pbt"><b>${n ? `${n} ${n === 1 ? 'módulo' : 'módulos'} · unos ${fmtDur(secs)}` : 'Sin módulos todavía'}</b><span>${n ? planDiscs(d).map(x => DISC[x].n).join(' + ') : 'Añade al menos uno para empezar'}</span></div><button id="pSave" ${n ? '' : 'disabled'}>${d.pid ? 'Guardar cambios' : 'Guardar'}</button><button class="btn" id="pGo" ${n ? '' : 'disabled'}>Empezar</button></div>`;
+  pb.innerHTML = `<div class="wrap pb-in"><div class="pbt"><b>${n ? `${n} ${n === 1 ? 'módulo' : 'módulos'} · unos ${fmtDur(secs)}` : 'Sin módulos todavía'}</b><span>${n ? planDiscs(d).map(x => DISC[x].n).join(' + ') : 'Añadí al menos uno para empezar'}</span></div><button id="pSave" ${n ? '' : 'disabled'}>${d.pid ? 'Guardar cambios' : 'Guardar'}</button><button class="btn" id="pGo" ${n ? '' : 'disabled'}>Empezar</button></div>`;
   $('#pn').oninput = e => { DB.draft.n = e.target.value; save(); };
   const pc = $('#pClear'); if (pc) pc.onclick = () => { const prev = clone(DB.draft); DB.draft = { n: '', rest: prev.rest, mods: [] }; save(); paintBadge(); paintPlan(); const e = toast('Entrenamiento vaciado', '<button id="undo">Deshacer</button>'); e.querySelector('#undo').onclick = () => { DB.draft = prev; save(); paintBadge(); paintPlan(); e.classList.remove('show'); }; };
   view.querySelectorAll('[data-mv]').forEach(b => { if (!b.dataset.dir) return; b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.dir, m = DB.draft.mods; [m[i], m[j]] = [m[j], m[i]]; save(); paintPlan(); const nb = view.querySelector(`[data-mv="${j}"][data-dir="${b.dataset.dir}"]`) || view.querySelector(`[data-mv="${j}"]`); if (nb) nb.focus(); }; });
@@ -317,7 +324,7 @@ function timeline(items, k, shadow) {
     for (let r = 0; r < it.n; r++) {
       ids.forEach(id => {
         const m = M[id], P = prep(m), T = P.T * k;
-        steps.push({ id, m, k, t0: t, T, d: it.d, mod: it.mod, it: ii, rep: r, sh: !!sh, lab: sh ? ids.map(x => M[x].n).join(' + ') : m.loop ? 'Sigue el ritmo del coach' : (ids.length > 1 ? 'Combo ' : 'Repetición ') + (r + 1) + ' de ' + it.n, combo: ids.length > 1 ? ids : null,
+        steps.push({ id, m, k, t0: t, T, d: it.d, mod: it.mod, it: ii, rep: r, sh: !!sh, lab: sh ? ids.map(x => M[x].n).join(' + ') : m.loop ? 'Seguí el ritmo del coach' : (ids.length > 1 ? 'Combo ' : 'Repetición ') + (r + 1) + ' de ' + it.n, combo: ids.length > 1 ? ids : null,
           hits: P.hitT.map((ht, hi) => ({ at: t + ht * k, c: m.hits[hi].c, hold: !!m.hold, best: null, sum: 0, cnt: 0, done: false })) });
         t += T;
       });
@@ -358,6 +365,18 @@ function techs(f) {
 let metroT = null;
 function stopMetro() { clearInterval(metroT); metroT = null; }
 const claseLink = id => { const c = Object.values(CLASES).find(x => x.tech === id || x.practice.some(p => p[0] === id)); return c ? `<a class="clPromo" href="#clase/${c.id}"><b>Clase con el coach</b><span>${c.title}: te la explica con su voz, paso a paso. Y la grabás como reel.</span></a>` : ''; };
+// La guía paso a paso pasa a fotos del coach 3D cuando se llega a ella; si no se puede, quedan los dibujos
+function guide3d(m, d) {
+  const box = view.querySelector('.guide'); if (!box || !want3d(m, d) || !('IntersectionObserver' in window)) return;
+  const P = prep(m), times = m.f.map((f, i) => [f.n, i]).filter(x => x[0]).map(x => Math.min(P.times[x[1]], P.T - 0.04));
+  const io = new IntersectionObserver(async es => { if (!es.some(e => e.isIntersecting)) return; io.disconnect(); if (!box.isConnected || !want3d(m, d)) return;
+    let r = null; try { r = await S3.stills(m, d, times, { south: DB.set.stance === 's' }); } catch (e) { r = null; } if (!r || !box.isConnected) return;
+    const f1 = x => x.toFixed(1); box.querySelectorAll('figure').forEach((f, i) => { const s = r[i]; if (!s) return; let ar = '';
+      if (s.path) { const p = s.path, b = p[p.length - 1], a = p[1], g = Math.atan2(b[1] - a[1], b[0] - a[0]), q = k => `${f1(b[0] - 11 * Math.cos(g + k))},${f1(b[1] - 11 * Math.sin(g + k))}`, l = `M${p[0].map(f1)} Q${p[1].map(f1)} ${p[2].map(f1)}`; ar = `<path d="${l}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="${l}" fill="none" stroke="#e0242f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M${f1(b[0])},${f1(b[1])} L${q(0.5)} L${q(-0.5)}z" fill="#e0242f" stroke="#fff" stroke-width="1.5"/>`; }
+      f.querySelector('svg').outerHTML = `<svg viewBox="0 0 ${s.w} ${s.h}" aria-hidden="true"><image href="${s.src}" width="${s.w}" height="${s.h}"/>${ar}</svg>`; });
+    const tx = $('#guideTx'); if (tx) tx.textContent = 'Cada cuadro es una fase. La flecha roja marca el recorrido principal desde la fase anterior.'; }, { rootMargin: '200px' });
+  io.observe(box);
+}
 // tutoriales grabados con el coach 3D en el estadio: ring/<técnica>.mp4
 const RING = { calor: 'Calentamiento', gmt: 'La guardia', jab: 'El jab', cross: 'El directo', hook: 'El gancho', upper: 'Uppercut', combo: 'Uno, dos, tres', combo2: 'Uno, dos, patada baja', combo3: 'Teep, directo, circular', elbow: 'Codazo', knee: 'Rodillazo', teep: 'Teep', frontkick: 'Patada frontal', rkick: 'Patada circular', lowkick: 'Patada baja', highkick: 'Patada alta', sidekick: 'Patada lateral', check: 'Bloqueo de patada', contra: 'Bloqueá y contestá', esquiva: 'Esquivá y contestá', blancos: 'Dónde pega cada golpe', serie: 'Ocho golpes seguidos', serie2: 'Ocho golpes con patadas' };
 const ringVid = id => `<video controls playsinline preload="none" poster="ring/${id}.jpg" src="ring/${id}.mp4"></video>`;
@@ -372,19 +391,91 @@ const caminoSigue = () => caminoIds().find(id => !(DB.vistos || {})[id]);
 const caminoFig = (id, txt, sig) => `<figure data-ring="${id}" class="${(DB.vistos || {})[id] ? 'visto' : ''}${id === sig ? ' sigue' : ''}">${ringVid(id)}<figcaption>${txt}</figcaption></figure>`;
 const caminoTxt = () => {
   const V = DB.vistos || {}, ids = caminoIds(), n = ids.filter(i => V[i]).length, s = caminoSigue();
-  return !n ? `${ids.length > 1 ? `Son ${ids.length} videos cortos, en orden.` : 'Hay un video corto.'}${RING.calor ? ' Empezá por el calentamiento.' : ''}` : s ? `Viste ${n} de ${ids.length}. Sigue: ${RING[s]}.` : Object.keys(RONDAS).length ? 'Viste todos. Ahora probá los asaltos de un minuto.' : 'Viste todos.';
+  return !n ? `${ids.length > 1 ? `Son ${ids.length} videos cortos, en orden.` : 'Hay un video corto.'}${RING.calor ? ' Empezá por el calentamiento.' : ''}` : s ? `Viste ${n} de ${ids.length}. Sigue: ${RING[s]}.` : 'Viste todos. Ahora probá los asaltos de un minuto.';
 };
 function caminoHTML() {
   const V = DB.vistos || {}, sig = caminoSigue();
   const nombre = id => M[id] ? `<a href="#t/${id}">${RING[id]}</a>` : `<span>${RING[id]}</span>`;
   const tramos = CAMINO.map(([n, ids], k) => `<details class="camD"${ids.includes(sig) || (!sig && !k) ? ' open' : ''}><summary class="camN"><b>${k + 1}. ${n}</b><span data-camn="${k}">${ids.filter(i => V[i]).length} de ${ids.length}</span></summary><div class="tutV">${ids.map(id => caminoFig(id, nombre(id), sig)).join('')}</div></details>`).join('');
   const rondas = Object.entries(RONDAS).map(([id, t]) => caminoFig(id, `<span>${t}</span>`)).join('');
-  return `<div class="ringBox"><b class="tutH">Aprendé en el ring</b><p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}<p class="camC">Coach 3D: cuerpo de MakeHuman (CC0), cabeza de Quaternius (CC0), animaciones de Mesh2Motion (CC0) y CMU Mocap. Guante: “Boxing Glove” de Incg5764, CC BY 4.0. Manos: Handy.js (MIT). Estadio con piezas de OpenGame (Apache 2.0) y luz de Poly Haven (CC0). Voz: ElevenLabs.</p></div>`;
+  return `<div class="ringBox"><b class="tutH">Aprendé en el ring</b>${RING.calor && RONDAS.asalto ? claseHTML() : ''}<p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}</div>`;
 }
+// la clase se puede guardar en el teléfono: los videos van a un depósito aparte y se reproducen desde ahí, sin red
+const RINGV = 'v7', RINGMB = {asalto: 8.0, blancos: 7.3, calor: 12.5, check: 6.9, combo: 6.6, combo2: 7.8, combo3: 7.7, contra: 7.4, cross: 7.6, elbow: 7.3, esquiva: 7.4, frontkick: 7.8, gmt: 6.6, highkick: 8.0, hook: 7.3, jab: 7.0, knee: 7.2, lowkick: 8.3, rkick: 8.1, sidekick: 7.8, sparring: 9.2, teep: 7.2, upper: 7.4, serie: 1.8, serie2: 2.1};
+const CAJON = 'martiall-videos', LOCAL = {};
+const ringSrc = id => LOCAL[id] || `ring/${id}.mp4`, ringKey = id => `ring/${id}.mp4?${RINGV}`;
+const claseMB = ids => Math.round(ids.reduce((a, i) => a + (RINGMB[i] || 7), 0));
+async function claseLocal(ids) {   // true si están todos guardados; deja listos los enlaces locales
+  if (!('caches' in window)) return false;
+  try { const c = await caches.open(CAJON); let n = 0;
+    for (const id of ids) { if (LOCAL[id]) { n++; continue; } const h = await c.match(ringKey(id)); if (h) { LOCAL[id] = URL.createObjectURL(await h.blob()); n++; } }
+    return n === ids.length; } catch (e) { return false; }
+}
+async function claseGuarda(ids, avisa) {
+  const c = await caches.open(CAJON), van = new Set(ids.map(i => new URL(ringKey(i), location.href).href));
+  for (const k of await c.keys()) if (!van.has(k.url)) await c.delete(k);   // solo queda la clase que vas a hacer
+  for (let i = 0; i < ids.length; i++) { avisa(i + 1); if (await c.match(ringKey(ids[i]))) continue; const h = await fetch(ringKey(ids[i])); if (h.status !== 200) throw new Error('video'); await c.put(ringKey(ids[i]), h); }
+  return claseLocal(ids);
+}
+async function claseBoton(c) {
+  const b = c.querySelector('[data-clase-g]'); if (!b) return;
+  if (!('caches' in window)) { b.hidden = true; return; }
+  const ids = c.dataset.clase.split(',');
+  if (await claseLocal(ids)) { b.textContent = 'Guardada en este teléfono: anda sin internet'; b.disabled = true; }
+}
+// clase del día: calentamiento, dos técnicas que siguen en el recorrido y un asalto, un video detrás del otro
+// la clase queda fija todo el día (hora del teléfono): si salís y volvés, sigue siendo la misma y retoma donde la dejaste
+const claseDia = () => { const h = new Date(); return h.getFullYear() * 1e4 + (h.getMonth() + 1) * 100 + h.getDate(); };
+const claseHoy = () => { const k = DB.clase; return k && k.dia === claseDia() && Array.isArray(k.ids) && k.ids.length && k.ids.every(id => RING[id] || RONDAS[id]) ? k : claseNueva(); };
+const claseNueva = () => { DB.clase = { dia: claseDia(), ids: claseArma(), paso: 0, vistos: 0, hecha: false }; save(); return DB.clase; };
+const claseAnota = (c, x) => { const k = DB.clase; if (k && k.ids && k.ids.join(',') === c.dataset.clase) { Object.assign(k, x); save(); } };
+const claseIds = () => claseHoy().ids;
+const claseArma = () => {
+  if (navigator.onLine === false && Array.isArray(DB.claseG) && DB.claseG.length) return DB.claseG;   // sin red, la que tenés guardada
+  const V = DB.vistos || {}, tec = caminoIds().filter(id => id !== 'calor'), falta = tec.filter(id => !V[id]), h = new Date(), d = Math.floor(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate()) / 864e5);
+  const dos = falta.length > 1 ? falta.slice(0, 2) : [tec[(d * 2) % tec.length], tec[(d * 2 + 1) % tec.length]];
+  return ['calor', ...dos, V.esquiva && RONDAS.sparring ? 'sparring' : 'asalto'].filter(id => RING[id] || RONDAS[id]);
+};
+const claseNom = id => RING[id] || (id === 'asalto' ? 'Asalto solo' : 'Asalto con rival');
+function claseHTML() {
+  const { ids, paso, vistos, hecha } = claseHoy(), sigue = paso > 0 && paso < ids.length;
+  return `<div class="clase" data-clase="${ids.join(',')}" data-paso="${sigue ? paso - 1 : -1}" data-vistos="${vistos || 0}"><b>${sigue ? `Te quedaste en ${claseNom(ids[paso])}` : hecha ? 'Clase de hoy: hecha' : 'Clase de hoy, 5 minutos'}</b><ol>${ids.map((id, i) => `<li${sigue ? i < paso ? ' class="hecho"' : i === paso ? ' class="ahora"' : '' : ''}>${claseNom(id)}</li>`).join('')}</ol><div data-cvid hidden></div><div class="claseB"><button data-clase-ir>${sigue ? 'Seguir la clase' : hecha ? 'Hacerla otra vez' : 'Empezar la clase'}</button><button data-clase-ir class="sec" hidden>Saltar</button></div><button class="claseG" data-clase-g>Guardarla para usar sin internet, ${claseMB(ids)} MB</button></div>`;
+}
+// entre un video y otro hay un descanso corto; se puede cortar tocando Seguir
+let descanso = 0;
+function claseDescansa(c, k) {
+  const ids = c.dataset.clase.split(','); clearInterval(descanso);
+  if (k >= ids.length) return claseVa(c, k);
+  const t = c.querySelector('b'), [, saltar] = c.querySelectorAll('[data-clase-ir]'); let s = 15;
+  const pinta = () => { t.textContent = `Respirá: ${s}. Sigue ${claseNom(ids[k])}`; };
+  saltar.textContent = 'Seguir ya'; pinta();
+  descanso = setInterval(() => { if (!c.isConnected) return clearInterval(descanso); if (--s <= 0) { clearInterval(descanso); claseVa(c, k); } else pinta(); }, 1000);
+}
+function claseVa(c, k) {
+  clearInterval(descanso);
+  const ids = c.dataset.clase.split(','), caja = c.querySelector('[data-cvid]'), li = [...c.querySelectorAll('li')], [ir, saltar] = c.querySelectorAll('[data-clase-ir]');
+  li.forEach((x, i) => { x.className = i < k ? 'hecho' : i === k ? 'ahora' : ''; });
+  c.dataset.paso = k; claseAnota(c, { paso: k < ids.length ? k : 0, vistos: +c.dataset.vistos || 0 });
+  let v = caja.querySelector('video');
+  if (k >= ids.length) { if (v) { v.pause(); v.removeAttribute('src'); v.load(); } caja.hidden = true; delete caja.dataset.ring; saltar.hidden = true; ir.hidden = false; ir.textContent = 'Hacerla otra vez'; const n = +c.dataset.vistos || 0; if (n > 1) { DB.hist.push({ ts: Date.now(), id: 'clase', n: 'Clase del día', d: 'mt', score: 0, avg: 0, stars: 0, reps: 0, cam: false }); save(); } c.querySelector('b').textContent = n > 1 ? 'Clase terminada, ya cuenta en Progreso' : 'Clase terminada'; claseAnota(c, n > 1 ? { vistos: 0, hecha: true } : { vistos: 0 }); c.dataset.vistos = 0; c.dataset.paso = -1; return; }
+  if (!v) { v = document.createElement('video'); v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); caja.append(v); }
+  caja.dataset.ring = ids[k]; caja.hidden = false; ir.hidden = true; saltar.hidden = false; saltar.textContent = k === ids.length - 1 ? 'Terminar' : 'Saltar';
+  c.querySelector('b').textContent = `${k + 1} de ${ids.length}: ${claseNom(ids[k])}`;
+  v.poster = `ring/${ids[k]}.jpg`; v.src = ringSrc(ids[k]);
+  const p = v.play(); if (p && p.catch) p.catch(er => { if (er && er.name === 'NotAllowedError') c.querySelector('b').textContent = `Tocá el video para seguir: ${claseNom(ids[k])}`; });
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-clase-ir]'); if (b) { const c = b.closest('.clase'); claseVa(c, +c.dataset.paso + 1); } });
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-clase-g]'); if (!b || b.disabled) return;
+  const c = b.closest('.clase'), ids = c.dataset.clase.split(','); b.disabled = true;
+  try { const ok = await claseGuarda(ids, i => { b.textContent = `Guardando ${i} de ${ids.length}. No cierres la app`; }); if (!ok) throw new Error('incompleta'); DB.claseG = ids; save(); await claseBoton(c); }
+  catch (er) { b.disabled = false; b.textContent = er && er.name === 'QuotaExceededError' ? 'No hay lugar en el teléfono. Tocá para probar otra vez' : 'No se pudo guardar. Tocá para probar otra vez'; }
+});
 document.addEventListener('ended', e => {
   const f = e.target && e.target.closest && e.target.closest('[data-ring]');
   if (!f) return;
   DB.vistos = DB.vistos || {}; DB.vistos[f.dataset.ring] = Date.now(); save(); f.classList.add('visto');
+  if (e.target.closest('.clase')) { const c = e.target.closest('.clase'); c.dataset.vistos = (+c.dataset.vistos || 0) + 1; claseAnota(c, { paso: +c.dataset.paso + 1 < c.dataset.clase.split(',').length ? +c.dataset.paso + 1 : 0, vistos: +c.dataset.vistos }); claseDescansa(c, +c.dataset.paso + 1); }
   const s = caminoSigue();
   document.querySelectorAll('[data-ring]').forEach(x => x.classList.toggle('sigue', x.dataset.ring === s));
   CAMINO.forEach(([, ids], k) => { const c = document.querySelector(`[data-camn="${k}"]`); if (c) c.textContent = `${ids.filter(i => DB.vistos[i]).length} de ${ids.length}`; });
@@ -396,16 +487,16 @@ function tut(id) {
   view.innerHTML = `<div class="tut"><div class="left"><div class="stage" id="ts">${splitHTML()}<div class="callout" id="tc">${phases[0][0]}<small>${m.num && !m.hold && (d === 'mt' || d === 'kb') ? 'Golpe ' + m.num : DISC[d].n}</small></div><div class="cueflash" id="tcf"></div></div>
     <div class="ctl"><button class="btn voicebtn" id="tv">Escuchar al coach</button><button class="chip" id="tp" aria-pressed="false">Pausa</button>${[0.25, 0.5, 1].map(s => `<button class="chip" data-sp="${s}" aria-pressed="${s === 0.5}">${s === 1 ? 'Normal' : s === 0.5 ? 'Lento' : 'Muy lento'}</button>`).join('')}</div>
     <div class="phases">${phases.map(([n, i]) => `<button data-ph="${i}">${n}</button>`).join('')}</div></div>
-  <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>
-    ${claseLink(m.id)}<p class="vhint">Toca <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
+  <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>${RING[id] ? `<div class="tutV one"><figure><b class="tutH">Miralo en el ring</b>${ringVid(id)}</figure></div>` : ''}
+    ${claseLink(m.id)}<p class="vhint">Tocá <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
     <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>${m.src ? `<p class="vhint">Fuentes consultadas: ${m.src}.</p>` : ''}
-    <h3>Guía paso a paso</h3><p style="font-size:14px;color:var(--mute);margin:-4px 0 10px">Cada cuadro es una fase. En transparencia, la posición anterior; la flecha roja marca el recorrido principal${m.uke ? ' y la azul, el del compañero' : ''}.</p>
+    <h3>Guía paso a paso</h3><p id="guideTx" style="font-size:14px;color:var(--mute);margin:-4px 0 10px">Cada cuadro es una fase. En transparencia, la posición anterior; la flecha roja marca el recorrido principal${m.uke ? ' y la azul, el del compañero' : ''}.</p>
     <div class="guide">${guideFrames(m, DB.set.ch, coachOpts(m, d)).map(g => `<figure><span class="gn">${g.k}</span><svg viewBox="${g.vb}" aria-hidden="true">${g.svg}</svg><figcaption>${g.n}</figcaption></figure>`).join('')}</div>
-    ${m.nocam ? `<div class="metro"><b>Metrónomo de cadencia</b><label for="spm">Pasos por minuto: <span class="num" id="spmV"></span></label><input type="range" id="spm" min="${id === 'walk' ? 100 : 150}" max="${id === 'walk' ? 140 : 190}" step="2" value="${id === 'walk' ? 120 : 170}"><button class="chip" id="spmGo" aria-pressed="false">Sonar pasos</button><span style="font-size:14px;color:var(--mute)">El coach se mueve a la misma cadencia. Practica en una caminadora o en un tramo plano.</span></div>`
-      : `<h3>Lo que mide la cámara</h3><ul class="cam">${crit.map(x => `<li><i></i>${x}</li>`).join('')}</ul><p style="font-size:14px;color:var(--mute)">Se compara el ángulo de tus articulaciones con el del coach en el momento del impacto. Guardia ${DB.set.stance === 's' ? 'zurda' : 'diestra'}: cámbiala en Progreso.</p>
+    ${m.nocam ? `<div class="metro"><b>Metrónomo de cadencia</b><label for="spm">Pasos por minuto: <span class="num" id="spmV"></span></label><input type="range" id="spm" min="${id === 'walk' ? 100 : 150}" max="${id === 'walk' ? 140 : 190}" step="2" value="${id === 'walk' ? 120 : 170}"><button class="chip" id="spmGo" aria-pressed="false">Sonar pasos</button><span style="font-size:14px;color:var(--mute)">El coach se mueve a la misma cadencia. Practicá en una caminadora o en un tramo plano.</span></div>`
+      : `<h3>Lo que mide la cámara</h3><ul class="cam">${crit.map(x => `<li><i></i>${x}</li>`).join('')}</ul><p style="font-size:14px;color:var(--mute)">Se compara el ángulo de tus articulaciones con el del coach en el momento del impacto. Guardia ${DB.set.stance === 's' ? 'zurda' : 'diestra'}: la cambiás en Progreso.</p>
     <div class="sticky-cta"><button class="btn" id="tGo">Practicar: ${m.hold ? 3 : 8} repeticiones</button></div>`}
   </div></div>`;
-  bindAdds(view);
+  bindAdds(view); guide3d(m, d);
   const g = initStage($('#ts .split'), d); let t = 0, sp = 0.5, playing = true, k = 1;
   VO.init().then(() => { if (!VO.meta(id)) { $('#tv').hidden = true; const vh = view.querySelector('.vhint'); if (vh) vh.hidden = true; } });
   $('#tp').onclick = e => { playing = !playing; e.target.textContent = playing ? 'Pausa' : 'Seguir'; e.target.setAttribute('aria-pressed', !playing); };
@@ -449,11 +540,13 @@ function prog() {
   const opt = (k, v, l) => `<button class="chip" data-k="${k}" data-v="${v}" aria-pressed="${String(DB.set[k]) === String(v)}">${l}</button>`;
   view.innerHTML = `<section class="sec prog" style="margin-top:20px"><h1>Progreso</h1>
     <div class="kpis" style="margin-top:14px"><div><b>${DB.hist.length}</b><span>sesiones en total</span></div><div><b>${s.wk}</b><span>en los últimos 7 días</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas</span></div></div>
-    <h2 style="margin-top:28px">Precisión por sesión</h2>${last.length ? `<div class="bars">${last.map(x => `<div style="height:${Math.max(3, Math.round((x.avg || 0) * 100))}%;background:${DISC[x.d]?.c || 'var(--red)'}" title="${x.n}"><span>${x.cam ? Math.round((x.avg || 0) * 100) : '—'}</span></div>`).join('')}</div><p style="font-size:14px;color:var(--mute)">Porcentaje medio de acierto técnico de tus últimas ${last.length} sesiones, coloreado por disciplina.</p>` : '<p class="empty">Aquí verás tu precisión cuando termines una sesión con cámara.</p>'}
-    <h2 style="margin-top:28px">Dominio de técnicas</h2>${mv.length ? `<div class="mast">${mv.map(m => `<a class="r" href="#t/${m.id}" style="text-decoration:none"><div class="picto">${pic(m.id)}</div><div><b>${m.n}</b><div class="bar"><i style="width:${Math.round(DB.mast[m.id].best * 100)}%"></i></div></div><span class="num" style="text-align:right;font-size:20px">${Math.round(DB.mast[m.id].best * 100)} %</span></a>`).join('')}</div>` : '<p class="empty">Cada técnica que practiques con cámara aparecerá aquí con tu mejor porcentaje.</p>'}
+    <h2 style="margin-top:28px">Precisión por sesión</h2>${last.some(x => x.cam) ? `<div class="bars">${last.map(x => `<div style="height:${Math.max(3, Math.round((x.avg || 0) * 100))}%;background:${DISC[x.d]?.c || 'var(--red)'}" title="${x.n}"><span>${x.cam ? Math.round((x.avg || 0) * 100) : '—'}</span></div>`).join('')}</div><p style="font-size:14px;color:var(--mute)">Porcentaje medio de acierto técnico ${last.length === 1 ? 'de tu última sesión' : `de tus últimas ${last.length} sesiones`}, con el color de cada disciplina.</p>` : '<p class="empty">Acá vas a ver tu precisión cuando termines una sesión con cámara.</p>'}
+    <h2 style="margin-top:28px">Dominio de técnicas</h2>${mv.length ? `<div class="mast">${mv.map(m => `<a class="r" href="#t/${m.id}" style="text-decoration:none"><div class="picto">${pic(m.id)}</div><div><b>${m.n}</b><div class="bar"><i style="width:${Math.round(DB.mast[m.id].best * 100)}%"></i></div></div><span class="num" style="text-align:right;font-size:20px">${Math.round(DB.mast[m.id].best * 100)} %</span></a>`).join('')}</div>` : '<p class="empty">Cada técnica que practiques con cámara aparece acá con tu mejor porcentaje.</p>'}
     <h2 style="margin-top:28px">Historial</h2>${DB.hist.length ? `<div style="overflow-x:auto"><table class="hist"><thead><tr><th>Fecha</th><th>Sesión</th><th class="r">Puntos</th><th class="r">Estrellas</th></tr></thead><tbody>${DB.hist.slice(-20).reverse().map(x => `<tr><td class="num">${new Date(x.ts).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</td><td>${x.n}</td><td class="r num">${x.cam ? x.score : '—'}</td><td class="r"><span class="st" style="font-size:15px">${starStr(x.stars || 0)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Sin sesiones todavía.</p>'}
     <h2 style="margin-top:28px">Ajustes</h2><div class="set">
       <div class="row"><span>Coach</span>${opt('ch', 'kai', 'Kai')}${opt('ch', 'nia', 'Nia')}</div>
+      <div class="row"><span>Coach en 3D</span>${opt('c3d', true, 'Sí')}${opt('c3d', false, 'No')}</div>
+      <div class="row"><span>Casco de gallo (3D)</span>${opt('gallo', true, 'Sí')}${opt('gallo', false, 'No')}</div>
       <div class="row"><span>Guardia</span>${opt('stance', 'o', 'Diestra (izquierda adelante)')}${opt('stance', 's', 'Zurda')}</div>
       <div class="row"><span>Cámara</span>${opt('facing', 'user', 'Frontal')}${opt('facing', 'environment', 'Trasera')}</div>
       <div class="row"><span>Ritmo</span>${opt('speed', 1.35, 'Lento')}${opt('speed', 1, 'Normal')}${opt('speed', 0.8, 'Rápido')}</div>
@@ -462,8 +555,8 @@ function prog() {
       <div class="row"><span>Instalar</span><span style="width:auto;font-weight:400;color:var(--mute)">En iPhone: Compartir y luego "Añadir a pantalla de inicio". En Android: menú del navegador, "Instalar app".</span></div>
       <div class="row"><span>Datos</span><button id="wipe">Borrar mi progreso</button></div>
     </div></section>`;
-  view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; DB.set[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; save(); if (k === 'ch') paintCoachBtn(); prog(); });
-  $('#wipe').onclick = e => { if (e.target.dataset.sure) { DB.hist = []; DB.best = {}; DB.mast = {}; save(); prog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Toca otra vez para confirmar'; e.target.style.borderColor = 'var(--red)'; } };
+  view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; DB.set[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; save(); if (k === 'ch' || k === 'c3d') paintCoachBtn(); prog(); });
+  $('#wipe').onclick = e => { if (e.target.dataset.sure) { DB.hist = []; DB.best = {}; DB.mast = {}; DB.vistos = {}; save(); prog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tocá otra vez para confirmar'; e.target.style.borderColor = 'var(--red)'; } };
 }
 
 // ---------- juego ----------
@@ -479,7 +572,7 @@ function play(cfg) {
   $('#play').hidden = false; document.body.style.overflow = 'hidden';
   $('#pName').firstChild.textContent = cfg.title; $('#pSub').textContent = cfg.sub;
   PL.g = initStage($('#pSvg'), cfg.disc); renderTrack(); $('#hScore').textContent = '0'; $('#hCombo').textContent = 'x1'; $('#fb').innerHTML = ''; $('#pBar').style.width = '0';
-  $('#gate').hidden = false; $('#gGo').textContent = 'Activar cámara'; $('#gRec').checked = false; $('#pPause').textContent = 'Pausa'; $('#pRec').setAttribute('aria-pressed', 'false');
+  $('#play').classList.remove('nocam'); $('#gate').hidden = false; $('#gGo').textContent = 'Activar cámara'; $('#gRec').checked = false; $('#pPause').textContent = 'Pausa'; $('#pRec').setAttribute('aria-pressed', 'false');
   setStat('#sCam', '', 'Cámara apagada'); setStat('#sPose', '', 'Detector de postura sin cargar'); setStat('#sBody', '', 'Esperando verte de cuerpo entero');
   cancelAnimationFrame(PL.raf); PL.raf = requestAnimationFrame(tick);
 }
@@ -496,10 +589,11 @@ $('#gGo').onclick = async () => {
   if (!PL.ready) { $('#gGo').disabled = true; const ok = await enableCam(); $('#gGo').disabled = false; if (ok) { PL.ready = true; $('#gGo').textContent = '¡Empezar!'; } return; }
   PL.recOn = $('#gRec').checked; countdown();
 };
+$('#gX').onclick = () => closePlay();
 $('#gNo').onclick = () => { ensureAudio(); TR.stopCam(); PL.cam = false; countdown(); };
 function countdown() { $('#gate').hidden = true; start(); }
 function start() {
-  PL.run = true; PL.t0 = performance.now();
+  PL.run = true; PL.t0 = performance.now(); $('#play').classList.toggle('nocam', !TR.camOn());
   if (PL.recOn && PL.cam) startRec();
 }
 function startRec() { if (PL.rec) return; PL.rec = TR.makeRecorder(cv); if (PL.rec) { PL.rec.start(); $('#pRec').setAttribute('aria-pressed', 'true'); } }
@@ -515,7 +609,7 @@ function finalize(h, s) {
   h.done = true;
   if (!PL.cam) { PL.res.push({ id: s.id, s: null }); return; }
   let sc = h.hold ? (h.cnt ? h.sum / h.cnt : null) : (h.best ? h.best.s : null), msg;
-  if (sc == null) { sc = 0; msg = 'No te veo bien: entra de cuerpo entero en el cuadro'; }
+  if (sc == null) { sc = 0; msg = 'No te veo bien: entrá de cuerpo entero en el cuadro'; }
   else { const w = h.hold ? h.last?.worst : h.best.worst; msg = sc < 0.85 && w ? w.m : ''; }
   const g = TR.grade(sc);
   PL.combo = g[2] === 'p' || g[2] === 'b' ? PL.combo + 1 : 0;
@@ -577,7 +671,7 @@ function tick(now) {
     for (const n of [3, 2, 1]) if (rem <= n && !ev['n' + n]) { ev['n' + n] = true; tone(n === 1 ? 880 : 660, 0.12, 'square', 0.15); }
     $('#count').textContent = rem <= (st.prep ? PREP : 5) ? Math.max(1, Math.ceil(rem)) : '';
   } else if (PL.run && PL.ev && PL.ev.n1 && !PL.ev.go) { PL.ev.go = true; $('#count').textContent = ''; }
-  if (PL.run && st.rest) $('#pSub').textContent = `${st.prep ? 'Ahora' : 'Sigue'}: ${st.nm ? st.nm.txt : st.m.n} · ${Math.max(0, Math.ceil(st.t0 + st.T - ct))} s`;
+  if (PL.run && st.rest) $('#pSub').textContent = `${st.prep ? 'Ahora' : 'Sigue'}: ${st.nm ? st.nm.txt : st.m.n} · ${Math.min(Math.ceil(st.T), Math.max(0, Math.ceil(st.t0 + st.T - Math.max(0, ct))))} s`;
   if (PL.run && !PL.paused) {
     const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, south = DB.set.stance === 's'; let q = null;
     for (let i = Math.max(0, PL.si - 2); i <= Math.min(steps.length - 1, PL.si + 1); i++) {
@@ -606,11 +700,11 @@ function tick(now) {
     if (PL.rec) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, cv.width, 54 * (cv.width / 600)); ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(28 * cv.width / 600)}px Barlow, sans-serif`; ctx.fillText(`${PL.cfg.title}   ${PL.score} pts   ${st.m.n}${PL.overlay && now - PL.overlayT < 700 ? '   ' + PL.overlay : ''}`, 12, 38 * (cv.width / 600)); ctx.restore(); }
   } else {
     ctx.fillStyle = '#16131b'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#8f8899'; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(cv.width / 26)}px Barlow, sans-serif`;
-    ctx.fillText(PL.run ? 'Modo práctica: sigue al coach' : 'Cámara apagada', cv.width / 2, cv.height / 2); ctx.textAlign = 'start';
+    ctx.fillText(PL.run ? 'Modo práctica: seguí al coach' : 'Cámara apagada', cv.width / 2, cv.height / 2); ctx.textAlign = 'start';
   }
 }
 $('#pPause').onclick = () => { if (!PL.run) return; if (PL.paused) { PL.t0 += performance.now() - PL.pauseAt; PL.paused = false; $('#pPause').textContent = 'Pausa'; } else { PL.paused = true; PL.pauseAt = performance.now(); $('#pPause').textContent = 'Seguir'; } };
-$('#pRec').onclick = async () => { if (!TR.camOn()) { $('#fb').innerHTML = '<span>Activa la cámara para grabar</span>'; return; } if (PL.rec) return; if (PL.run) startRec(); else { $('#gRec').checked = !$('#gRec').checked; $('#pRec').setAttribute('aria-pressed', $('#gRec').checked); } };
+$('#pRec').onclick = async () => { if (!TR.camOn()) { $('#fb').innerHTML = '<span>Activá la cámara para grabar</span>'; return; } if (PL.rec) return; if (PL.run) startRec(); else { $('#gRec').checked = !$('#gRec').checked; $('#pRec').setAttribute('aria-pressed', $('#gRec').checked); } };
 $('#pFlip').onclick = async () => { DB.set.facing = DB.set.facing === 'user' ? 'environment' : 'user'; save(); if (TR.camOn()) { try { await TR.startCam(vid, DB.set.facing); } catch (e) { setStat('#sCam', 'bad', 'No se pudo cambiar de cámara'); } } };
 $('#pX').onclick = async () => { closePlay(); if (PL.rec) { try { await PL.rec.stop(); } catch (e) {} PL.rec = null; } };
 function closePlay() { PL.run = false; cancelAnimationFrame(PL.raf); TR.stopCam(); $('#play').hidden = true; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) {} route(); }

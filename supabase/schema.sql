@@ -15,10 +15,12 @@ drop policy if exists "perfiles visibles" on public.profiles;
 create policy "perfiles visibles" on public.profiles for select using (true);
 drop policy if exists "editar mi perfil" on public.profiles;
 create policy "editar mi perfil" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+revoke update on public.profiles from anon, authenticated;
+grant update (name, username) on public.profiles to authenticated;
 
--- @usuario inicial a partir del nombre o del mail, con números si ya existe
+-- @usuario inicial a partir del nombre (nunca del mail, que es privado), con números si ya existe
 create or replace function public.mt_handle(base text) returns text language plpgsql security definer set search_path = public as $$
-declare h text := left(regexp_replace(lower(coalesce(base, 'atleta')), '[^a-z0-9_.]', '', 'g'), 18); c text; i int := 0;
+declare h text := left(regexp_replace(translate(lower(coalesce(base, 'atleta')), 'áéíóúüñ', 'aeiouun'), '[^a-z0-9_.]', '', 'g'), 18); c text; i int := 0;
 begin
   if char_length(h) < 3 then h := 'atleta'; end if;
   c := h;
@@ -26,15 +28,15 @@ begin
   return c;
 end $$;
 create or replace function public.mt_new_user() returns trigger language plpgsql security definer set search_path = public as $$
-declare nm text := left(coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', split_part(new.email, '@', 1), 'Atleta'), 60);
+declare nm text := left(coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', 'Atleta'), 60);
 begin
-  insert into public.profiles (id, name, username) values (new.id, nm, public.mt_handle(split_part(coalesce(new.email, nm), '@', 1))) on conflict (id) do nothing;
+  insert into public.profiles (id, name, username) values (new.id, nm, public.mt_handle(nm)) on conflict (id) do nothing;
   return new;
 end $$;
 drop trigger if exists mt_on_auth_user on auth.users;
 create trigger mt_on_auth_user after insert on auth.users for each row execute function public.mt_new_user();
-insert into public.profiles (id, name) select id, left(coalesce(raw_user_meta_data->>'full_name', raw_user_meta_data->>'name', split_part(email, '@', 1), 'Atleta'), 60) from auth.users on conflict (id) do nothing;
-update public.profiles p set username = public.mt_handle(split_part(coalesce(u.email, p.name), '@', 1)) from auth.users u where u.id = p.id and p.username is null;
+insert into public.profiles (id, name) select id, left(coalesce(raw_user_meta_data->>'full_name', raw_user_meta_data->>'name', 'Atleta'), 60) from auth.users on conflict (id) do nothing;
+do $$ declare r record; begin for r in select id, name from public.profiles where username is null loop update public.profiles set username = public.mt_handle(r.name) where id = r.id; end loop; end $$;
 
 -- amigos: una solicitud que el otro acepta
 create table if not exists public.friends (
@@ -48,10 +50,17 @@ create table if not exists public.friends (
 alter table public.friends enable row level security;
 drop policy if exists "ver mis amistades" on public.friends;
 create policy "ver mis amistades" on public.friends for select using (auth.uid() in (from_id, to_id));
+-- si el otro ya te mandó una solicitud, no se crea otra al revés
+create or replace function public.mt_linked(a uuid, b uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.friends where from_id = b and to_id = a);
+$$;
 drop policy if exists "pedir amistad" on public.friends;
-create policy "pedir amistad" on public.friends for insert with check (auth.uid() = from_id and status = 'pending');
+create policy "pedir amistad" on public.friends for insert with check (auth.uid() = from_id and status = 'pending' and not public.mt_linked(from_id, to_id));
 drop policy if exists "aceptar amistad" on public.friends;
 create policy "aceptar amistad" on public.friends for update using (auth.uid() = to_id) with check (auth.uid() = to_id and status = 'accepted');
+-- al aceptar sólo se puede tocar el estado: si se pudiera cambiar from_id, alguien podría inventarse un amigo y ver sus videos
+revoke update on public.friends from anon, authenticated;
+grant update (status) on public.friends to authenticated;
 drop policy if exists "borrar amistad" on public.friends;
 create policy "borrar amistad" on public.friends for delete using (auth.uid() in (from_id, to_id));
 create or replace function public.are_friends(a uuid, b uuid) returns boolean language sql stable security definer set search_path = public as $$

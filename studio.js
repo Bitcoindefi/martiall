@@ -22,10 +22,23 @@ function rows(d) {
 
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
+// Safari no tiene ctx.filter: imitamos cada filtro con modos de fusión.
+function blend(c, W, H, f) {
+  const lay = (op, col, a) => { c.globalCompositeOperation = op; c.globalAlpha = a; c.fillStyle = col; c.fillRect(0, 0, W, H); };
+  c.save();
+  if (f === 'bw') { lay('saturation', '#808080', 1); lay('overlay', '#808080', 0.35); }
+  else if (f === 'warm') { lay('soft-light', '#ffb25c', 0.45); lay('saturation', '#ff7a1a', 0.12); }
+  else if (f === 'punch') { lay('color-burn', '#d9d4dc', 0.55); lay('color-dodge', '#3a2f38', 0.55); }
+  c.restore();
+}
+// Los videos grabados en la app pueden venir sin duración: saltar al final la revela.
+const realDuration = v => isFinite(v.duration) && v.duration > 0 ? Promise.resolve(v.duration) : new Promise(r => { const ok = late => { if (!isFinite(v.duration) && late !== true) return; v.removeEventListener('durationchange', ok); clearTimeout(t); const d = isFinite(v.duration) ? v.duration : Math.min(v.currentTime || 0, 600); v.currentTime = 0; r(d); }, t = setTimeout(() => ok(true), 2500); v.addEventListener('durationchange', ok); v.currentTime = 1e7; });
+const seek = (v, t) => Math.abs(v.currentTime - t) < 0.02 ? Promise.resolve() : new Promise(r => { const k = setTimeout(r, 2500); v.onseeked = () => { clearTimeout(k); r(); }; v.currentTime = t; });
+
 // Dibuja un cuadro: video recortado al formato + filtro + plantilla. k = 0..1 para animar la entrada de los datos.
 export function drawFrame(c, W, H, video, o, k = 1) {
   const u = Math.min(W, H) / 720, col = o.data?.color || '#e11d48';
-  c.save(); c.filter = FIL[o.filter]?.[1] || 'none';
+  c.save(); const native = 'filter' in c; if (native) c.filter = FIL[o.filter]?.[1] || 'none';
   if (video && video.videoWidth) {
     const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(W / vw, H / vh);
     c.drawImage(video, (W - vw * s) / 2, (H - vh * s) / 2, vw * s, vh * s);
@@ -34,6 +47,7 @@ export function drawFrame(c, W, H, video, o, k = 1) {
     c.globalAlpha = 0.08; c.fillStyle = '#fff'; for (let i = -H; i < W; i += 60 * u) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + H, H); c.lineTo(i + H + 22 * u, H); c.lineTo(i + 22 * u, 0); c.fill(); } c.globalAlpha = 1;
   }
   c.restore();
+  if (!native) blend(c, W, H, o.filter);
   // marca
   c.fillStyle = 'rgba(23,21,28,.72)'; roundRect(c, 24 * u, 24 * u, 196 * u, 52 * u, 12 * u); c.fill();
   c.fillStyle = '#e11d48'; roundRect(c, 34 * u, 36 * u, 28 * u, 28 * u, 6 * u); c.fill();
@@ -104,7 +118,7 @@ export function openStudio(src = {}, hooks = {}) {
   el.querySelectorAll('.stChips').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => { const k = g.dataset.k; S[k] = k === 'speed' ? +b.dataset.v : b.dataset.v; paint(); if (k === 'fmt') size(); }));
   el.querySelector('#stT').oninput = e => { S.title = e.target.value; };
   el.querySelector('#stSnd').onchange = e => { S.sound = e.target.checked; };
-  const tr = () => { const d = S.v.duration || 0, a = +el.querySelector('#stA').value / 1000 * d, b = +el.querySelector('#stB').value / 1000 * d; S.a = Math.min(a, b - 0.5); S.b = Math.max(b, S.a + 0.5); el.querySelector('#stDur').textContent = `${fmtTime(S.a)} – ${fmtTime(S.b)} (${Math.round(S.b - S.a)} s)`; S.v.currentTime = S.a; };
+  const tr = () => { const d = S.dur || 0, a = +el.querySelector('#stA').value / 1000 * d, b = +el.querySelector('#stB').value / 1000 * d; S.a = Math.min(a, b - 0.5); S.b = Math.max(b, S.a + 0.5); el.querySelector('#stDur').textContent = `${fmtTime(S.a)} – ${fmtTime(S.b)} (${Math.round(S.b - S.a)} s)`; S.v.currentTime = S.a; };
   el.querySelector('#stA').oninput = tr; el.querySelector('#stB').oninput = tr;
   el.querySelector('#stGo').onclick = exportIt;
   size(); paint(); if (S.blob) setVideo();
@@ -115,7 +129,8 @@ export function openStudio(src = {}, hooks = {}) {
 }
 function setVideo() {
   if (S.url) URL.revokeObjectURL(S.url); S.url = URL.createObjectURL(S.blob); S.v.src = S.url;
-  S.v.onloadedmetadata = () => { S.a = 0; S.b = S.v.duration || 0; const el = $('#studio'); if (!el) return; el.querySelector('#stTrim').hidden = false; el.querySelector('#stVidOpts').hidden = false; el.querySelector('#stA').value = 0; el.querySelector('#stB').value = 1000; el.querySelector('#stDur').textContent = `0:00 – ${fmtTime(S.b)} (${Math.round(S.b)} s)`; S.v.play().catch(() => {}); };
+  const vid = S.v; vid.preload = 'auto';
+  vid.onloadedmetadata = async () => { vid.onloadedmetadata = null; const D = await realDuration(vid); if (!S || S.v !== vid) return; S.dur = D; S.a = 0; S.b = D; const el = $('#studio'); if (!el) return; el.querySelector('#stTrim').hidden = false; el.querySelector('#stVidOpts').hidden = false; el.querySelector('#stA').value = 0; el.querySelector('#stB').value = 1000; el.querySelector('#stDur').textContent = `0:00 – ${fmtTime(S.b)} (${Math.round(S.b)} s)`; S.v.play().catch(() => {}); };
 }
 function size() { const c = $('#stC'); if (!c) return; const [, w, h] = FMT[S.fmt]; c.width = w / 2; c.height = h / 2; }
 function paint() { const el = $('#studio'); if (!el) return; el.querySelectorAll('.stChips').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(String(S[g.dataset.k]) === b.dataset.v)))); }
@@ -124,14 +139,14 @@ function close() { cancelAnimationFrame(raf); const el = $('#studio'); if (el) e
 async function exportIt() {
   const msg = $('#stMsg'), go = $('#stGo'), [, W, H] = FMT[S.fmt]; go.disabled = true; S.busy = true;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  let blob = null, ext = 'png';
+  let blob = null, ext = 'png'; const me = S;
   try {
     if (!S.blob) { msg.textContent = 'Creando imagen…'; drawFrame(c, W, H, null, S, 1); blob = await new Promise(r => cv.toBlob(r, 'image/png')); }
     else {
       if (!window.MediaRecorder || !cv.captureStream) throw new Error('rec');
       msg.textContent = 'Exportando… dejá esta pantalla abierta.';
-      const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.src = S.url; v.muted = !S.sound; await new Promise(r => { v.onloadedmetadata = r; });
-      v.currentTime = S.a; await new Promise(r => { v.onseeked = r; }); v.playbackRate = S.speed;
+      const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.src = S.url; v.muted = !S.sound; await new Promise((r, no) => { v.onloadedmetadata = r; v.onerror = no; });
+      await realDuration(v); await seek(v, S.a); v.playbackRate = S.speed;
       const st = cv.captureStream(30); let ac = null;
       if (S.sound) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => st.addTrack(t)); } catch (e) { ac = null; } }
       const type = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(x => MediaRecorder.isTypeSupported?.(x)) || '';
@@ -139,11 +154,11 @@ async function exportIt() {
       rec.ondataavailable = e => e.data.size && chunks.push(e.data);
       const done = new Promise(r => { rec.onstop = r; });
       rec.start(500); await v.play();
-      await new Promise(res => { const tick = () => { const k = (v.currentTime - S.a) / S.speed / 1.2; drawFrame(c, W, H, v, S, k); msg.textContent = `Exportando… ${Math.min(100, Math.round((v.currentTime - S.a) / (S.b - S.a) * 100))}%`; if (v.currentTime >= S.b || v.ended) return res(); requestAnimationFrame(tick); }; tick(); });
-      v.pause(); rec.stop(); await done; if (ac) ac.close();
+      await new Promise(res => { const tick = () => { if (S !== me) return res(); const k = (v.currentTime - S.a) / S.speed / 1.2; drawFrame(c, W, H, v, S, k); msg.textContent = `Exportando… ${Math.min(100, Math.round((v.currentTime - S.a) / (S.b - S.a) * 100))}%`; if (v.currentTime >= S.b || v.ended) return res(); requestAnimationFrame(tick); }; tick(); });
+      v.pause(); rec.stop(); await done; if (ac) ac.close(); if (S !== me) return;
       blob = new Blob(chunks, { type: rec.mimeType || type || 'video/webm' }); ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
     }
-  } catch (e) { msg.textContent = 'Tu navegador no puede exportar video. Probá con Chrome o Safari actualizados.'; go.disabled = false; S.busy = false; return; }
+  } catch (e) { if (S !== me) return; msg.textContent = 'Tu navegador no puede exportar video. Probá con Chrome o Safari actualizados.'; go.disabled = false; S.busy = false; return; }
   S.busy = false; go.disabled = false; msg.textContent = '';
   if (S.outUrl) URL.revokeObjectURL(S.outUrl); S.outUrl = URL.createObjectURL(blob);
   const name = `martiall-${new Date().toISOString().slice(0, 10)}.${ext}`, file = new File([blob], name, { type: blob.type });

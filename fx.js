@@ -5,7 +5,7 @@ const ST = new WeakMap();
 const f1 = n => Math.round(n * 10) / 10;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-function idlePose(p, root, m, now, idle) {
+export function idlePose(p, root, m, now, idle) {
   if (!idle) return { p, root };
   const fight = m.d.includes('mt') || m.d.includes('kb');
   if (fight) {

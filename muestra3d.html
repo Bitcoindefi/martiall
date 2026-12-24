@@ -1,452 +1,76 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Martiall · Muestra 3D</title>
-<meta name="theme-color" content="#17151c">
+<html lang="es"><head><meta charset="utf-8">
+<title>Coach 3D de Martiall</title>
+<meta name="claude:search" content="Visor 3D de un coach de Muay Thai con un casco de gallo para poner y sacar, en un ring con público. Se gira con el dedo, se le pide un golpe o una patada, y se le cambia el casco y los guantes. Fondo oscuro de estadio con focos.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  html, body { margin: 0; height: 100%; background: #17151c; color: #fff; font-family: Barlow, system-ui, sans-serif; overflow: hidden; }
-  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  header { position: fixed; top: 0; left: 0; right: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 10px; background: linear-gradient(#17151ce6, #17151c00); pointer-events: none; }
-  header b { display: block; font: 400 26px/1.05 Anton, Impact, sans-serif; letter-spacing: .02em; }
-  header span { font-size: 14px; opacity: .85; }
-  .kick { display: inline-block; background: #f5b82e; color: #17151c; font: 700 11px/1 Barlow, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 99px; margin-bottom: 6px; }
-  nav { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(#17151c00, #17151cf0 35%); }
-  .row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-  .row::-webkit-scrollbar { display: none; }
-  button { flex: 0 0 auto; border: 1.5px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; border-radius: 99px; padding: 11px 15px; font: 600 15px/1 Barlow, system-ui, sans-serif; }
-  button.on { background: #d9302a; border-color: #d9302a; }
-  #now { margin: 0 2px 8px; font-size: 14px; opacity: .9; min-height: 18px; }
-  #load { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; opacity: .8; }
-  small.cred { display: block; margin-top: 8px; font-size: 11px; opacity: .6; }
-  a { color: #f5b82e; }
-  body.film header, body.film nav { display: none; }
-  .fx { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
-  #fade { background: #17151c; }
-  #cap { inset: auto 0 0 0; padding: 0 22px 64px; background: linear-gradient(#17151c00, #17151ccc 45%); padding-top: 70px; }
-  #cap .tag { display: inline-block; background: #f5b82e; color: #17151c; font: 700 13px/1 Barlow, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 6px 9px; border-radius: 99px; }
-  #capH { display: block; font: 400 44px/1 Anton, Impact, sans-serif; letter-spacing: .02em; margin: 10px 0 6px; }
-  #capS { display: block; font: 600 19px/1.25 Barlow, system-ui, sans-serif; opacity: .95; }
-  #titlec { display: grid; place-content: center; text-align: center; background: radial-gradient(#17151c99, #17151cf2 75%); }
-  #titlec b { font: 400 64px/0.95 Anton, Impact, sans-serif; letter-spacing: .02em; } #titlec b i { font-style: normal; color: #f5b82e; }
-  #titlec span { font: 600 19px/1.3 Barlow, sans-serif; margin-top: 12px; opacity: .92; }
-  #endc { display: grid; place-content: center; text-align: center; gap: 12px; background: radial-gradient(#17151cb3, #17151cf5 70%); }
-  #endc .band { background: #d9302a; padding: 10px 22px; font: 400 54px/1 Anton, Impact, sans-serif; letter-spacing: .06em; transform: rotate(-2deg); }
-  #endc .cta { justify-self: center; background: #f5b82e; color: #17151c; font: 700 18px/1 Barlow, sans-serif; padding: 12px 18px; border-radius: 99px; }
-  #endc small { font: 500 12px/1.35 Barlow, sans-serif; opacity: .7; max-width: 300px; justify-self: center; }
-</style>
-</head>
-<body>
-<canvas id="c"></canvas>
-<div id="load">Cargando el coach 3D…</div>
-<header><span class="kick">Muestra · 3D real</span><b>El coach en 3D</b><span>Arrastrá para girar la cámara, pellizcá para acercar.</span></header>
-<nav>
-  <p id="now"></p>
-  <div class="row" id="btns"></div>
-  <p style="margin:10px 2px 6px;font:700 11px/1 Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f5b82e">Mocap real · sesiones grabadas</p>
-  <div class="row" id="mbtns"></div>
-  <p style="margin:10px 2px 6px;font:700 11px/1 Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f5b82e">Equipo</p>
-  <div class="row" id="gbtns"><button data-g="box">Guantes · boxeo, kick, muay thai</button><button data-g="mma">Guantines · MMA</button><button data-g="karate">Manos libres · karate</button></div>
-  <small class="cred">Coach de Martiall sobre el personaje "Superhero" y los movimientos libres (CC0) de Quaternius. Guantes: "Boxing Glove" de Incg5764 (CC-BY 4.0). Poses de mano: Handy.js de Stewart Smith (MIT). Mocap real: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), creada con fondos de NSF EIA-0196217. <a href="./#inicio">Volver a Martiall</a></small>
-</nav>
-<div id="titlec" class="fx"><b>MOCAP<br><i>REAL</i></b><span>Boxeo y karate grabados<br>con captura de movimiento</span></div>
-<div id="cap" class="fx"><span class="tag">Mocap real · Martiall</span><span id="capH"></span><span id="capS"></span></div>
-<div id="fade" class="fx"></div>
-<div id="endc" class="fx"><div class="band">MARTIALL</div><div class="cta">Entrená con el coach en la app</div><small>Movimientos: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), NSF EIA-0196217. Personaje: Quaternius (CC0). Guantes: Incg5764 (CC-BY 4.0).</small></div>
+:root{color-scheme:dark;--ink:#f4efe4;--dim:#b9b2c4;--red:#d6262a;--gold:#f2b230;--panel:rgba(16,13,22,.82);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0d0b12;color:var(--ink);font:600 16px/1.4 "Barlow","Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;left:16px;right:16px;top:14px;pointer-events:none;text-shadow:0 1px 10px #000}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:800}
+#now{margin:4px 0 0;color:var(--dim);font-size:15px;max-width:34ch}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:12px 0 calc(14px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+.row{display:flex;gap:8px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}.row::-webkit-scrollbar{display:none}
+.set{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;padding-left:16px}.set .row{padding-left:4px}.set span{font-size:14px;color:var(--dim)}
+#cred{margin:6px 16px 0;font-size:13px;font-weight:400;color:var(--dim)}
+button{flex:none;min-height:44px;padding:0 15px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:inherit;cursor:pointer}
+#moves button{background:#23407f;border-color:#3b61c8}
+button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1406}
+#moves button.on{background:var(--red);border-color:var(--red)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#0d0b12;gap:14px}
+#load progress{width:220px;height:8px;accent-color:var(--red)}
+</style></head><body>
+<canvas id="c" aria-label="Coach 3D en el ring"></canvas>
+<header><h1>Coach 3D</h1><p id="now">Girá con un dedo y acercá con dos.</p></header>
+<div id="ui" hidden>
+  <div class="row" id="moves"></div>
+  <div class="set"><span>Casco</span><div class="row" id="face"></div></div>
+  <div class="set"><span>Manos</span><div class="row" id="gear"></div></div>
+  <div class="set"><span>Ver</span><div class="row" id="view"></div></div>
+  <p id="cred">Cuerpo: MakeHuman (CC0). Cabeza: Quaternius (CC0). Animaciones: Mesh2Motion (CC0) y CMU Mocap. Guante: “Boxing Glove” de Incg5764, CC BY 4.0. Manos: Handy.js (MIT). Sombra de apoyo: OpenGame (Apache 2.0).</p>
+</div>
+<div id="load"><div id="msg">Cargando el coach</div><progress id="bar" max="100" value="4"></progress></div>
 <script type="module">
-import * as T from './3d/three-lite.js';
+const $ = i => document.getElementById(i), msg = t => { $('msg').textContent = t; $('bar').hidden = true; };
+const MOVES = [['larga', 'Guardia larga', 'Base baja, una mano adelante para medir y la otra en el mentón.'], ['jab', 'Jab', 'La mano de adelante sale recta y vuelve.'], ['cross', 'Directo', 'La mano de atrás, con giro de cadera.'], ['hook', 'Gancho', 'Codo a la altura del hombro, la fuerza sale de la cadera.'], ['front', 'Patada frontal', 'Rodilla arriba y la pierna se extiende.'], ['round', 'Patada circular', 'Gira sobre el pie de apoyo y entra la cadera.'], ['side', 'Patada lateral', 'De perfil, empuja con el talón.'], ['144_20', 'Sombra', 'Sombra de boxeo grabada de una persona real.']];
+async function start() {
+  if (!document.createElement('canvas').getContext('webgl2')) { msg('Este navegador no puede mostrar 3D. Probá desde Safari o Chrome actualizado.'); return; }
+  const T = await import('./3d/three-lite.js'); $('bar').value = 20;
+  const { createCoach } = await import('./coach3d.js'), { createArena } = await import('./arena3d.js');
+  const cv = $('c'), R = new T.WebGLRenderer({ canvas: cv, antialias: true }); let pr = Math.min(devicePixelRatio, 2); R.setPixelRatio(pr);
+  R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  const S = new T.Scene(); S.background = new T.Color('#0d0b12'); const cam = new T.PerspectiveCamera(36, 1, 0.1, 40);
+  const arena = await createArena(T, S, { renderer: R }); $('bar').value = 45;
+  let coach = await createCoach(T, { face: 10, gear: 'wraps' }); S.add(coach.root); $('bar').value = 75; await coach.prepare(); $('bar').value = 100;
+  const ctl = new T.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 0.8; ctl.maxDistance = 6.5; ctl.maxPolarAngle = Math.PI * 0.53;
+  const VIEWS = { cuerpo: [[1.7, 1.3, 4.1], [0, 0.86, 0]], cara: [[0.34, 1.66, 1.2], [0, 1.62, 0.05]], casco: [[0.42, 1.72, 1.62], [0, 1.65, 0.05]], perfil: [[4.2, 1.2, 0.4], [0, 0.86, 0.1]] }; let go = null;
+  const look = k => { go = VIEWS[k].map(a => new T.Vector3(...a)); }; cam.position.set(...VIEWS.cuerpo[0]); ctl.target.set(...VIEWS.cuerpo[1]);
+  cv.addEventListener('pointerdown', () => { go = null; demo = false; });
+  const size = () => { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; const ui = $('ui').offsetHeight; cam.setViewOffset(w, h, 0, ui * 0.42, w, h); cam.updateProjectionMatrix(); };
+  let demo = false, k = 0, wait = 1.2;
+  const mark = n => $('moves').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === n));
+  const play = n => { const m = MOVES.find(x => x[0] === n); $('now').textContent = m[1] + '. ' + m[2]; mark(n); if (/^\d/.test(n)) coach.playMocap(n, 0.4, 9.5); else coach.play(n); };
+  const onend = () => mark(''); coach.state.onend = onend;
 
-// Movimientos (animaciones CC0 del mismo esqueleto que el personaje)
-const MOVES = [
-  ['punch-jab', 'Jab', 'La mano de adelante sale recta y vuelve a la guardia.'],
-  ['punch-cross', 'Directo', 'La mano de atrás, con el giro de cadera y del pie.'],
-  ['hook', 'Gancho', 'Codo doblado a 90° y a la altura del hombro; el golpe sale del giro de cadera y del pie, no del brazo.'],
-  ['kick-front', 'Patada frontal', 'Rodilla arriba y extensión hacia adelante.'],
-  ['kick-roundhouse', 'Patada circular', 'Giro sobre el pie de apoyo y la cadera adentro.'],
-  ['kick-side', 'Patada lateral', 'De perfil, el talón empuja hacia el costado.'],
-];
-
-const cv = document.getElementById('c');
-const R = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
-R.setPixelRatio(Math.min(devicePixelRatio, 2));
-R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
-R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
-const S = new T.Scene(); S.background = new T.Color('#1d1820'); S.fog = new T.Fog('#1d1820', 9, 22);
-const cam = new T.PerspectiveCamera(38, 1, 0.1, 60); cam.position.set(2.6, 1.7, 4.2);
-const CLOSE = location.search.includes('cerca');
-const ctl = new T.OrbitControls(cam, cv); ctl.target.set(0, 0.95, 0); ctl.enableDamping = true; ctl.minDistance = 2; ctl.maxDistance = 9; ctl.maxPolarAngle = Math.PI * 0.52;
-ctl.autoRotate = !CLOSE; if (CLOSE) { cam.position.set(0.5, 1.7, 1.1); ctl.target.set(0, 1.55, 0); } ctl.autoRotateSpeed = 0.7; cv.addEventListener('pointerdown', () => { ctl.autoRotate = false; });
-
-// Luz: llave cálida desde arriba, relleno frío y contraluz
-S.add(new T.HemisphereLight('#ffe9d2', '#2a2340', 0.9));
-const key = new T.DirectionalLight('#fff1dc', 2.4); key.position.set(3, 6, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
-Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 20 }); S.add(key);
-const rim = new T.DirectionalLight('#9fc2ff', 1.2); rim.position.set(-4, 3, -4); S.add(rim);
-
-// Ring: lona azul, postes con protectores y tres cuerdas por lado
-const ring = new T.Group(); S.add(ring);
-const W = 3.2, mat = new T.Mesh(new T.BoxGeometry(W * 2, 0.12, W * 2), new T.MeshStandardMaterial({ color: '#2d4fb0', roughness: 0.9 }));
-mat.position.y = -0.06; mat.receiveShadow = true; ring.add(mat);
-const apron = new T.Mesh(new T.BoxGeometry(W * 2 + 0.4, 0.5, W * 2 + 0.4), new T.MeshStandardMaterial({ color: '#c8211b', roughness: 0.8 })); apron.position.y = -0.37; ring.add(apron);
-const logo = new T.Mesh(new T.CircleGeometry(0.9, 6), new T.MeshStandardMaterial({ color: '#3b61c8', roughness: 0.9 })); logo.rotation.x = -Math.PI / 2; logo.position.y = 0.002; logo.receiveShadow = true; ring.add(logo);
-const corners = [[-W, -W, '#d9302a'], [W, -W, '#ffffff'], [W, W, '#2d58d6'], [-W, W, '#ffffff']];
-for (const [x, z, col] of corners) {
-  const post = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 1.5, 10), new T.MeshStandardMaterial({ color: '#d9d9de', metalness: 0.6, roughness: 0.35 })); post.position.set(x, 0.75, z); post.castShadow = true; ring.add(post);
-  const pad = new T.Mesh(new T.BoxGeometry(0.2, 0.9, 0.2), new T.MeshStandardMaterial({ color: col, roughness: 0.6 })); pad.position.set(x, 0.85, z); ring.add(pad);
+  const group = (id, items, val, fn) => { $(id).innerHTML = items.map(([a, b]) => `<button data-k="${a}" aria-pressed="${String(a) === val}">${b}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (!b || !b.dataset.k) return; $(id).querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset.k); }; };
+  $('moves').innerHTML = MOVES.map(([a, b]) => `<button data-k="${a}">${b}</button>`).join(''); $('moves').onclick = e => { const b = e.target.closest('button'); if (b) { demo = false; play(b.dataset.k); if ($('view').querySelector('[data-k=cara]').getAttribute('aria-pressed') === 'true') $('view').querySelector('[data-k=cuerpo]').click(); } };
+  
+  group('face', [[0, 'Sin casco'], [3, 'Con casco']], '0', async v => { if (+v) $('now').textContent = 'Cargando el casco…'; await coach.setMask(+v); $('now').textContent = 'Girá con un dedo y acercá con dos.'; if ($('view').querySelector('[data-k=cara]').getAttribute('aria-pressed') === 'true') look(+v ? 'casco' : 'cara'); });
+  group('gear', [['wraps', 'Vendas'], ['box', 'Guantes']], 'wraps', v => { coach.setGear(v); });
+  group('view', [['cuerpo', 'Entero'], ['cara', 'Cara'], ['perfil', 'Perfil']], 'cuerpo', v => { demo = false; coach.setRelaxed(v === 'cara'); look(v === 'cara' && $('face').querySelector('[data-k="0"]').getAttribute('aria-pressed') !== 'true' ? 'casco' : v); });
+  $('view').insertAdjacentHTML('beforeend', '<button id="slow" aria-pressed="false">Cámara lenta</button><button id="band" aria-pressed="true">Cinta</button>');
+  const tog = (id, fn) => $(id).addEventListener('click', e => { e.stopPropagation(); const on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', on); fn(on); }); tog('slow', on => { coach.setSpeed(on ? 0.35 : 1); }); tog('band', on => { coach.setBand(on); });
+  $('ui').hidden = false; addEventListener('resize', size); size();
+  const ck = new T.Clock(); let slow = 0, n = 0;
+  R.setAnimationLoop(() => { const raw = ck.getDelta(), dt = Math.min(raw, 0.05); coach.update(dt);
+    if (++n > 30 && raw < 0.5) { slow = slow * 0.95 + raw * 0.05; if (slow > 0.028 && pr > 1) { pr = Math.max(1, pr - 0.35); R.setPixelRatio(pr); size(); n = 0; slow = 0; } }   // si el teléfono no llega, baja la resolución
+    if (demo && !coach.state.cur && (wait -= dt) < 0) { play(MOVES[k++ % 7][0]); wait = 0.9; }
+    if (go) { cam.position.lerp(go[0], 0.09); ctl.target.lerp(go[1], 0.09); if (cam.position.distanceTo(go[0]) < 0.01) go = null; }
+    ctl.update(); arena.update(cam, coach); R.render(S, cam); });
+  $('load').remove();
 }
-const ropeCol = ['#d9302a', '#ffffff', '#2d58d6'];
-[0.5, 0.85, 1.2].forEach((h, i) => {
-  for (let k = 0; k < 4; k++) {
-    const [x0, z0] = corners[k], [x1, z1] = corners[(k + 1) % 4], len = Math.hypot(x1 - x0, z1 - z0);
-    const r = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, len, 8), new T.MeshStandardMaterial({ color: ropeCol[i], roughness: 0.5 }));
-    r.position.set((x0 + x1) / 2, h, (z0 + z1) / 2); r.rotation.z = Math.PI / 2; r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); r.castShadow = true; ring.add(r);
-  }
-});
-const floor = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ color: '#16131a', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; S.add(floor);
-
-// Personaje y movimientos
-const L = new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder), load = u => new Promise((ok, ko) => L.load(u, ok, undefined, ko));
-const g = await load('./3d/ubc/coach.gltf'), coach = g.scene; S.add(coach);
-// El coach: personaje "Superhero" libre (CC0) de Quaternius, con short azul de Muay Thai pintado en su textura,
-// guantes rojos con vendas, cinta blanca en la frente y rodete, todo pegado a los huesos para que siga los movimientos.
-const HAIR = '#1d1714', GLOVE = '#d6262a', WRAP = '#f3efe6', MONG = '#f4f1ea', BAND_GOLD = '#f2b230';
-let skel = null;
-coach.traverse(o => {
-  if (!o.isMesh) return;
-  o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-  if (o.isSkinnedMesh) skel = o.skeleton;
-  const m = o.material; if (m && /Hair/.test(m.name)) { m.color = new T.Color(HAIR); } if (m && m.normalMap) m.normalScale.set(0.7, 0.7);
-});
-coach.updateMatrixWorld(true);
-const bone = nm => skel.bones.find(b => b.name === nm), wpos = b => new T.Vector3().setFromMatrixPosition(b.matrixWorld);
-const attach = (b, mesh, w) => { mesh.position.copy(b.worldToLocal(w.clone())); b.add(mesh); mesh.castShadow = true; return mesh; };
-const HANDS = {};
-const flat = c => new T.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true });
-// ---------- Manos y equipo ----------
-// Dedos: cada falange se dobla sobre el eje de los nudillos (índice → meñique). Puño cerrado para golpear,
-// mano abierta para técnicas de canto (shuto). El mocap no trae dedos, así que la mano la pone el coach según la técnica.
-const TSG = (new URLSearchParams(location.search).get('tsg') || '-1,1').split(',').map(Number), FING = [], THUMB_OPP = +(new URLSearchParams(location.search).get('opp') ?? -45);
-{ const q = b => b.getWorldQuaternion(new T.Quaternion());
-  for (const s of ['l', 'r']) {
-    const a = wpos(bone('pinky_01_' + s)).sub(wpos(bone('index_01_' + s))).normalize(), hw = wpos(bone('hand_' + s));
-    const Y = wpos(bone('middle_01_' + s)).sub(hw).normalize(), N = new T.Vector3().crossVectors(a, Y).normalize();   // N: normal de la mano
-    // de qué lado queda la palma: hacia donde ya se curvan un poco los dedos en reposo, o hacia el pulgar
-    const tip = wpos(bone('middle_04_leaf_' + s)).sub(wpos(bone('middle_01_' + s))), th = wpos(bone('thumb_03_' + s)).sub(hw);
-    let side = Math.sign(tip.dot(N)) || 1; if (Math.abs(tip.normalize().dot(N)) < 0.05) side = Math.sign(th.dot(N)) || 1;
-    const PALM = N.clone().multiplyScalar(side), axis = new T.Vector3().crossVectors(Y, PALM).normalize();   // girar sobre este eje lleva la punta hacia la palma
-    const mdir = wpos(bone('middle_02_' + s)).sub(wpos(bone('middle_01_' + s))).normalize();
-    for (const f of ['index', 'middle', 'ring', 'pinky']) [[1, 95, -6], [2, 108, -22], [3, 80, -18]].forEach(([n, deg, od]) => {
-      const b = bone(`${f}_0${n}_${s}`), qw = q(b); let pre = null;
-      if (n === 1) { // dedos juntos: la primera falange se alinea casi con la del medio (sin abrirse en abanico)
-        const fd = wpos(bone(`${f}_02_${s}`)).sub(wpos(b)).normalize(), R = new T.Quaternion().setFromUnitVectors(fd, fd.clone().lerp(mdir, 0.85).normalize());
-        pre = qw.clone().invert().multiply(R).multiply(qw); }
-      FING.push({ b, rest: b.quaternion.clone(), pre, ax: axis.clone().applyQuaternion(qw.invert()), fist: deg * Math.PI / 180, open: od * Math.PI / 180 }); });
-    const tb = bone('thumb_01_' + s), td = wpos(bone('thumb_02_' + s)).sub(wpos(tb)).normalize(), tax = new T.Vector3().crossVectors(td, PALM).normalize();
-    [[1, -30, -25], [2, -45, -30], [3, -40, -15]].forEach(([n, deg, od]) => { const b = bone(`thumb_0${n}_${s}`);
-      // en el puño el pulgar además se cruza por delante de los dedos (oposición), en la mano abierta queda pegado al canto
-      const SG = s === 'r' ? TSG : [1, 1], opp = n === 1 ? new T.Quaternion().setFromAxisAngle(PALM.clone().applyQuaternion(q(b).invert()), SG[1] * THUMB_OPP * Math.PI / 180) : null;
-      FING.push({ b, rest: b.quaternion.clone(), opp, ax: (n === 1 ? axis : tax).clone().applyQuaternion(q(b).invert()), fist: SG[0] * deg * Math.PI / 180, open: od * Math.PI / 180 }); });
-    HANDS[s] = { q0: q(bone('hand_' + s)), k1: wpos(bone('middle_01_' + s)).distanceTo(hw), X: N, Y, Z: a, PALM, d: wpos(bone('middle_02_' + s)).distanceTo(hw), w: wpos(bone('pinky_01_' + s)).distanceTo(wpos(bone('index_01_' + s))) };
-  }
-}
-let HAND = 'fist', GEAR = 'box';
-// Poses reales de mano (Handy.js, grabadas con seguimiento de manos): puño "asl s" con el pulgar cruzado por delante,
-// mano plana "asl b" con el pulgar plegado (shuto). Cada falange del coach apunta como en la grabación, medida en el marco de la mano.
-const HMR = { l: /hml=1/.test(location.search), r: /hmr=1/.test(location.search) };
-const HP = await (await fetch('./3d/hands/poses.json')).json().catch(() => null);
-const FINGERS = [['thumb', 1], ['index', 5], ['middle', 10], ['ring', 15], ['pinky', 20]];
-const basisOf = (y, a) => { y = y.clone().normalize(); a = a.clone().sub(y.clone().multiplyScalar(a.dot(y))).normalize(); return new T.Matrix4().makeBasis(y, a, new T.Vector3().crossVectors(y, a)); };
-function handFromPose(s, P) {
-  const h = bone('hand_' + s); h.updateMatrixWorld(true);
-  const pv = i => new T.Vector3(...P[i]), hw = wpos(h);
-  const R = basisOf(wpos(bone('middle_01_' + s)).sub(hw), wpos(bone('pinky_01_' + s)).sub(wpos(bone('index_01_' + s))))
-    .multiply(basisOf(pv(11).sub(pv(0)), pv(21).sub(pv(6))).transpose());
-  for (const [f, k] of FINGERS) {
-    const js = f === 'thumb' ? [k, k + 1, k + 2, k + 3] : [k + 1, k + 2, k + 3, k + 4];
-    for (let n = 1; n <= 3; n++) aimDir(`${f}_0${n}_${s}`, n < 3 ? `${f}_0${n + 1}_${s}` : `${f}_04_leaf_${s}`, pv(js[n]).sub(pv(js[n - 1])).transformDirection(R));
-  }
-}
-function handPose() {
-  if (HP) { for (const f of FING) f.b.quaternion.copy(f.rest); const ps = HAND === 'open' ? HP.open : HP.fist; for (const s of ['l', 'r']) handFromPose(s, HMR[s] ? ps[s === 'l' ? 'r' : 'l'].map(([x, y, z]) => [-x, y, z]) : ps[s]); return; }
-  for (const f of FING) { f.b.quaternion.copy(f.rest); if (f.pre) f.b.quaternion.multiply(f.pre); if (f.opp && HAND !== 'open') f.b.quaternion.multiply(f.opp); f.b.quaternion.multiply(new T.Quaternion().setFromAxisAngle(f.ax, HAND === 'open' ? f.open : f.fist)); } }
-// Guantes de boxeo (boxeo, kickboxing, muay thai): modelo "Boxing Glove" de Incg5764 (CC-BY 4.0), uno por mano, pegado al hueso.
-const GLOVES = { box: [], mma: [] };
-const attachFrame = (h, obj, X, Y, Z, pos, k = 1, mirror = false) => { const M = new T.Matrix4().makeBasis(X, Y, Z).scale(new T.Vector3(mirror ? -k : k, k, k)).setPosition(pos);
-  const loc = new T.Matrix4().copy(h.matrixWorld).invert().multiply(M), inner = new T.Group(); inner.add(obj); loc.decompose(inner.position, inner.quaternion, inner.scale); h.add(inner); return inner; };
-{ const gl = await load('./3d/glove/glove.gltf'), src = gl.scene; src.updateMatrixWorld(true);
-  const gb = new T.Box3().setFromObject(src), gc = gb.getCenter(new T.Vector3()), gs = gb.getSize(new T.Vector3());
-  for (const s of ['l', 'r']) {
-    const h = bone('hand_' + s), hw = wpos(h), kw = wpos(bone('middle_02_' + s)), tw = wpos(bone('thumb_01_' + s)), d = kw.distanceTo(hw);
-    const Y = kw.clone().sub(hw).normalize(), Z = tw.clone().sub(hw), Zp = Z.sub(Y.clone().multiplyScalar(Z.dot(Y))).normalize(), X = new T.Vector3().crossVectors(Y, Zp);
-    const g = src.clone(true); g.position.set(-gc.x, -gb.min.y, -gc.z);
-    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); if (o.material.normalMap) o.material.normalScale.set(0.6, 0.6); } });
-    GLOVES.box.push(attachFrame(h, g, X, Y, Zp, hw.clone().addScaledVector(Y, -d * 0.55), d * 1.9 / gs.y, s === 'r'));
-  }
-}
-// Guantines de MMA: palma y dedos libres, almohadilla sobre los nudillos y el dorso, y abrojo en la muñeca.
-{ const pad = new T.MeshStandardMaterial({ color: '#141317', roughness: 0.45, metalness: 0.05 }), red = new T.MeshStandardMaterial({ color: '#d6262a', roughness: 0.5 }), wht = new T.MeshStandardMaterial({ color: '#efeee9', roughness: 0.6 });
-  for (const s of ['l', 'r']) {
-    const H = HANDS[s], h = bone('hand_' + s), hw = wpos(h), g = new T.Group(), d = H.d, w = H.w;
-    // marco local: y hacia los nudillos, x hacia el dorso, z a lo ancho de la mano
-    const back = new T.Mesh(new T.BoxGeometry(d * 0.16, d * 0.9, w * 1.25), pad); back.position.set(d * 0.18, d * 0.52, 0); g.add(back);
-    const knuck = new T.Mesh(new T.CapsuleGeometry(d * 0.15, w * 0.95, 4, 10), pad); knuck.rotation.x = Math.PI / 2; knuck.position.set(d * 0.12, d * 1.02, 0); g.add(knuck);
-    const strap = new T.Mesh(new T.CylinderGeometry(d * 0.36, d * 0.38, d * 0.4, 14), pad); strap.position.set(0, -d * 0.1, 0); strap.scale.set(0.8, 1, 1.15); g.add(strap);
-    const band = new T.Mesh(new T.CylinderGeometry(d * 0.37, d * 0.39, d * 0.1, 14), red); band.position.set(0, -d * 0.1, 0); band.scale.set(0.82, 1, 1.17); g.add(band);
-    const logo = new T.Mesh(new T.BoxGeometry(d * 0.02, d * 0.3, w * 0.42), wht); logo.position.set(d * 0.27, d * 0.48, 0); g.add(logo);
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    GLOVES.mma.push(attachFrame(h, g, H.PALM.clone().negate(), H.Y, new T.Vector3().crossVectors(H.PALM.clone().negate(), H.Y), hw));
-  }
-}
-function setGear(g) { GEAR = g; GLOVES.box.forEach(o => o.visible = g === 'box'); GLOVES.mma.forEach(o => o.visible = g === 'mma');
-  document.querySelectorAll('#gbtns button').forEach(b => b.classList.toggle('on', b.dataset.g === g)); }
-// Cabeza: medidas a partir de los vértices que mueve el hueso de la cabeza
-const hd = bone('head'), hp = wpos(hd), hb = new T.Box3();
-let body = null;
-coach.traverse(o => { if (!o.isSkinnedMesh || /Hair|Eye/.test(o.material.name)) return; body = o; const g2 = o.geometry, P = g2.attributes.position, SI = g2.attributes.skinIndex, SW = g2.attributes.skinWeight, hi = o.skeleton.bones.indexOf(hd), v = new T.Vector3();
-  for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === hi && SW.getComponent(i, k) > 0.6) { o.getVertexPosition(i, v); o.localToWorld(v); hb.expandByPoint(v); } });
-const top = hb.max.y, hh = top - hb.min.y, cz = (hb.min.z + hb.max.z) / 2, rx = (hb.max.x - hb.min.x) / 2, rz = (hb.max.z - hb.min.z) / 2;
-coach.traverse(o => { if (o.isMesh && o.material && /Hair/.test(o.material.name)) o.visible = false; });   // el pelo corto original se reemplaza
-// Pelo largo: modelo "Hair_Long" libre (CC0) de Quaternius, hecho para este mismo esqueleto; se engancha a los huesos del coach
-{ const hg = await load('./3d/ubc/hair/Hair_Long.gltf'); let hm = null; hg.scene.traverse(o => { if (o.isSkinnedMesh) hm = o; });
-  const sk = body.skeleton, names = sk.bones.map(b => b.name);
-  const bones = hm.skeleton.bones.map(b => sk.bones[names.indexOf(b.name)]), inv = hm.skeleton.boneInverses.map(m => m.clone());
-  const hair = new T.SkinnedMesh(hm.geometry, hm.material); hair.material.color = new T.Color('#3a2c24'); if (hair.material.normalMap) hair.material.normalScale.set(0.8, 0.8);
-  hair.castShadow = true; hair.frustumCulled = false; body.parent.add(hair); hair.position.copy(body.position); hair.quaternion.copy(body.quaternion); hair.scale.copy(body.scale);
-  hair.bind(new T.Skeleton(bones, inv), body.bindMatrix);
-}
-// Short de Muay Thai: pantalón libre (CC0) "Male_Peasant_Legs" de Quaternius, hecho para este esqueleto, recortado arriba de la rodilla,
-// más holgado y con la cintura dorada; se engancha a los huesos del coach, así se mueve con las piernas
-if (body) {
-  const lg = await load('./3d/ubc/shorts/legs.gltf'); let lm = null; lg.scene.traverse(o => { if (o.isSkinnedMesh) lm = o; });
-  const G = lm.geometry, P = G.attributes.position, N = G.attributes.normal, UV = G.attributes.uv, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, idx = G.index;
-  const lb = lm.skeleton.bones.map(b => b.name), lpos = lm.skeleton.boneInverses.map(m => new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(m).invert()));
-  const yPel = lpos[lb.indexOf('pelvis')].y, yKnee = lpos[lb.indexOf('calf_l')].y, yCut = yKnee + (yPel - yKnee) * 0.52;
-  let yTop = -1; for (let v = 0; v < P.count; v++) yTop = Math.max(yTop, P.getY(v));
-  const tris = []; for (let f = 0; f < idx.count; f += 3) { const a = idx.getX(f), b = idx.getX(f + 1), c = idx.getX(f + 2); if (P.getY(a) > yCut && P.getY(b) > yCut && P.getY(c) > yCut) tris.push(a, b, c); }
-  const n = tris.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Float32Array(n * 4), sw = new Float32Array(n * 4), col = new Float32Array(n * 3);
-  const cB = new T.Color('#1d3db0'), cG = new T.Color(BAND_GOLD), cW = new T.Color('#f1efe9');
-  tris.forEach((v, k) => {
-    const y = P.getY(v), flare = 0.012 + 0.026 * Math.max(0, Math.min(1, (yPel - y) / (yPel - yCut)));
-    pos.set([P.getX(v) + N.getX(v) * flare, y + N.getY(v) * flare * 0.2, P.getZ(v) + N.getZ(v) * flare], k * 3); nor.set([N.getX(v), N.getY(v), N.getZ(v)], k * 3); uv.set([UV.getX(v), UV.getY(v)], k * 2);
-    const ys = y, c = ys > yTop - 0.07 ? cG : ys < yCut + 0.022 ? cW : cB; col.set([c.r, c.g, c.b], k * 3);
-    for (let q = 0; q < 4; q++) { si[k * 4 + q] = SI.getComponent(v, q); sw[k * 4 + q] = SW.getComponent(v, q); }
-  });
-  const sg = new T.BufferGeometry(); [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['skinIndex', si, 4], ['skinWeight', sw, 4], ['color', col, 3]].forEach(([k, a, s]) => sg.setAttribute(k, new T.BufferAttribute(a, s)));
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.1, side: T.DoubleSide, normalMap: lm.material.normalMap || null }); if (mat.normalMap) mat.normalScale.set(0.9, 0.9);
-  const shorts = new T.SkinnedMesh(sg, mat), sk = body.skeleton, names = sk.bones.map(b => b.name);
-  shorts.castShadow = true; shorts.frustumCulled = false; body.parent.add(shorts); shorts.position.copy(body.position); shorts.quaternion.copy(body.quaternion); shorts.scale.copy(body.scale);
-  shorts.bind(new T.Skeleton(lm.skeleton.bones.map(b => sk.bones[names.indexOf(b.name)]), lm.skeleton.boneInverses.map(m => m.clone())), body.bindMatrix);
-}
-const box = new T.Box3().setFromObject(coach), h = box.max.y - box.min.y; coach.scale.setScalar(1.8 / h); coach.position.y = -box.min.y * (1.8 / h);
-// Pose de reposo de cada hueso (para el mocap)
-coach.updateMatrixWorld(true);
-const REST = new Map(skel.bones.map(b => [b, b.quaternion.clone()])), REST_PEL = bone('pelvis').position.clone();
-const mix = new T.AnimationMixer(coach), clips = {};
-const files = ['fighting-idle', ...MOVES.map(m => m[0]).filter(f => f !== 'hook')];
-await Promise.all(files.map(async f => { const a = await load(`./3d/anim/${f}.glb`); clips[f] = a.animations[0]; }));
-document.getElementById('load').remove();
-const idle = mix.clipAction(clips['fighting-idle']); idle.play();
-let cur = idle, busy = null;
-const now = document.getElementById('now'), btns = document.getElementById('btns');
-// Gancho de mano adelantada armado sobre el esqueleto (las animaciones libres sólo traen un golpe de arma "volado"):
-// codo fijo a 90°, brazo paralelo al piso, el antebrazo cruza por delante a la altura del mentón y la potencia sale del giro de cadera y torso.
-const UP = new T.Vector3(0, 1, 0), HOOK = { t: -1, dur: 1.05 }, ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-let LEAD = null, SGN = 1;
-function aimBone(b, child, target) {
-  b.updateMatrixWorld(true);
-  const bp = wpos(b), from = wpos(child).sub(bp).normalize(), to = target.clone().sub(bp).normalize();
-  const wq = b.getWorldQuaternion(new T.Quaternion()), pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert();
-  b.quaternion.copy(pq.multiply(new T.Quaternion().setFromUnitVectors(from, to).multiply(wq))); b.updateMatrixWorld(true);
-}
-function yawBone(b, ang) {
-  const wq = b.getWorldQuaternion(new T.Quaternion()), pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert();
-  b.quaternion.copy(pq.multiply(new T.Quaternion().setFromAxisAngle(UP, ang).multiply(wq))); b.updateMatrixWorld(true);
-}
-function hookPose(t) {
-  coach.updateMatrixWorld(true);
-  const F = new T.Vector3(0, 0, 1).applyQuaternion(coach.quaternion).setY(0).normalize(), pel = wpos(bone('pelvis'));
-  if (!LEAD) { LEAD = wpos(bone('hand_l')).sub(pel).dot(F) > wpos(bone('hand_r')).sub(pel).dot(F) ? 'l' : 'r';
-    const Lv0 = wpos(bone('upperarm_' + LEAD)).sub(pel).setY(0); SGN = Math.sign(new T.Vector3().crossVectors(UP, Lv0).dot(F)) || 1; }
-  const s = LEAD, o = s === 'l' ? 'r' : 'l', ua = bone('upperarm_' + s), la = bone('lowerarm_' + s), ha = bone('hand_' + s);
-  const touched = [bone('pelvis'), bone('spine_01'), bone('spine_02'), bone('spine_03'), ua, la];
-  if (t === 0 || !HOOK.base) HOOK.base = touched.map(b => b.quaternion.clone());   // pose de partida: se repone en cada cuadro para no acumular giros
-  touched.forEach((b, i) => b.quaternion.copy(HOOK.base[i])); coach.updateMatrixWorld(true);
-  const load = ease(t / 0.16) * (1 - ease((t - 0.16) / 0.1)), strike = ease((t - 0.18) / 0.17) * (1 - ease((t - 0.62) / 0.33));
-  const ang = (-0.12 * load + 0.6 * strike) * SGN;
-  yawBone(bone('pelvis'), ang * 0.4); yawBone(bone('spine_01'), ang * 0.2); yawBone(bone('spine_02'), ang * 0.2); yawBone(bone('spine_03'), ang * 0.2);
-  const S = wpos(ua), E0 = wpos(la), H0 = wpos(ha), a = E0.distanceTo(S), b = H0.distanceTo(E0);
-  const Lv = S.clone().sub(wpos(bone('upperarm_' + o))).setY(0).normalize(), Fc = new T.Vector3().crossVectors(Lv, UP); if (Fc.dot(F) < 0) Fc.negate();
-  const E = S.clone().addScaledVector(Fc, a * 0.78).addScaledVector(Lv, a * 0.55).addScaledVector(UP, a * 0.02), H = E.clone().addScaledVector(Lv, -b * 0.95).addScaledVector(Fc, b * 0.3).addScaledVector(UP, a * 0.32);
-  const tgt = H0.clone().lerp(H, strike), pole = E0.clone().sub(S).lerp(E.clone().sub(S), strike);
-  const dv = tgt.clone().sub(S), d = Math.min(Math.max(dv.length(), 0.05 * (a + b)), (a + b) * 0.999), dir = dv.normalize();
-  const ca = (a * a + d * d - b * b) / (2 * a * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), perp = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
-  aimBone(ua, la, S.clone().addScaledVector(dir, a * ca).addScaledVector(perp, a * sa)); aimBone(la, ha, S.clone().addScaledVector(dir, d));
-}
-function play(id) {
-  if (MC.clip) stopMocap();
-  const m = MOVES.find(x => x[0] === id);
-  if (id === 'hook') {
-    if (cur !== idle) { idle.reset(); idle.play(); cur.crossFadeTo(idle, 0.15, false); cur = idle; }
-    HOOK.t = 0; HOOK.base = null; busy = id; now.textContent = `${m[1]}: ${m[2]}`;
-    btns.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id)); return;
-  }
-  HOOK.t = -1;
-  const a = mix.clipAction(clips[id]);
-  a.reset(); a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.enabled = true;
-  cur.crossFadeTo(a, 0.18, false); a.play(); cur = a; busy = id;
-  now.textContent = `${m[1]}: ${m[2]}`;
-  btns.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
-}
-mix.addEventListener('finished', e => {
-  if (e.action !== cur) return;
-  idle.reset(); idle.play(); cur.crossFadeTo(idle, 0.25, false); cur = idle; busy = null;
-  btns.querySelectorAll('button').forEach(b => b.classList.remove('on'));
-});
-btns.innerHTML = MOVES.map(m => `<button data-id="${m[0]}">${m[1]}</button>`).join('');
-btns.onclick = e => { const b = e.target.closest('button'); if (b) play(b.dataset.id); };
-now.textContent = 'Elegí un movimiento.';
-// demo automática hasta que la persona toque algo
-let demo = 0, demoOn = true; btns.addEventListener('click', () => { demoOn = false; }, { once: true });
-setInterval(() => { if (demoOn && !busy) play(MOVES[demo++ % MOVES.length][0]); }, 2600);
-window.__play = play;
-// ---------- Mocap real: sesiones de la base CMU (mocap.cs.cmu.edu) llevadas al esqueleto del coach ----------
-// Cadera y pecho copian la orientación completa; brazos y piernas siguen la dirección de cada segmento y el plano
-// en que se doblan el codo y la rodilla; antebrazo, pierna, pie, cuello y cabeza apuntan al siguiente punto.
-const MOCAP = [
-  ['144_20', 'Combinación de golpes', 'Sombra de boxeo grabada con captura de movimiento.', 'box', 'fist'],
-  ['135_09', 'Oi-zuki', 'Golpe recto de karate avanzando, puño cerrado.', 'karate', 'fist'],
-  ['135_04', 'Mae-geri', 'Patada frontal de karate.', 'karate', 'fist'],
-  ['135_07', 'Mawashi-geri', 'Patada circular de karate.', 'karate', 'fist'],
-  ['135_11', 'Yoko-geri', 'Patada lateral de karate.', 'karate', 'fist'],
-  ['135_05', 'Gedan-barai', 'Bloqueo bajo de karate, puño cerrado.', 'karate', 'fist'],
-  ['135_10', 'Shuto-uke', 'Bloqueo con el canto de la mano abierta.', 'karate', 'open'],
-];
-const MC = { clip: null, t: 0, cache: {} };
-const V = (a, i, j) => new T.Vector3(a[j * 3], a[j * 3 + 1], a[j * 3 + 2]);
-let RESTW = null;
-function restInfo() {
-  skel.bones.forEach(b => b.quaternion.copy(REST.get(b))); bone('pelvis').position.copy(REST_PEL); coach.updateMatrixWorld(true);
-  const q = b => b.getWorldQuaternion(new T.Quaternion()), d = (a, b) => wpos(bone(b)).sub(wpos(bone(a))).normalize();
-  const F = new T.Vector3(0, 0, 1).applyQuaternion(coach.quaternion).setY(0).normalize();
-  RESTW = { F, q: new Map(skel.bones.map(b => [b.name, q(b)])),
-    pel: [d('pelvis', 'spine_01'), d('thigh_r', 'thigh_l')], chest: [d('spine_03', 'neck_01'), d('upperarm_r', 'upperarm_l')],
-    legLen: wpos(bone('thigh_l')).distanceTo(wpos(bone('calf_l'))) + wpos(bone('calf_l')).distanceTo(wpos(bone('foot_l'))), ballY: wpos(bone('ball_l')).y };
-  for (const s of ['l', 'r']) { RESTW['arm' + s] = d('upperarm_' + s, 'lowerarm_' + s); RESTW['leg' + s] = d('thigh_' + s, 'calf_' + s);
-    RESTW['lo' + s] = d('lowerarm_' + s, 'hand_' + s); RESTW['hy' + s] = d('hand_' + s, 'middle_01_' + s); RESTW['ht' + s] = d('hand_' + s, 'thumb_01_' + s); }
-}
-const frameQ = (p, s) => { p = p.clone().normalize(); s = s.clone().sub(p.clone().multiplyScalar(s.dot(p))); if (s.lengthSq() < 1e-8) s = Math.abs(p.y) < 0.9 ? new T.Vector3(0, 1, 0).sub(p.clone().multiplyScalar(p.y)) : new T.Vector3(1, 0, 0).sub(p.clone().multiplyScalar(p.x)); s.normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(p, s, new T.Vector3().crossVectors(p, s))); };
-function setWorld(b, qw) { const pq = b.parent.getWorldQuaternion(new T.Quaternion()).invert(); b.quaternion.copy(pq.multiply(qw)).normalize(); b.updateMatrixWorld(true); }
-function orient(name, pr, sr, pt, st) { // rota el hueso para que su marco de reposo (pr, sr) coincida con el del mocap (pt, st)
-  const R = frameQ(pt, st).multiply(frameQ(pr, sr).invert()); setWorld(bone(name), R.multiply(RESTW.q.get(name).clone()));
-}
-function aimDir(name, childName, dir) { const b = bone(name); b.updateMatrixWorld(true); const from = wpos(bone(childName)).sub(wpos(b)).normalize();
-  setWorld(b, new T.Quaternion().setFromUnitVectors(from, dir.clone().normalize()).multiply(b.getWorldQuaternion(new T.Quaternion()))); }
-async function loadMocap(id) {
-  if (MC.cache[id]) return MC.cache[id];
-  const js = await (await fetch(`./3d/mocap/${id}.json`)).json(), J = js.joints, ix = n => J.indexOf(n), fr = js.frames;
-  const p0 = fr[0], side0 = V(p0, 0, ix('LeftUpLeg')).sub(V(p0, 0, ix('RightUpLeg'))).setY(0).normalize(), fwd0 = new T.Vector3().crossVectors(side0, UP);
-  if (!RESTW) restInfo();
-  const yaw = new T.Quaternion().setFromUnitVectors(fwd0, RESTW.F), org = V(p0, 0, ix('Hips')).setY(0);
-  let g = 1e9; for (const f of fr) for (const n of ['LeftToeBase', 'RightToeBase', 'LeftFoot', 'RightFoot']) g = Math.min(g, f[ix(n) * 3 + 1]);
-  const L = n => V(p0, 0, ix(n)), mlen = L('LeftUpLeg').distanceTo(L('LeftLeg')) + L('LeftLeg').distanceTo(L('LeftFoot')), sc = RESTW.legLen / mlen;
-  const P = fr.map(f => J.map((_, j) => { const v = V(f, 0, j); v.y -= g; v.x -= org.x; v.z -= org.z; return v.applyQuaternion(yaw).multiplyScalar(sc); }));
-  return (MC.cache[id] = { P, ix, dur: (fr.length - 1) / js.fps, fps: js.fps });
-}
-function mocapPose(clip, t) {
-  if (!RESTW) restInfo();
-  const fi = Math.min(clip.P.length - 1.001, Math.max(0, t * clip.fps)), i0 = Math.floor(fi), w = fi - i0, ix = clip.ix;
-  const at = n => clip.P[i0][ix(n)].clone().lerp(clip.P[i0 + 1][ix(n)], w), dv = (a, b) => at(b).sub(at(a));
-  skel.bones.forEach(b => b.quaternion.copy(REST.get(b))); coach.updateMatrixWorld(true);
-  const hips = at('Hips'), pel = bone('pelvis'); hips.y += RESTW.ballY * 0.6; if (clip.off) hips.add(clip.off);
-  pel.position.copy(pel.parent.worldToLocal(hips)); pel.updateMatrixWorld(true);
-  orient('pelvis', RESTW.pel[0], RESTW.pel[1], dv('Hips', 'LowerBack').add(dv('Hips', 'Spine1')), dv('RightUpLeg', 'LeftUpLeg'));
-  aimDir('spine_01', 'spine_02', dv('LowerBack', 'Spine1')); aimDir('spine_02', 'spine_03', dv('LowerBack', 'Spine1'));
-  orient('spine_03', RESTW.chest[0], RESTW.chest[1], dv('Spine1', 'Neck1'), dv('RightArm', 'LeftArm'));
-  aimDir('neck_01', 'head', dv('Neck1', 'Head'));
-  const chestF = new T.Vector3().crossVectors(dv('RightArm', 'LeftArm'), UP).normalize(), pelF = new T.Vector3().crossVectors(dv('RightUpLeg', 'LeftUpLeg'), UP).normalize();
-  for (const [s, S] of [['l', 'Left'], ['r', 'Right']]) {
-    const up = dv(S + 'Arm', S + 'ForeArm'), lo = dv(S + 'ForeArm', S + 'Hand');
-    let bend = lo.clone().sub(up.clone().normalize().multiplyScalar(lo.dot(up.clone().normalize()))); const k = Math.min(1, bend.length() / (lo.length() * 0.35 + 1e-6));
-    bend.normalize().multiplyScalar(k).add(chestF.clone().multiplyScalar(1 - k));
-    orient('upperarm_' + s, RESTW['arm' + s], RESTW.F, up, bend);
-    // antebrazo y muñeca: el mocap trae la orientación de la mano (dedos y pulgar), así la palma queda donde corresponde
-    const T_ = s === 'l' ? 'LThumbEnd' : 'RThumbEnd', hy = dv(S + 'Hand', S + 'HandEnd'), ht = ix(T_) >= 0 ? dv(S + 'Hand', T_) : null;
-    if (ht) { orient('lowerarm_' + s, RESTW['lo' + s], RESTW['ht' + s], lo, ht); }   // la muñeca queda recta respecto del antebrazo
-    else aimDir('lowerarm_' + s, 'hand_' + s, lo);
-    const th = dv(S + 'UpLeg', S + 'Leg'), sh = dv(S + 'Leg', S + 'Foot');
-    let kb = sh.clone().sub(th.clone().normalize().multiplyScalar(sh.dot(th.clone().normalize()))); const kk = Math.min(1, kb.length() / (sh.length() * 0.3 + 1e-6));
-    kb.normalize().multiplyScalar(kk).add(pelF.clone().multiplyScalar(-(1 - kk)));
-    orient('thigh_' + s, RESTW['leg' + s], RESTW.F.clone().negate(), th, kb); aimDir('calf_' + s, 'foot_' + s, sh); aimDir('foot_' + s, 'ball_' + s, dv(S + 'Foot', S + 'ToeBase'));
-  }
-}
-async function playMocap(id) {
-  const m = MOCAP.find(x => x[0] === id); HOOK.t = -1; setGear(m[3]); HAND = m[4]; MC.clip = await loadMocap(id); MC.t = 0; MC.id = id; busy = id;
-  now.textContent = `${m[1]}: ${m[2]} (mocap real, CMU)`;
-  document.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
-}
-function stopMocap() { MC.clip = null; HAND = 'fist'; skel.bones.forEach(b => b.quaternion.copy(REST.get(b))); bone('pelvis').position.copy(REST_PEL); idle.reset(); idle.play(); cur = idle; busy = null; document.querySelectorAll('button').forEach(b => b.classList.remove('on')); }
-const mbtns = document.getElementById('mbtns');
-mbtns.innerHTML = MOCAP.map(m => `<button data-id="${m[0]}">${m[1]}</button>`).join('');
-mbtns.onclick = e => { const b = e.target.closest('button'); if (b) { demoOn = false; playMocap(b.dataset.id); } };
-document.getElementById('gbtns').onclick = e => { const b = e.target.closest('button'); if (b) { demoOn = false; setGear(b.dataset.g); } };
-setGear('box');
-window.__mocapAt = async (id, t, g) => { R.setAnimationLoop(null); const m = MOCAP.find(x => x[0] === id); setGear(g || m[3]); HAND = m[4]; const c = await loadMocap(id); mocapPose(c, t); handPose(); coach.updateMatrixWorld(true); const hp = wpos(bone('pelvis')); ctl.target.set(hp.x, 0.95, hp.z); ctl.update(); R.render(S, cam); return c.dur; };
-
-
-const clock = new T.Clock();
-function size() { const w = innerWidth, hh = innerHeight; R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); }
-addEventListener('resize', size); size();
-R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05);
-  if (MC.clip) { MC.t += dt; if (MC.t > MC.clip.dur) stopMocap(); else { mocapPose(MC.clip, MC.t); const hp = wpos(bone('pelvis')); ctl.target.lerp(new T.Vector3(hp.x, 0.95, hp.z), 0.08); } } else mix.update(dt);
-  if (HOOK.t >= 0) { HOOK.t += dt; if (HOOK.t > HOOK.dur) { HOOK.t = -1; HOOK.base = null; busy = null; btns.querySelectorAll('button').forEach(b => b.classList.remove('on')); } else hookPose(HOOK.t); }
-  handPose(); ctl.update(); R.render(S, cam); });
-window.__hookAt = t => { R.setAnimationLoop(null); mix.update(0); hookPose(t === 0 ? 0 : t); coach.updateMatrixWorld(true); R.render(S, cam); const F = new T.Vector3(0,0,1).applyQuaternion(coach.quaternion), pel = wpos(bone('pelvis')); return ['l','r'].map(s => s + ' hand ' + wpos(bone('hand_'+s)).sub(pel).dot(F).toFixed(3) + ' sh ' + wpos(bone('upperarm_'+s)).sub(pel).dot(F).toFixed(3) + ' foot ' + wpos(bone('foot_'+s)).sub(pel).dot(F).toFixed(3) + ' hy ' + wpos(bone('hand_'+s)).y.toFixed(2) + ' shy ' + wpos(bone('upperarm_'+s)).y.toFixed(2)).join(' | '); };
-window.__dbgCurl = s => { coach.updateMatrixWorld(true); return ['index', 'middle', 'ring', 'pinky'].map(f => { const a = wpos(bone(f + '_02_' + s)).sub(wpos(bone(f + '_01_' + s))).normalize(), b = wpos(bone(f + '_04_leaf_' + s)).sub(wpos(bone(f + '_03_' + s))).normalize(), y = wpos(bone('middle_01_' + s)).sub(wpos(bone('hand_' + s))).normalize(); return (Math.acos(a.dot(b)) * 57.3).toFixed(0) + '/' + (Math.acos(a.dot(y)) * 57.3).toFixed(0); }).join(' '); };
-window.__dbgW = s => { const b = bone('hand_' + s), sc = new T.Vector3(), q = new T.Quaternion(), ps = new T.Vector3(); b.matrixWorld.decompose(ps, q, sc); const lb = bone('lowerarm_' + s); return JSON.stringify({ sc: sc.toArray().map(x => x.toFixed(3)), q: q.toArray().map(x => x.toFixed(2)), lq: lb.quaternion.toArray().map(x => x.toFixed(2)), hq: b.quaternion.toArray().map(x => x.toFixed(2)) }); };
-window.__dbgHand = s => { coach.updateMatrixWorld(true); const dir = f => wpos(bone(f + '_04_leaf_' + s)).sub(wpos(bone(f + '_02_' + s))).normalize(), m = dir('middle');
-  const out = ['index', 'ring', 'pinky'].map(f => f + ' ' + (Math.acos(Math.min(1, dir(f).dot(m))) * 57.3).toFixed(1));
-  const fb = FING.filter(x => x.b.name.endsWith('_01_' + s)).map(x => x.b.name + (x.pre ? ' pre' : ' -')).join(','); return out.join(' | ') + ' || ' + fb + ' | HAND ' + HAND; };
-window.__gloveSee = o => { GLOVES.box.forEach(g => g.traverse(m => { if (m.isMesh) { m.material.transparent = o < 1; m.material.opacity = o; m.material.depthWrite = o >= 1; } })); };
-window.__handCam = (s, dist = 0.45, palm = 0) => { const hw = wpos(bone('hand_' + s)); const H = HANDS[s], rq = bone('hand_' + s).getWorldQuaternion(new T.Quaternion()).multiply(H.q0.clone().invert()), pv = H.PALM.clone().applyQuaternion(rq);
-  if (palm) { const c = hw.clone().addScaledVector(pv, dist * palm); cam.position.copy(c); cam.up.set(0, 1, 0); } else cam.position.set(hw.x + dist * 0.7, hw.y + dist * 0.3, hw.z + dist); cam.lookAt(hw); R.render(S, cam); };
-window.__side = a => { window.__cam0 = window.__cam0 || cam.position.clone(); cam.position.copy(__cam0); const v = cam.position.clone().sub(ctl.target); v.applyAxisAngle(new T.Vector3(0,1,0), a); cam.position.copy(ctl.target).add(v); cam.lookAt(ctl.target); };
-
-// ---------- Modo película (?film): recorre sesiones de mocap con cámara y textos, cuadro a cuadro ----------
-const FILM = [
-  { id: '144_20', a: 0.4, b: 11.6, cam: [-0.35, 0.25], h: 'Sombra de boxeo', s: 'Guardia alta, golpes cortos y agaches para esquivar' },
-  { id: '135_09', a: 5.0, b: 11.6, cam: [1.2, 1.45], h: 'Oi-zuki', s: 'Golpe recto de karate, avanzando con cada paso' },
-  { id: '135_04', a: 1.9, b: 7.6, cam: [1.25, 1.05], h: 'Mae-geri', s: 'Rodilla arriba, la pierna se extiende y vuelve' },
-  { id: '135_07', a: 2.6, b: 7.4, cam: [-0.75, -0.35], h: 'Mawashi-geri', s: 'Giro sobre el pie de apoyo y la cadera entra' },
-  { id: '135_11', a: 1.7, b: 8.2, cam: [0.15, -0.35], h: 'Yoko-geri', s: 'De perfil, el talón empuja hacia el costado' },
-];
-let FT = 0; const T0 = 2.2, TEND = 4.2; FILM.forEach(f => { f.t0 = T0 + FT; FT += f.b - f.a; f.t1 = T0 + FT; });
-const FILM_DUR = T0 + FT + TEND;
-window.__filmInit = async () => {
-  document.body.classList.add('film'); R.setAnimationLoop(null); ctl.autoRotate = false; ring.scale.set(1.6, 1, 1.6);   // ring más grande: las katas recorren varios metros
-  for (const f of FILM) { const c = await loadMocap(f.id); const n0 = Math.floor(f.a * c.fps), n1 = Math.floor(f.b * c.fps), ix = c.ix('Hips');
-    const m = new T.Vector3(); for (let i = n0; i <= n1; i++) m.add(c.P[i][ix]); m.divideScalar(n1 - n0 + 1); f.off = new T.Vector3(-m.x, 0, -m.z); }
-  return FILM_DUR;
-};
-const capH = document.getElementById('capH'), capS = document.getElementById('capS'), fade = document.getElementById('fade'), endc = document.getElementById('endc'), title = document.getElementById('titlec');
-window.__filmAt = t => {
-  let f = FILM.find(x => t < x.t1) || FILM[FILM.length - 1], lt;
-  if (t < T0) { f = FILM[0]; lt = f.a; } else lt = f.a + Math.min(t, f.t1) - f.t0;
-  const c = MC.cache[f.id]; c.off = f.off; const mm = MOCAP.find(x => x[0] === f.id); if (GEAR !== mm[3]) setGear(mm[3]); HAND = mm[4]; mocapPose(c, lt); handPose(); coach.updateMatrixWorld(true);
-  const u = Math.max(0, Math.min(1, (t - f.t0) / (f.t1 - f.t0))), ang = f.cam[0] + (f.cam[1] - f.cam[0]) * u, hp = wpos(bone('pelvis'));
-  const rad = t > FILM_DUR - TEND ? 3.4 : 3.1; if (cam.fov !== 48) { cam.fov = 48; cam.updateProjectionMatrix(); }
-  let rr = rad; while (rr > 1.9 && Math.max(Math.abs(hp.x + Math.sin(ang) * rr), Math.abs(hp.z + Math.cos(ang) * rr)) > 4.75) rr -= 0.05;   // la cámara no sale del ring
-  cam.position.set(hp.x + Math.sin(ang) * rr, 1.3, hp.z + Math.cos(ang) * rr); cam.lookAt(hp.x, 0.72, hp.z);
-  const edge = Math.min(Math.abs(t - f.t0), Math.abs(f.t1 - t));
-  fade.style.opacity = t < T0 ? 0 : t > FILM_DUR - TEND ? 0 : Math.max(0, 1 - edge / 0.22).toFixed(3);
-  const inSeg = t >= f.t0 && t <= f.t1 && t < FILM_DUR - TEND;
-  capH.textContent = inSeg ? f.h : ''; capS.textContent = inSeg ? f.s : '';
-  document.getElementById('cap').style.opacity = inSeg ? Math.min(1, (t - f.t0) / 0.4, (f.t1 - t) / 0.3) : 0;
-  title.style.opacity = t < T0 ? Math.min(1, t / 0.3, (T0 - t) / 0.35) : 0;
-  endc.style.opacity = t > FILM_DUR - TEND ? Math.min(1, (t - (FILM_DUR - TEND)) / 0.5) : 0;
-  R.render(S, cam);
-};
-window.__ready = true;
-</script>
-</body>
-</html>
+start().catch(e => { console.error(e); msg('No se pudo cargar el coach. Recargá la página.'); });
+</script></body></html>

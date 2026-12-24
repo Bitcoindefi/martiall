@@ -14,7 +14,7 @@ async function client() {
   sb = createClient(SB.url, SB.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
   const { data } = await sb.auth.getSession(); me = data.session?.user || null;
   if (location.search.includes('code=')) history.replaceState(null, '', location.pathname + (location.hash || '#comunidad'));
-  sb.auth.onAuthStateChange((_e, s) => { const was = me?.id; me = s?.user || null; prof = null; if (was !== me?.id && location.hash.startsWith('#comunidad')) draw(); });
+  sb.auth.onAuthStateChange((_e, s) => { const was = me?.id; me = s?.user || null; prof = null; if (was !== me?.id && location.hash.startsWith('#comunidad')) setTimeout(draw, 0); });
   return sb;
 }
 const ago = t => { const s = (Date.now() - new Date(t)) / 1000; return s < 3600 ? `hace ${Math.max(1, Math.round(s / 60))} min` : s < 86400 ? `hace ${Math.round(s / 3600)} h` : `hace ${Math.round(s / 86400)} d`; };
@@ -63,7 +63,8 @@ async function tutComments(card, tut) {
   const f = box.querySelector('form'); if (f) f.onsubmit = async e => { e.preventDefault(); const i = f.querySelector('input'), body = i.value.trim(); if (!body) return; const r = await sb.from('tut_comments').insert({ tut, user_id: me.id, body }); if (!r.error) { box.hidden = true; tutComments(card, tut); } };
 }
 
-async function loadProf() { if (!me || prof) return; const { data } = await sb.from('profiles').select('id,name,username').eq('id', me.id).maybeSingle(); prof = data || { id: me.id, name: 'Atleta', username: '' }; }
+async function loadProf() { if (!me || prof?.ok) return; const { data } = await sb.from('profiles').select('id,name,username').eq('id', me.id).maybeSingle(); prof = data ? { ...data, ok: true } : { id: me.id, name: 'Atleta', username: '' }; }
+const like = x => x.replace(/[\\%_]/g, '\\$&');   // _ y % son comodines en la búsqueda
 
 async function draw() {
   const b = $b(); if (!b) return;
@@ -79,7 +80,8 @@ async function draw() {
     tab = 'public'; return list();
   }
   await loadProf();
-  b.innerHTML = `<div class="socme"><span class="av">${esc((prof.name || '?')[0]).toUpperCase()}</span><div><b>${esc(prof.name)}</b><small>@${esc(prof.username)}</small></div><button class="chip" id="soOut">Salir</button></div>
+  b.innerHTML = `<div class="socme"><span class="av">${esc((prof.name || '?')[0]).toUpperCase()}</span><div><b>${esc(prof.name)}</b><small>@${esc(prof.username)}</small></div><button class="chip" id="soEdit">Editar</button><button class="chip" id="soOut">Salir</button></div>
+    <form id="soProf" class="soccard" style="margin-top:14px" hidden><label>Nombre<input id="soName" maxlength="60" required value="${esc(prof.name)}"></label><label>@usuario<input id="soUser" maxlength="24" required autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(prof.username)}"></label><div class="stRow"><button class="btn" type="submit">Guardar</button></div><p class="mute" id="soPMsg" aria-live="polite"></p></form>
     ${visit && visit !== prof.username ? '<div id="soVisit" class="soccard" style="margin-top:14px"></div>' : ''}
     <div class="soccard" style="margin-top:14px"><b>Amigos</b><div class="stRow"><button class="btn" id="soInv">Invitar amigos</button><button class="btn alt" id="soFind">Buscar por @usuario</button></div>
       <form id="soSearch" class="mailrow" hidden><input id="soQ" placeholder="@usuario" autocapitalize="none" autocomplete="off"><button class="chip" type="submit">Buscar</button></form><div id="soFriends"></div></div>
@@ -87,24 +89,35 @@ async function draw() {
     <div class="dchips" style="margin-top:22px">${[['amigos', 'Amigos'], ['public', 'Públicos'], ['mine', 'Mis videos']].map(([k, v]) => `<button class="chip" data-t="${k}" aria-pressed="${tab === k}">${v}</button>`).join('')}</div>
     <div id="soList" class="soclist"><p class="mute">Cargando videos…</p></div>`;
   b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => { tab = x.dataset.t; draw(); });
+  b.querySelector('#soEdit').onclick = () => { const f = b.querySelector('#soProf'); f.hidden = !f.hidden; };
+  b.querySelector('#soProf').onsubmit = saveProf;
   b.querySelector('#soOut').onclick = () => sb.auth.signOut();
   b.querySelector('#soInv').onclick = async () => { const url = inviteUrl(), text = `Entrená conmigo en Martiall: ${url}`; try { if (navigator.share) await navigator.share({ title: 'Martiall', text, url }); else { await navigator.clipboard.writeText(url); ui.toast?.('Link copiado'); } } catch (e) {} };
   b.querySelector('#soFind').onclick = () => { const f = b.querySelector('#soSearch'); f.hidden = !f.hidden; f.querySelector('input').focus(); };
   b.querySelector('#soSearch').onsubmit = async e => { e.preventDefault(); const q = b.querySelector('#soQ').value.trim().replace(/^@/, '').toLowerCase(); if (q.length < 2) return;
-    const { data } = await sb.from('profiles').select('id,name,username').ilike('username', q + '%').neq('id', me.id).limit(8);
+    const { data } = await sb.from('profiles').select('id,name,username').ilike('username', like(q) + '%').neq('id', me.id).limit(8);
     friendsBox(data || [], true); };
   if (visit && visit !== prof.username) visitBox();
   if (pending) openForm();
   friendsBox(); list();
 }
 
+async function saveProf(e) {
+  e.preventDefault(); const f = e.target, m = f.querySelector('#soPMsg'), name = f.querySelector('#soName').value.trim(), username = f.querySelector('#soUser').value.trim().replace(/^@/, '').toLowerCase();
+  if (!name) { m.textContent = 'Poné tu nombre.'; return; }
+  if (!/^[a-z0-9_.]{3,24}$/.test(username)) { m.textContent = 'El @usuario lleva de 3 a 24 letras sin acento, números, punto o guion bajo.'; return; }
+  m.textContent = 'Guardando…'; const { error } = await sb.from('profiles').update({ name, username }).eq('id', me.id);
+  if (error) { m.textContent = error.code === '23505' ? 'Ese @usuario ya está en uso. Probá con otro.' : 'No se pudo guardar. Probá de nuevo.'; return; }
+  prof = null; ui.toast?.('Perfil guardado'); draw();
+}
+
 async function visitBox() {
-  const el = document.getElementById('soVisit'); const { data: p } = await sb.from('profiles').select('id,name,username').ilike('username', visit).maybeSingle();
+  const el = document.getElementById('soVisit'); const { data: p } = await sb.from('profiles').select('id,name,username').eq('username', visit.toLowerCase()).maybeSingle();
   if (!p) { el.innerHTML = `<p>No encontramos a @${esc(visit)}.</p>`; return; }
   el.innerHTML = `<b>${esc(p.name)}</b><small class="mute">@${esc(p.username)} te invitó a entrenar juntos</small><button class="btn" id="soAddV">Agregar como amigo</button>`;
-  el.querySelector('#soAddV').onclick = async () => { await addFriend(p.id); el.innerHTML = `<p>Solicitud enviada a @${esc(p.username)}.</p>`; visit = null; history.replaceState(null, '', '#comunidad'); };
+  el.querySelector('#soAddV').onclick = async () => { const r = await addFriend(p.id); el.innerHTML = `<p>${r.error ? `Ya hay una solicitud entre vos y @${esc(p.username)}. Fijate en Amigos.` : `Solicitud enviada a @${esc(p.username)}.`}</p>`; visit = null; history.replaceState(null, '', '#comunidad'); };
 }
-async function addFriend(id) { const r = await sb.from('friends').insert({ from_id: me.id, to_id: id }); if (!r.error) ui.toast?.('Solicitud enviada'); return r; }
+async function addFriend(id) { const r = await sb.from('friends').insert({ from_id: me.id, to_id: id }); if (!r.error) ui.toast?.('Solicitud enviada'); else ui.toast?.('No se pudo enviar la solicitud'); return r; }
 
 async function friendsBox(found, search) {
   const el = document.getElementById('soFriends'); if (!el) return;
@@ -118,10 +131,12 @@ async function friendsBox(found, search) {
   if (search) h += found.length ? found.map(p => rowP(p, (rel || []).some(r => [r.from_id, r.to_id].includes(p.id)) ? '<small class="mute">Ya conectados</small>' : `<button class="chip" data-add="${p.id}">Agregar</button>`)).join('') : '<p class="mute">Nadie con ese usuario.</p>';
   if (inReq.length) h += `<p class="stLab">Te quieren agregar</p>` + inReq.map(r => P[r.from_id] && rowP(P[r.from_id], `<button class="chip" data-ok="${r.from_id}">Aceptar</button><button class="chip" data-no="${r.from_id}">No</button>`)).join('');
   if (outReq.length) h += `<p class="stLab">Esperando respuesta</p>` + outReq.map(r => P[r.to_id] && rowP(P[r.to_id], '<small class="mute">Pendiente</small>')).join('');
-  h += fr.length ? `<p class="stLab">Tus amigos (${fr.length})</p><div class="fchips">${fr.map(p => `<span class="fchip">@${esc(p.username)}</span>`).join('')}</div>` : (!search ? '<p class="mute" style="margin-top:10px">Todavía no tenés amigos en Martiall. Invitalos con tu link.</p>' : '');
+  h += fr.length ? `<p class="stLab">Tus amigos (${fr.length})</p><div class="fchips">${fr.map(p => `<button class="fchip" data-un="${p.id}" aria-label="Quitar a @${esc(p.username)}">@${esc(p.username)} ×</button>`).join('')}</div>` : (!search ? '<p class="mute" style="margin-top:10px">Todavía no tenés amigos en Martiall. Invitalos con tu link.</p>' : '');
   el.innerHTML = h;
   el.querySelectorAll('[data-add]').forEach(x => x.onclick = async () => { x.disabled = true; await addFriend(x.dataset.add); friendsBox(); });
   el.querySelectorAll('[data-ok]').forEach(x => x.onclick = async () => { await sb.from('friends').update({ status: 'accepted' }).eq('from_id', x.dataset.ok).eq('to_id', me.id); ui.toast?.('¡Ahora son amigos!'); friendsBox(); if (tab === 'amigos') list(); });
+  el.querySelectorAll('[data-un]').forEach(x => x.onclick = async () => { if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = '¿Quitar? Tocá de nuevo'; return; } const id = x.dataset.un;
+    await sb.from('friends').delete().or(`and(from_id.eq.${id},to_id.eq.${me.id}),and(from_id.eq.${me.id},to_id.eq.${id})`); friendsBox(); if (tab === 'amigos') list(); });
   el.querySelectorAll('[data-no]').forEach(x => x.onclick = async () => { await sb.from('friends').delete().eq('from_id', x.dataset.no).eq('to_id', me.id); friendsBox(); });
 }
 
@@ -156,19 +171,21 @@ async function upload(e) {
   pending = null; ui.toast?.(row.visibility === 'private' ? 'Guardado solo para vos' : 'Publicado'); tab = row.visibility === 'public' ? 'public' : row.visibility === 'friends' ? 'amigos' : 'mine'; draw();
 }
 
+let listN = 0;
 async function list() {
-  const el = document.getElementById('soList'); if (!el) return;
+  const el = document.getElementById('soList'); if (!el) return; const n = ++listN;   // si cambiás de pestaña rápido, gana la última
   let q = sb.from('videos').select('id,user_id,title,disc,path,visibility,likes,comments,kind,stats,created_at,profiles(name,username)').order('created_at', { ascending: false }).limit(30);
   if (tab === 'mine') q = q.eq('user_id', me.id);
   else if (tab === 'public') q = q.eq('visibility', 'public').eq('hidden', false);
   else { const { data: rel } = await sb.from('friends').select('from_id,to_id').eq('status', 'accepted'); const ids = (rel || []).map(r => r.from_id === me.id ? r.to_id : r.from_id);
     if (!ids.length) { el.innerHTML = '<p class="mute">Cuando tus amigos publiquen sus entrenos, los vas a ver acá.</p>'; return; } q = q.in('user_id', ids).neq('visibility', 'private').eq('hidden', false); }
-  const { data, error } = await q;
+  const { data, error } = await q; if (n !== listN) return;
   if (error) { el.innerHTML = '<p class="mute">No se pudieron cargar los videos.</p>'; return; }
   if (!data.length) { el.innerHTML = `<p class="mute">${tab === 'mine' ? 'Todavía no publicaste nada. Tocá Crear video.' : 'Todavía no hay publicaciones.'}</p>`; return; }
   const { data: urls } = await sb.storage.from(BUCKET).createSignedUrls(data.map(v => v.path), 3600);
   const U = Object.fromEntries((urls || []).map(u => [u.path, u.signedUrl]));
   let liked = new Set(); if (me) { const { data: l } = await sb.from('likes').select('video_id').eq('user_id', me.id).in('video_id', data.map(v => v.id)); liked = new Set((l || []).map(x => x.video_id)); }
+  if (n !== listN) return;
   el.innerHTML = data.map(v => { const d = ui.DISC?.[v.disc], mine = me && v.user_id === me.id, img = /\.png$/.test(v.path), src = U[v.path];
     return `<article class="socv" data-id="${v.id}">
       ${src ? (img ? `<img src="${esc(src)}" alt="">` : `<video controls playsinline preload="metadata" src="${esc(src)}#t=0.1"></video>`) : '<div class="novid">No disponible</div>'}
