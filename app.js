@@ -202,7 +202,7 @@ function home() {
   <button class="btn alt masD" id="masD">Ver las ${ks.length} disciplinas</button></section>
   <section class="sec" id="tutBox"><h2>Clases con Kai</h2><p class="lead2">Te explica cada técnica paso a paso, en menos de un minuto.</p>
     <div class="clT">${cls.map(c => `<a href="#clase/${c.id}"><img src="videos/${c.id}.jpg" alt="" loading="lazy" width="150" height="267"><b>${c.title}</b></a>`).join('')}</div></section>
-  <section class="land cam"><div class="land-in">${caminoHTML()}</div></section>
+  <section class="land senda"><div class="land-in">${caminoHTML()}</div></section>
   ${DB.plans.length ? `<section class="sec"><h2>Tus entrenamientos</h2><div class="saved">${DB.plans.slice(-3).reverse().map(savedCard).join('')}</div></section>` : ''}
   <section class="sec combo"><h2>Entrenamientos listos</h2><p class="lead2">Elegí uno y empezá, o armá el tuyo.</p>
     <div class="presets">${PRESETS.map(presetCard).join('')}</div>
@@ -210,7 +210,7 @@ function home() {
   <section class="sec camOn"><div><h2>Que Kai te corrija</h2><p>Apoyá el teléfono a dos o tres metros y entrená frente a la cámara: te dice qué ajustar en cada golpe. El video no sale de tu teléfono.</p><button class="btn" id="goNow">Probar con la cámara</button></div></section>`;
   setTimeout(news, 1200);
   $('#goNow').onclick = () => playPlan(SAMPLER);
-  $('#goClase').onclick = () => { const c = $('#hoy .clase'); c.querySelector('[data-clase-ir]').click(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  $('#goClase').onclick = () => { const c = $('#hoy .clase'); c.classList.add('on'); c.querySelector('[data-clase-ir]').click(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   $('#masD').onclick = e => { view.querySelector('.dtiles').classList.remove('pocas'); e.target.hidden = true; };
   view.querySelectorAll('.clase').forEach(claseBoton);
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
