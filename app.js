@@ -319,7 +319,7 @@ function timeline(items, k, shadow) {
     // 5 segundos para acomodarse antes de cada ejercicio (en sombra, solo antes del primer golpe del round)
     const pv = items[ii - 1];
     if (!(pv && pv.rest) && !(sh && pv && (pv.sh || shadow))) {
-      steps.push({ id: ids[0], m: M[ids[0]], k: 1, t0: t, T: PREP, rest: true, prep: true, d: it.d, mod: it.mod, lab: 'Prepárate', nm: itemName(it, shadow), hits: [] });
+      steps.push({ id: ids[0], m: M[ids[0]], k: 1, t0: t, T: PREP, rest: true, prep: true, d: it.d, mod: it.mod, lab: 'Preparate', nm: itemName(it, shadow), hits: [] });
       t += PREP;
     }
     for (let r = 0; r < it.n; r++) {
@@ -579,7 +579,7 @@ function play(cfg) {
 }
 async function enableCam() {
   try { await TR.startCam(vid, DB.set.facing); setStat('#sCam', 'ok', 'Cámara activa'); }
-  catch (e) { setStat('#sCam', 'bad', e && e.name === 'NotAllowedError' ? 'Permiso de cámara denegado: actívalo en el navegador' : 'No se pudo abrir la cámara'); return false; }
+  catch (e) { setStat('#sCam', 'bad', e && e.name === 'NotAllowedError' ? 'Permiso de cámara denegado: activalo en el navegador' : 'No se pudo abrir la cámara'); return false; }
   setStat('#sPose', 'wait', 'Cargando detector de postura (unos segundos la primera vez)');
   try { await TR.loadPose(); setStat('#sPose', 'ok', 'Detector de postura listo'); PL.cam = true; }
   catch (e) { setStat('#sPose', 'bad', 'No se pudo cargar el detector: se practicará sin puntuación'); PL.cam = false; }
@@ -649,7 +649,7 @@ function tick(now) {
     if (st.mod && st.mod !== PL.lastMod && !st.rest) { PL.lastMod = st.mod; modFlash(st.mod); }
     PL.ev = {}; $('#count').textContent = '';
     if (st.rest) {
-      $('#pName').firstChild.textContent = st.prep ? 'Prepárate' : 'Descanso'; renderTrack();
+      $('#pName').firstChild.textContent = st.prep ? 'Preparate' : 'Descanso'; renderTrack();
       if (!st.prep) voice('rest', 'Descanso');
       else {
         // al empezar un módulo nuevo se anuncia la disciplina y luego el ejercicio; si no, solo el ejercicio
@@ -697,7 +697,7 @@ function tick(now) {
   }
   if (live) {
     TR.drawCam(ctx, vid, lms, DB.set.facing === 'user', PL.q);
-    if (!PL.run) { const v = TR.bodyVisible(lms); if (v > 0.6) setStat('#sBody', 'ok', 'Te veo de cuerpo entero'); else if (lms) setStat('#sBody', 'wait', 'Aléjate un poco: necesito verte de pies a cabeza'); }
+    if (!PL.run) { const v = TR.bodyVisible(lms); if (v > 0.6) setStat('#sBody', 'ok', 'Te veo de cuerpo entero'); else if (lms) setStat('#sBody', 'wait', 'Alejate un poco: necesito verte de pies a cabeza'); }
     if (PL.rec) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, cv.width, 54 * (cv.width / 600)); ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(28 * cv.width / 600)}px Barlow, sans-serif`; ctx.fillText(`${PL.cfg.title}   ${PL.score} pts   ${st.m.n}${PL.overlay && now - PL.overlayT < 700 ? '   ' + PL.overlay : ''}`, 12, 38 * (cv.width / 600)); ctx.restore(); }
   } else {
     ctx.fillStyle = '#16131b'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#8f8899'; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(cv.width / 26)}px Barlow, sans-serif`;
