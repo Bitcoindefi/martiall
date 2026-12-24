@@ -180,7 +180,7 @@ async function news() {
   const ok = await tutVideos(), id = tutOfDay(ok); if (!id) return;
   lsSet('mt-news-tut2');
   const el = document.createElement('div'); el.id = 'news'; el.className = 'news'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'newsT');
-  el.innerHTML = `<div class="newsIn"><span class="kick">Nuevo en Martiall</span><h2 id="newsT">Tutoriales con el coach</h2><p>Muay Thai, boxeo, karate, yoga y calistenia, explicados con su voz. Miralos y después practicalos frente a la cámara.</p><video src="videos/${id}.mp4" poster="videos/${id}.jpg" muted autoplay loop playsinline></video><div class="row"><button class="btn" id="newsGo">Ver tutoriales</button><button id="newsNo">Ahora no</button></div></div>`;
+  el.innerHTML = `<div class="newsIn"><span class="kick">Nuevo</span><h2 id="newsT">Clases con Kai</h2><p>Te explica cada técnica con su voz, paso a paso. Miralas y después practicá.</p><video src="videos/${id}.mp4" poster="videos/${id}.jpg" muted autoplay loop playsinline></video><div class="row"><button class="btn" id="newsGo">Ver las clases</button><button id="newsNo">Ahora no</button></div></div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
   const close = () => { el.remove(); document.body.style.overflow = ''; };
   el.querySelector('#newsNo').onclick = close; el.onclick = e => { if (e.target === el) close(); };
@@ -188,32 +188,30 @@ async function news() {
   el.querySelector('#newsGo').focus();
 }
 function home() {
-  const s = weekStats(), ks = Object.keys(DISC), TD = new Set([...tutTechs()].flatMap(id => M[id]?.d || []));
-  view.innerHTML = `<section class="land"><div class="land-in">
-    <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
-    <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
-    <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
-    ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Armá tu entrenamiento</a></div>
-    <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
-    ${caminoHTML()}
-    <h2>¿Qué querés entrenar?</h2>
+  const s = weekStats(), ks = Object.keys(DISC), TD = new Set([...tutTechs()].flatMap(id => M[id]?.d || [])), vuelve = DB.hist.length > 0 || caminoIds().some(i => (DB.vistos || {})[i]);
+  const cls = TUTV.map(id => CLASES[id]);
+  view.innerHTML = `<section class="land ini"><div class="land-in">
+    <img class="iniC" src="${DB.set.ch === 'kai' ? 'fotos/inicio.webp' : ''}" alt="" width="237" height="512"${DB.set.ch === 'kai' ? '' : ' hidden'}>
+    <div class="iniT"><h1>${vuelve ? '¿Seguimos <em>entrenando?</em>' : 'Aprendé a pelear <em>desde cero</em>'}</h1>
+    <p>${vuelve ? (s.streak > 1 ? `Llevás ${s.streak} días seguidos.` : s.wk ? `Esta semana entrenaste ${s.wk} ${s.wk === 1 ? 'vez' : 'veces'}.` : 'Retomá con la clase de hoy, son 5 minutos.') : 'Kai te muestra cada golpe, vos lo copiás. En tu casa y a tu ritmo.'}</p>
+    <div class="ctas"><button class="btn big" id="goClase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Empezar</button><a class="btn ghost" href="#tecnicas">Ver los golpes</a></div></div>
+    <div id="hoy">${claseHTML()}</div>
   </div></section>
-  <div class="dtiles">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length, r = SESSIONS.filter(x => x.d === k).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Tutorial nuevo</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas · ${r} ${r === 1 ? 'rutina' : 'rutinas'}</span></div></a>`; }).join('')}
-    <a class="dt mix" href="#armar"><div class="stage mixart"><div class="stripes">${ks.map(k => `<i style="background:${DISC[k].c}"></i>`).join('')}</div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z" fill="currentColor"/></svg></div><div class="ft"><b>Mezcla a tu gusto</b><span>Combina módulos de todas</span></div></a></div>
-  <section class="sec combo"><h2>Combina disciplinas en un solo entrenamiento</h2><p class="lead2">Junta una rutina de Muay Thai, una de funcional y un trote, o cualquier mezcla. El escenario y el coach cambian en cada módulo.</p>
-    <div class="presets">${PRESETS.map(presetCard).join('')}</div>
-    <a class="btn alt" href="#armar" style="margin-top:14px">Armar desde cero</a></section>
+  <section class="sec"><h2>¿Qué querés entrenar?</h2>
+  <div class="dtiles pocas">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Con clase</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas</span></div></a>`; }).join('')}</div>
+  <button class="btn alt masD" id="masD">Ver las ${ks.length} disciplinas</button></section>
+  <section class="sec" id="tutBox"><h2>Clases con Kai</h2><p class="lead2">Te explica cada técnica paso a paso, en menos de un minuto.</p>
+    <div class="clT">${cls.map(c => `<a href="#clase/${c.id}"><img src="videos/${c.id}.jpg" alt="" loading="lazy" width="150" height="267"><b>${c.title}</b></a>`).join('')}</div></section>
+  <section class="land cam"><div class="land-in">${caminoHTML()}</div></section>
   ${DB.plans.length ? `<section class="sec"><h2>Tus entrenamientos</h2><div class="saved">${DB.plans.slice(-3).reverse().map(savedCard).join('')}</div></section>` : ''}
-  <section class="sec"><h2>Cómo funciona</h2><div class="how3">
-    <div><i>1</i><b>Mirá al coach</b><span>Cada técnica en cámara lenta, por fases, con la voz del coach marcando el ritmo.</span></div>
-    <div><i>2</i><b>Imitalo frente a la cámara</b><span>Apoyá el teléfono a 2–3 metros. La app sigue tus articulaciones, sin enviar video a ningún lado.</span></div>
-    <div><i>3</i><b>Suma puntos y corrige</b><span>Perfecto, Bien, OK o Fallo en cada golpe, con la corrección exacta y tu video si querés grabarlo.</span></div></div>
-    <div class="coachsel"><span>Tu coach:</span>${Object.entries(CHARS).map(([k, c]) => `<button data-ch="${k}" aria-pressed="${DB.set.ch === k}"><span class="av">${avatar(k)}</span>${c.n}</button>`).join('')}</div></section>
-  ${DB.hist.length ? `<section class="sec"><h2>Tu semana</h2><div class="kpis"><div><b>${s.wk}</b><span>sesiones en 7 días</span></div><div><b>${s.reps}</b><span>repeticiones puntuadas</span></div><div><b>${s.streak}</b><span>${s.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${s.stars}</b><span>estrellas ganadas</span></div></div></section>` : ''}`;
-  view.querySelectorAll('.coachsel button[data-ch]').forEach(b => b.onclick = () => { DB.set.ch = b.dataset.ch; save(); paintCoachBtn(); route(); });
+  <section class="sec combo"><h2>Entrenamientos listos</h2><p class="lead2">Elegí uno y empezá, o armá el tuyo.</p>
+    <div class="presets">${PRESETS.map(presetCard).join('')}</div>
+    <a class="btn alt" href="#armar" style="margin-top:14px">Armar el mío</a></section>
+  <section class="sec camOn"><div><h2>Que Kai te corrija</h2><p>Apoyá el teléfono a dos o tres metros y entrená frente a la cámara: te dice qué ajustar en cada golpe. El video no sale de tu teléfono.</p><button class="btn" id="goNow">Probar con la cámara</button></div></section>`;
   setTimeout(news, 1200);
-  tutVideos().then(ok => { const box = document.getElementById('tutBox'); if (!box) return; box.querySelectorAll('figure').forEach(f => { f.hidden = !ok.includes(f.dataset.id); }); box.hidden = !ok.length; });
   $('#goNow').onclick = () => playPlan(SAMPLER);
+  $('#goClase').onclick = () => { const c = $('#hoy .clase'); c.querySelector('[data-clase-ir]').click(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  $('#masD').onclick = e => { view.querySelector('.dtiles').classList.remove('pocas'); e.target.hidden = true; };
   view.querySelectorAll('.clase').forEach(claseBoton);
   view.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { location.hash = '#armar/' + b.dataset.preset; });
   bindSaved(view);
@@ -401,7 +399,7 @@ function caminoHTML() {
   const nombre = id => M[id] ? `<a href="#t/${id}">${RING[id]}</a>` : `<span>${RING[id]}</span>`;
   const tramos = CAMINO.map(([n, ids], k) => `<details class="camD"${ids.includes(sig) || (!sig && !k) ? ' open' : ''}><summary class="camN"><b>${k + 1}. ${n}</b><span data-camn="${k}">${ids.filter(i => V[i]).length} de ${ids.length}</span></summary><div class="tutV">${ids.map(id => caminoFig(id, nombre(id), sig)).join('')}</div></details>`).join('');
   const rondas = Object.entries(RONDAS).map(([id, t]) => caminoFig(id, `<span>${t}</span>`)).join('');
-  return `<div class="ringBox"><b class="tutH">Aprendé en el ring</b>${RING.calor && RONDAS.asalto ? claseHTML() : ''}<p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}<p class="camC">Coach 3D: cuerpo de MakeHuman (CC0), cabeza de Quaternius (CC0), animaciones de Mesh2Motion (CC0) y CMU Mocap. Guante: “Boxing Glove” de Incg5764, CC BY 4.0. Manos: Handy.js (MIT). Estadio con piezas de OpenGame (Apache 2.0) y luz de Poly Haven (CC0). Voz: ElevenLabs.</p></div>`;
+  return `<div class="ringBox"><h2>Tu camino, video a video</h2><p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}</div>`;
 }
 // la clase se puede guardar en el teléfono: los videos van a un depósito aparte y se reproducen desde ahí, sin red
 const RINGV = 'v7', RINGMB = {asalto: 8.0, blancos: 7.3, calor: 12.5, check: 6.9, combo: 6.6, combo2: 7.8, combo3: 7.7, contra: 7.4, cross: 7.6, elbow: 7.3, esquiva: 7.4, frontkick: 7.8, gmt: 6.6, highkick: 8.0, hook: 7.3, jab: 7.0, knee: 7.2, lowkick: 8.3, rkick: 8.1, sidekick: 7.8, sparring: 9.2, teep: 7.2, upper: 7.4, serie: 1.8, serie2: 2.1};
@@ -557,7 +555,7 @@ function prog() {
       <div class="row"><span>Voz del coach</span>${opt('voz', true, 'Sí')}${opt('voz', false, 'No')}</div>
       <div class="row"><span>Instalar</span><span style="width:auto;font-weight:400;color:var(--mute)">En iPhone: Compartir y luego "Añadir a pantalla de inicio". En Android: menú del navegador, "Instalar app".</span></div>
       <div class="row"><span>Datos</span><button id="wipe">Borrar mi progreso</button></div>
-    </div></section>`;
+    </div><p class="cred"><a href="creditos.html">Créditos y licencias</a></p></section>`;
   view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; DB.set[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; save(); if (k === 'ch' || k === 'c3d') paintCoachBtn(); prog(); });
   $('#wipe').onclick = e => { if (e.target.dataset.sure) { DB.hist = []; DB.best = {}; DB.mast = {}; DB.vistos = {}; save(); prog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tocá otra vez para confirmar'; e.target.style.borderColor = 'var(--red)'; } };
 }

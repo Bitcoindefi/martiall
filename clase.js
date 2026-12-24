@@ -275,7 +275,7 @@ CLASES.karate = karate(SENT_KARATE);
 
 // ---------- tutoriales en video (con la voz del coach, unidos en el build) ----------
 // solo se muestran las clases ya grabadas con el coach 3D; las demás vuelven al sumarlas a esta lista (y a la de build.mjs)
-export const TUTV = ['patadas', 'golpes'];
+export const TUTV = ['patadas', 'guardias', 'golpes'];
 for (const id in CLASES) if (!TUTV.includes(id)) delete CLASES[id];
 // tutorial del día: rota uno por día (fecha local)
 const dayN = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / 864e5); };

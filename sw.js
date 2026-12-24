@@ -1,5 +1,5 @@
 // Service worker: app offline-first; el detector de postura se guarda tras el primer uso.
-const V = 'martiall-v63';
+const V = 'martiall-v64';
 const SHELL = ['./', './index.html', './app.js', './coach.js', './moves.js', './track.js', './fx.js', './voice.js', './scenes.js', './moves2.js', './duo.js', './social.js', './studio.js', './run.js', './clase.js', './coach3d.js', './arena3d.js', './stage3d.js', './fotos.js', './bolsa3d.js', './impacto3d.js', './config.js', './manifest.webmanifest', './icons/kai.jpg', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'martiall-videos').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
