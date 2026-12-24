@@ -4,6 +4,7 @@ import { sceneBack, SCENE, LOGO } from './scenes.js';
 import { prep, poseAt, joints, figure, svgOf, stageBack, picto, portrait, phaseAt, CHARS, VIEW } from './coach.js';
 import * as TR from './track.js';
 import { renderCoach, guideFrames } from './fx.js';
+import { HOJA, foto, cuadro, pasos } from './fotos.js';
 import * as VO from './voice.js';
 import * as S3 from './stage3d.js';
 import { openStudio, fmtPace } from './studio.js';
@@ -15,13 +16,14 @@ const $ = s => document.querySelector(s);
 const view = $('#view');
 const DEF = { ch: 'kai', stance: 'o', facing: 'user', speed: 1, snd: true, voz: true, c3d: true, gallo: false };
 let DB; try { DB = JSON.parse(localStorage.getItem('rdp') || '{}'); } catch (e) { DB = {}; }
-DB.set = { ...DEF, ...(DB.set || {}) }; DB.runs = DB.runs || []; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
+DB.set = { ...DEF, ...(DB.set || {}) }; if (!DB.v3) { DB.v3 = 1; DB.set.ch = 'kai'; }   // con la llegada del coach 3D todos arrancan con él
+DB.runs = DB.runs || []; DB.hist = DB.hist || []; DB.best = DB.best || {}; DB.mast = DB.mast || {};
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return '1'; } }, lsSet = k => { try { localStorage.setItem(k, '1'); } catch (e) {} };
 const save = () => { try { localStorage.setItem('rdp', JSON.stringify(DB)); } catch (e) {} };
 const night = () => matchMedia('(prefers-color-scheme: dark)').matches;
 const lvDots = n => `<span class="lv" aria-label="Nivel ${n} de 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 const starStr = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
-const PC = {}; const pic = id => { const k = id + DB.set.ch + VIEW.yaw; return PC[k] || (PC[k] = picto(M[id], DB.set.ch)); };
+const PC = {}; const pic = id => { if (DB.set.ch === 'kai' && HOJA[id]) return foto(id); const k = id + DB.set.ch + VIEW.yaw; return PC[k] || (PC[k] = picto(M[id], DB.set.ch)); };
 const OUTFIT = { wr: { singlet: '#c8211b', shoeCol: '#1d1b20' }, gr: { singlet: '#1f4fbf', shoeCol: '#1d1b20' }, sb: { giTop: true, giCol: '#c8211b', bot: '#c8211b', shoeCol: '#c8211b' }, kf: { gi: true, giCol: '#1f1c24', shoeCol: '#1f1c24' }, yo: { singlet: '#2a9d8f' } };
 const coachOpts = (m, disc) => { const d = disc || (m ? m.d[0] : ''); return { gloves: d === 'mt' || d === 'kb' || d === 'mm' || d === 'bx', mongkol: d === 'mt' && DB.set.ch === 'kai', shoes: d === 'ru', gi: d === 'ka' || d === 'ju' || d === 'bj', tac: d === 'km' || d === 'sy', ...(OUTFIT[d] || {}) }; };
 
@@ -45,12 +47,13 @@ function initStage(el, disc = 'mt') {
 }
 const SPLIT = [32, 74];
 const splitHTML = id => `<div class="split"${id ? ` id="${id}"` : ''}><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">Diagonal</span></div><div class="pane"><svg viewBox="-105 -40 210 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg><span class="vlab">De frente</span></div></div>`;
-// El coach 3D reemplaza al dibujado en el tutorial y en el juego cuando la técnica y el teléfono lo permiten
+// El coach 3D se mueve en vivo en el tutorial y en el juego; si el teléfono no puede, o mientras carga, se ven sus fotos
 const want3d = (m, d) => (S3.setMask(DB.set.gallo), DB.set.c3d && DB.set.ch === 'kai' && S3.supports(m, d) && S3.status() !== 'no');
 function drawCoach(g, m, t, extra) {
   if (g._twin) { const el = g.closest('.split'), d = g.dataset.disc;
     if (el && want3d(m, d)) { if (S3.status() === 'espera') S3.load(); if (S3.draw(el, m, t, d, { yaws: SPLIT, south: DB.set.stance === 's', bag: !!el.closest('#ts') })) return; } else if (el && el.classList.contains('is3d')) S3.unmount(); }
   for (const x of g._twin ? [g, g._twin] : [g]) {
+    if (DB.set.ch === 'kai' && cuadro(x, m.id, t, +(x.dataset.yaw || 32), DB.set.stance === 's')) continue; x._fk = '';
     const s = renderCoach(x, m, t, DB.set.ch, coachOpts(m, g.dataset.disc), x.dataset.yaw ? { ...(extra || {}), yaw: +x.dataset.yaw } : extra);
     x.innerHTML = DB.set.stance === 's' ? `<g transform="scale(-1 1)">${s}</g>` : s;
   }
@@ -76,9 +79,9 @@ function animate(fn) { stopAnim(); let last = performance.now(); const loop = no
 function stopAnim() { if (anim) cancelAnimationFrame(anim); anim = null; }
 
 // ---------- cabecera ----------
-const avatar = ch => ch === 'kai' && DB.set.c3d && S3.webgl2() ? '<img src="icons/kai.jpg" alt="" width="40" height="40">' : portrait(ch);
+const avatar = ch => ch === 'kai' ? '<img src="icons/kai.jpg" alt="" width="40" height="40">' : portrait(ch);
 function paintCoachBtn() { $('#coachAv').innerHTML = avatar(DB.set.ch); $('#coachName').textContent = CHARS[DB.set.ch].n; }
-$('#coachBtn').onclick = () => { DB.set.ch = DB.set.ch === 'kai' ? 'nia' : 'kai'; save(); paintCoachBtn(); route(); };
+$('#coachBtn').onclick = () => { location.hash = '#progreso'; };   // el coach se elige en los ajustes: un toque sin querer ya no lo cambia
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#install').hidden = false; });
 $('#install').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; $('#install').hidden = true; };
@@ -190,7 +193,7 @@ function home() {
     <span class="kick">${ks.length} disciplinas · coach animado · puntos con cámara</span>
     <h1>Aprende a pelear y a entrenar <em>jugando</em></h1>
     <p><span class="long">Muay Thai, kickboxing, karate, judo, Krav Maga, Systema, calistenia, funcional y carrera. </span>El coach te muestra cada técnica, tú la imitas frente a la cámara y sumas puntos con correcciones al instante.</p>
-    ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).filter(c => c.id !== 'rkick').map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Armá tu entrenamiento</a></div>
+    ${(() => { const d = CLASES[tutOfDay()]; return `<a class="tdia" href="#clase/${d.id}"><img src="videos/${d.id}.jpg" alt="" loading="lazy"><div><small>Tutorial del día</small><b>${d.title}</b><span>${d.sub}. Te lo explica el coach con su voz.</span></div></a>`; })()}<div class="clList clHome">${Object.values(CLASES).map(c => `<a class="chip" href="#clase/${c.id}">${c.title}</a>`).join('')}</div><div id="tutBox" hidden><b class="tutH">Tutoriales en video, con la voz del coach</b><div class="tutV">${TUTV.map(id => `<figure data-id="${id}" hidden><video controls playsinline preload="none" poster="videos/${id}.jpg" src="videos/${id}.mp4"></video><figcaption><a href="#clase/${id}">${CLASES[id].title}</a></figcaption></figure>`).join('')}</div></div><div class="ctas"><button class="btn big" id="goNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Comenzar ahora</button><a class="btn ghost" href="#armar">Armá tu entrenamiento</a></div>
     <p class="note">Comenzar ahora: prueba de unos ${fmtDur(planSecs(SAMPLER))} con una técnica de 7 disciplinas seguidas.</p>
     ${caminoHTML()}
     <h2>¿Qué querés entrenar?</h2>
@@ -364,8 +367,8 @@ function techs(f) {
 // ---------- tutorial ----------
 let metroT = null;
 function stopMetro() { clearInterval(metroT); metroT = null; }
-const claseLink = id => { const c = Object.values(CLASES).find(x => x.tech === id || x.practice.some(p => p[0] === id)); return c ? `<a class="clPromo" href="#clase/${c.id}"><b>Clase con el coach</b><span>${c.title}: te la explica con su voz, paso a paso. Y la grabás como reel.</span></a>` : ''; };
-// La guía paso a paso pasa a fotos del coach 3D cuando se llega a ella; si no se puede, quedan los dibujos
+const claseLink = id => { const c = Object.values(CLASES).find(x => x.tech === id || x.practice.some(p => p[0] === id)); return c ? `<a class="clPromo" href="#clase/${c.id}"><b>Clase con el coach</b><span>${c.title}: te la explica con su voz, paso a paso.</span></a>` : ''; };
+// La guía paso a paso suma el estadio y la flecha del recorrido cuando se llega a ella; si no se puede, quedan las fotos
 function guide3d(m, d) {
   const box = view.querySelector('.guide'); if (!box || !want3d(m, d) || !('IntersectionObserver' in window)) return;
   const P = prep(m), times = m.f.map((f, i) => [f.n, i]).filter(x => x[0]).map(x => Math.min(P.times[x[1]], P.T - 0.04));
@@ -398,7 +401,7 @@ function caminoHTML() {
   const nombre = id => M[id] ? `<a href="#t/${id}">${RING[id]}</a>` : `<span>${RING[id]}</span>`;
   const tramos = CAMINO.map(([n, ids], k) => `<details class="camD"${ids.includes(sig) || (!sig && !k) ? ' open' : ''}><summary class="camN"><b>${k + 1}. ${n}</b><span data-camn="${k}">${ids.filter(i => V[i]).length} de ${ids.length}</span></summary><div class="tutV">${ids.map(id => caminoFig(id, nombre(id), sig)).join('')}</div></details>`).join('');
   const rondas = Object.entries(RONDAS).map(([id, t]) => caminoFig(id, `<span>${t}</span>`)).join('');
-  return `<div class="ringBox"><b class="tutH">Aprendé en el ring</b>${RING.calor && RONDAS.asalto ? claseHTML() : ''}<p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}</div>`;
+  return `<div class="ringBox"><b class="tutH">Aprendé en el ring</b>${RING.calor && RONDAS.asalto ? claseHTML() : ''}<p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}<p class="camC">Coach 3D: cuerpo de MakeHuman (CC0), cabeza de Quaternius (CC0), animaciones de Mesh2Motion (CC0) y CMU Mocap. Guante: “Boxing Glove” de Incg5764, CC BY 4.0. Manos: Handy.js (MIT). Estadio con piezas de OpenGame (Apache 2.0) y luz de Poly Haven (CC0). Voz: ElevenLabs.</p></div>`;
 }
 // la clase se puede guardar en el teléfono: los videos van a un depósito aparte y se reproducen desde ahí, sin red
 const RINGV = 'v7', RINGMB = {asalto: 8.0, blancos: 7.3, calor: 12.5, check: 6.9, combo: 6.6, combo2: 7.8, combo3: 7.7, contra: 7.4, cross: 7.6, elbow: 7.3, esquiva: 7.4, frontkick: 7.8, gmt: 6.6, highkick: 8.0, hook: 7.3, jab: 7.0, knee: 7.2, lowkick: 8.3, rkick: 8.1, sidekick: 7.8, sparring: 9.2, teep: 7.2, upper: 7.4, serie: 1.8, serie2: 2.1};
@@ -490,8 +493,8 @@ function tut(id) {
   <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>${RING[id] ? `<div class="tutV one"><figure><b class="tutH">Miralo en el ring</b>${ringVid(id)}</figure></div>` : ''}
     ${claseLink(m.id)}<p class="vhint">Tocá <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
     <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>${m.src ? `<p class="vhint">Fuentes consultadas: ${m.src}.</p>` : ''}
-    <h3>Guía paso a paso</h3><p id="guideTx" style="font-size:14px;color:var(--mute);margin:-4px 0 10px">Cada cuadro es una fase. En transparencia, la posición anterior; la flecha roja marca el recorrido principal${m.uke ? ' y la azul, el del compañero' : ''}.</p>
-    <div class="guide">${guideFrames(m, DB.set.ch, coachOpts(m, d)).map(g => `<figure><span class="gn">${g.k}</span><svg viewBox="${g.vb}" aria-hidden="true">${g.svg}</svg><figcaption>${g.n}</figcaption></figure>`).join('')}</div>
+    <h3>Guía paso a paso</h3><p id="guideTx" style="font-size:14px;color:var(--mute);margin:-4px 0 10px">${DB.set.ch === 'kai' ? 'Cada cuadro es una fase de la técnica.' : `Cada cuadro es una fase. En transparencia, la posición anterior; la flecha roja marca el recorrido principal${m.uke ? ' y la azul, el del compañero' : ''}.`}</p>
+    <div class="guide">${DB.set.ch === 'kai' && HOJA[id] ? pasos(id, phases.map(x => Math.min(P.times[x[1]], P.T - 0.04)), DB.set.stance === 's').map((x, k) => `<figure><span class="gn">${k + 1}</span>${x}<figcaption>${phases[k][0]}</figcaption></figure>`).join('') : guideFrames(m, DB.set.ch, coachOpts(m, d)).map(g => `<figure><span class="gn">${g.k}</span><svg viewBox="${g.vb}" aria-hidden="true">${g.svg}</svg><figcaption>${g.n}</figcaption></figure>`).join('')}</div>
     ${m.nocam ? `<div class="metro"><b>Metrónomo de cadencia</b><label for="spm">Pasos por minuto: <span class="num" id="spmV"></span></label><input type="range" id="spm" min="${id === 'walk' ? 100 : 150}" max="${id === 'walk' ? 140 : 190}" step="2" value="${id === 'walk' ? 120 : 170}"><button class="chip" id="spmGo" aria-pressed="false">Sonar pasos</button><span style="font-size:14px;color:var(--mute)">El coach se mueve a la misma cadencia. Practicá en una caminadora o en un tramo plano.</span></div>`
       : `<h3>Lo que mide la cámara</h3><ul class="cam">${crit.map(x => `<li><i></i>${x}</li>`).join('')}</ul><p style="font-size:14px;color:var(--mute)">Se compara el ángulo de tus articulaciones con el del coach en el momento del impacto. Guardia ${DB.set.stance === 's' ? 'zurda' : 'diestra'}: la cambiás en Progreso.</p>
     <div class="sticky-cta"><button class="btn" id="tGo">Practicar: ${m.hold ? 3 : 8} repeticiones</button></div>`}
@@ -740,4 +743,11 @@ async function finish() {
 }
 
 $('.brand svg').outerHTML = LOGO; paintCoachBtn(); paintBadge(); VO.init().then(() => { if (location.hash.startsWith('#t/')) route(); }); route();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // al volver a la app se busca si hay versión nueva; si la hay, se recarga sola, salvo en pleno entrenamiento o con un video en marcha
+  const habia = !!navigator.serviceWorker.controller; let nueva = false;
+  const quieto = () => $('#play').hidden && ![...document.querySelectorAll('video')].some(v => !v.paused);
+  const cambia = () => { if (nueva && quieto()) { nueva = false; location.reload(); } };
+  navigator.serviceWorker.register('./sw.js').then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) { r.update().catch(() => {}); cambia(); } }); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia) { nueva = true; cambia(); } });
+}

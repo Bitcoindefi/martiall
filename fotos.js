@@ -1,0 +1,14 @@
+// Fotos del coach 3D en cada técnica: se usan en las listas, mientras carga el 3D y en los teléfonos que no pueden con él.
+// fotos/<id>.webp: la fase principal; fotos/<id>-a.webp y -b.webp: el movimiento entero en cuadros (en diagonal y de frente).
+export const HOJA = {"arbol":[24,5.5],"backtrip":[24,4.2],"bodylock":[24,4.15],"bridge":[18,1.4],"burpee":[24,2.4],"buttkicks":[10,0.76],"check":[12,0.95],"climber":[14,1.1],"cobra":[24,5.1],"cross":[11,0.83],"dengtui":[15,1.17],"doubleleg":[24,4.25],"elbow":[11,0.83],"frontkick":[12,0.9],"gbx":[24,8],"gmm":[24,8],"gmt":[24,8],"gongbu":[18,1.4],"grulla":[24,3.4],"guerrero":[24,7.3],"gyaku":[12,0.94],"highkick":[13,0.96],"highknees":[10,0.76],"hinge":[24,2],"hook":[11,0.83],"hop":[24,2.07],"jab":[10,0.77],"jumpsquat":[18,1.4],"kmgroin":[11,0.8],"kmpalm":[10,0.78],"knee":[13,0.97],"ladder":[5,0.3],"linwan":[4,0.28],"lowkick":[11,0.86],"lunge":[24,2.1],"mabu":[16,1.28],"maegeri":[12,0.93],"nino":[24,6.2],"osoto":[24,5],"perro":[24,5.6],"plank":[24,6],"podsechka":[24,4.02],"pummel":[13,1],"pushup":[24,2.05],"rkick":[12,0.9],"roll":[21,1.7],"run":[9,0.68],"saludo":[24,15.2],"shrimp":[20,1.55],"sidekick":[12,0.94],"singleleg":[24,4.35],"sprawl":[24,2.12],"squat":[24,2.1],"stepdrag":[14,1.1],"sybreathpu":[24,4.8],"sybreathsq":[24,4.8],"syrelax":[16,1.25],"techstand":[24,2.95],"teep":[12,0.9],"ukemi":[24,3.3],"upper":[13,0.97],"walk":[14,1.12],"zurda":[24,8]};   // [cuadros, duración en segundos]
+const W = 280, H = 333, COL = 6, VB = [-105, -40, 210, 250];
+export const foto = id => `<img class="foto" src="fotos/${id}.webp" alt="" loading="lazy" decoding="async">`;
+const celda = (n, i) => `${i % COL * W} ${(i / COL | 0) * H} ${W} ${H}`, cual = (id, t) => { const [n, T] = HOJA[id]; return Math.max(0, Math.min(n - 1, Math.round(t / T * (n - 1)))); };
+const hoja = (id, v) => { const n = HOJA[id][0], a = W * COL, b = H * Math.ceil(n / COL); return `<image href="fotos/${id}-${v}.webp" width="${a}" height="${b}" preserveAspectRatio="none"/>`; };
+// dibuja la técnica en un grupo del escenario; solo cambia el recorte, así la imagen no parpadea
+export function cuadro(g, id, t, yaw, south) {
+  if (!HOJA[id]) return false; const v = yaw > 52 ? 'b' : 'a', k = id + v + (south ? 's' : ''), i = cual(id, t);
+  if (g._fk !== k || !g._fs || !g._fs.isConnected) { g._fk = k; g._fi = -1; g.innerHTML = `<g${south ? ' transform="scale(-1 1)"' : ''}><svg x="${VB[0]}" y="${VB[1]}" width="${VB[2]}" height="${VB[3]}" viewBox="${celda(0, i)}">${hoja(id, v)}</svg></g>`; g._fs = g.querySelector('svg'); }
+  if (g._fi !== i) { g._fi = i; g._fs.setAttribute('viewBox', celda(0, i)); } return true; }
+// cuadros de la guía paso a paso
+export const pasos = (id, times, south) => times.map(t => `<svg viewBox="-125 -40 250 197" aria-hidden="true"><g${south ? ' transform="scale(-1 1)"' : ''}><svg x="-82" y="-40" width="164" height="195" viewBox="${celda(0, cual(id, t))}">${hoja(id, 'a')}</svg></g></svg>`);
