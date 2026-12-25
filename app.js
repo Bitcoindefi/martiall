@@ -406,7 +406,7 @@ function caminoHTML() {
   return `<div class="ringBox"><h2>Tu camino, video a video</h2><p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}</div>`;
 }
 // la clase se puede guardar en el teléfono: los videos van a un depósito aparte y se reproducen desde ahí, sin red
-const RINGV = 'v8', RINGMB = {asalto: 8.0, blancos: 7.3, calor: 12.5, check: 7.0, combo: 6.6, combo2: 7.8, combo3: 7.7, contra: 7.4, cross: 7.6, elbow: 7.3, esquiva: 7.4, frontkick: 7.8, gmt: 6.6, highkick: 8.0, hook: 7.3, jab: 7.0, knee: 7.3, lowkick: 8.3, rkick: 7.9, sidekick: 7.8, sparring: 9.2, teep: 7.2, upper: 7.4, serie: 1.8, serie2: 2.1};
+const RINGV = 'v9', RINGMB = {asalto: 7.9, blancos: 7.6, calor: 12.0, check: 7.0, combo: 6.5, combo2: 7.5, combo3: 7.4, contra: 7.2, cross: 7.2, elbow: 7.0, esquiva: 7.2, frontkick: 7.4, gmt: 6.4, highkick: 7.7, hook: 7.3, jab: 6.6, knee: 7.7, lowkick: 7.9, rkick: 7.9, sidekick: 7.5, sparring: 9.6, teep: 6.8, upper: 7.0, serie: 1.8, serie2: 2.0};
 const CAJON = 'martiall-videos', LOCAL = {};
 const ringSrc = id => LOCAL[id] || `ring/${id}.mp4`, ringKey = id => `ring/${id}.mp4?${RINGV}`;
 const claseMB = ids => Math.round(ids.reduce((a, i) => a + (RINGMB[i] || 7), 0));
