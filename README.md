@@ -76,3 +76,15 @@ Los MP3 del coach no están en el repositorio. Al publicar, `build.mjs` los desc
 - Backend: Supabase (Auth, Postgres con RLS y un bucket privado `videos`; máx. 50 MB y 3 min por video).
 - El build escribe `config.js` con la URL y la clave pública de Supabase y aplica `supabase/schema.sql` (idempotente) si encuentra `POSTGRES_URL_NON_POOLING`.
 - Configuración única en Supabase → Authentication → URL Configuration: Site URL `https://martiall.vercel.app` y Redirect URL `https://martiall.vercel.app/**`. Para Google: Authentication → Providers → Google, con un cliente OAuth de Google Cloud.
+
+## Reels para redes
+
+`reels/` graba videos verticales (1080 x 1920) con el coach 3D tirando combos al ritmo de la música. No se publica con la app.
+
+```
+node reels/grabar.mjs combos
+```
+
+deja el video en `reels/salida/combos.mp4`. Necesita Playwright con Chromium y ffmpeg. Cada reel es un guion en `reels/guiones/`: los combos, los textos, las cámaras y la canción, todo medido en pulsos de la música. Para uno nuevo se copia `combos.js` y se cambia. `reels/reel.html?guion=combos` lo muestra en el navegador con la música. Como usa el coach y el estadio de la app, si cambia el estilo alcanza con grabarlo de nuevo.
+
+La música de `reels/musica/combos-140.mp3` se generó con ElevenLabs (Music v2.5, instrumental, 140 pulsos por minuto). Los golpes son los de `sfx/pelea`. La tipografía es Barlow Condensed (SIL OFL, `reels/fuentes/OFL.txt`).
