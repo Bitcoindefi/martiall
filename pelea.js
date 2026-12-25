@@ -103,6 +103,7 @@ const CSS = `
 .pl .fila{display:flex;gap:8px;flex-wrap:wrap}.pl .fila>*{flex:1 1 40%}
 .pl .est{font-size:14px;color:#ffd23f}.pl .est:empty{display:none}
 .pl .cuenta{font:400 clamp(120px,44vmin,260px)/1 Anton,sans-serif;text-align:center;text-shadow:0 6px 0 #000}
+.pl .cuenta.txt{font-size:clamp(64px,23vmin,150px)}
 .pl .aro{width:150px;height:150px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font:700 16px Barlow,sans-serif;background:conic-gradient(#19d3c5 var(--p,0%),#3a2670 0)}
 .pl .aro span{width:122px;height:122px;border-radius:50%;background:#1a0f33;display:grid;place-items:center;text-align:center;padding:10px}
 .pl .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pl .nums div{border-radius:14px;padding:10px 4px;text-align:center;color:#07040d}
@@ -179,9 +180,17 @@ function audio() {
 
 // Un rival con modelo propio: si 3d/rivales/manifest.json trae { "<rival>": { "dir": "rivales/beto" } } se carga esa carpeta (mismo formato que 3d/coach, con los guantes en la malla).
 // Si no está o falla, pelea el personaje que la app ya tiene, con el pantalón de otro color.
+// Con "escenario": "escenarios/barrio/escenario.glb" el rival pelea en su lugar: piso en y=0, centrado, pared del fondo hacia Z negativo. Si no carga, queda el ring.
+// para apagar el material cómic a mano en un teléfono: localStorage 'mt-comic' = '0'
+const sinComic = () => { try { return localStorage.getItem('mt-comic') === '0'; } catch (e) { return false; } };
+async function lugar(T, S, ruta) {
+  S.lugares = S.lugares || {};
+  if (!S.lugares[ruta]) S.lugares[ruta] = new Promise((ok, ko) => new T.GLTFLoader().load(S.base + ruta, g => ok(g.scene), undefined, ko)).catch(e => { console.warn('escenario:', e && e.message); delete S.lugares[ruta]; return null; });
+  return S.lugares[ruta];
+}
 async function propio(T, S, rival) {
   try { const r = await fetch(S.base + 'rivales/manifest.json'); if (!r.ok) return null; const m = (await r.json())[rival]; if (!m || !m.dir) return null;
-    const { createCoach } = await import('./coach3d.js'), c = await createCoach(T, { base: S.base, dir: m.dir, gear: 'none' }), g = new T.Group(); g.add(c.root); S.sc.add(g); return { g, c, propio: true }; } catch (e) { return null; }
+    const { createCoach } = await import('./coach3d.js'), c = await createCoach(T, { base: S.base, dir: m.dir, gear: 'none' }), g = new T.Group(); g.add(c.root); S.sc.add(g); return { g, c, propio: true, esc: m.escenario || null }; } catch (e) { return null; }
 }
 // ---------- rival 3D: usa el ring y el personaje que la app ya tiene cargados ----------
 async function escena(el, rival) {
@@ -191,6 +200,12 @@ async function escena(el, rival) {
     S3.unmount(); const T = S.T, par = await propio(T, S, rival) || S.par || (S.par = await S3.pareja(T, S.base, S.sc)), c = par.c, A = ASPECTO[rival] || ASPECTO.principiante;
     await c.prepare([...new Set(RIVALES[rival].ataques.map(a => ATAQUE[a[0]].mov)), 'esquiva']);
     const { createImpacto } = await import('./impacto3d.js'), imp = createImpacto(T); S.sc.add(imp.g);
+    // el rival con modelo propio va con el material cómic; si falla o el teléfono no da, queda con el material con que vino
+    let comic = null, traje = null, ritmo = null;
+    // el escenario del rival reemplaza al ring mientras dura la pelea
+    const esc = par.esc ? await lugar(T, S, par.esc) : null, fondo = S.sc.background; let trajeEsc = null;
+    if (esc) { esc.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); S.sc.add(esc); S.arena.root.visible = false; S.sc.background = new T.Color('#ffd23f'); }
+    if (par.propio && sinComic() !== true) try { const K = await import('./comic3d.js'); comic = K.createComic(T); traje = comic.viste(c.root); ritmo = K.cuidaRitmo(traje); if (esc) trajeEsc = comic.viste(esc, { ancho: 0, borde: 0 }); } catch (e) { console.warn('material cómic:', e && e.message); comic = null; }
     const cam = new T.PerspectiveCamera(36, 1, 0.1, 40), EX = new T.Vector3(1, 0, 0), Q = new T.Quaternion(), mira = new T.Vector3(0, A.y, 0), st = c.state;
     const fuera = [S.mir, S.bag && S.bag.g, S.el && S.el.g, S.imp && S.imp.g].filter(Boolean).map(o => [o, o.visible]);
     fuera.forEach(([o]) => { o.visible = false; }); par.g.visible = true; par.g.position.set(0, 0, 0); par.g.scale.setScalar(A.esc); par.g.rotation.set(0, 0, 0); if (!par.propio) { c.setGear('box'); c.setHand('fist'); }   // el modelo propio ya trae los guantes puestos
@@ -216,9 +231,12 @@ async function escena(el, rival) {
         if (dobla > 0.01) gira([['spine_01', 0.2], ['spine_02', 0.22], ['head', -0.12]], dobla);
         cae = cl(cae + (cayendo ? dt / 0.45 : -dt * 3)); const e = cae * cae * (3 - 2 * cae); par.g.rotation.x = -1.48 * e; par.g.rotation.z = 0.1 * cojea; par.g.position.set(0, 0.16 * e - 0.05 * cojea, -0.5 * e - 0.1 * dobla); par.g.updateMatrixWorld(true);
         const d = (w > h ? A.d - 0.3 : A.d) * (1 - 0.07 * cerca); cam.position.set(Math.sin(t * 31) * 0.035 * tiembla, 1.42 + Math.cos(t * 37) * 0.03 * tiembla, d); cam.lookAt(mira); cam.updateMatrixWorld(true);
+        if (comic) { cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); comic.luz(cam, S.R.getPixelRatio()); if (ritmo && ritmo(dt) > 1) { ritmo = null; traje = null; } }
         S.R.setViewport(0, 0, w, h); S.R.setScissor(0, 0, w, h); S.arena.update(cam, c); imp.update(t, cam); S.R.shadowMap.autoUpdate = true; S.R.clear(); S.R.render(S.sc, cam);
       },
-      cierra() { S.sc.remove(imp.g); tela.forEach(([m, col]) => m.color.copy(col)); par.g.visible = false; par.g.rotation.set(0, 0, 0); par.g.position.set(0, 0, 0); par.g.scale.set(1, 1, 1); if (par.propio) S.sc.remove(par.g); else c.setGear('wraps'); fuera.forEach(([o, v]) => { o.visible = v; }); if (S.cv.parentNode === el) S.cv.remove(); S.w = 0; S.pose = null; }
+      get comic() { return !comic || !traje ? 'no' : traje.tinta ? 'completo' : 'sin tinta'; },
+      get lugar() { return !!esc; },
+      cierra() { if (traje) traje.quita(); if (trajeEsc) trajeEsc.quita(); if (esc) { S.sc.remove(esc); S.arena.root.visible = true; S.sc.background = fondo; } S.sc.remove(imp.g); tela.forEach(([m, col]) => m.color.copy(col)); par.g.visible = false; par.g.rotation.set(0, 0, 0); par.g.position.set(0, 0, 0); par.g.scale.set(1, 1, 1); if (par.propio) S.sc.remove(par.g); else c.setGear('wraps'); fuera.forEach(([o, v]) => { o.visible = v; }); if (S.cv.parentNode === el) S.cv.remove(); S.w = 0; S.pose = null; }
     };
   } catch (e) { console.warn('pelea 3D:', e && e.message); return null; }
 }
@@ -372,7 +390,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
       $('#plPipT').textContent = !g || !g.ok ? 'No te veo' : g.esquiva ? 'Esquivando' : g.cubre ? 'Cubierto' : g.guardia ? 'En guardia' : 'Guardia baja';
     }
     if (modo === 'calibra' && g) { const entero = !RV.cuerpo || TR.bodyVisible(l) > 0.6; $('#plAro').style.setProperty('--p', Math.round(g.listo * 100) + '%'); $('#plAroT').textContent = !g.ok ? 'No te veo de la cadera para arriba' : !entero ? 'Alejate: necesito verte los pies' : g.guardia ? 'Quieto…' : 'Subí los puños a la cara'; if (G.base && entero) cuentaAtras(); }
-    else if (modo === 'cuenta' && !pausa) { const a = Math.ceil(cuenta - 0.3); cuenta -= dt; const b = Math.ceil(cuenta - 0.3); if (b !== a && b > 0) A.tic(); $('#plN').textContent = b > 0 ? b : '¡Pelea!'; if (cuenta <= 0) { modo = 'pelea'; oculta(); A.campana(1); A.ambiente(true); anuncia('ROUND 1'); } }
+    else if (modo === 'cuenta' && !pausa) { const a = Math.ceil(cuenta - 0.3); cuenta -= dt; const b = Math.ceil(cuenta - 0.3); if (b !== a && b > 0) A.tic(); $('#plN').textContent = b > 0 ? b : '¡Pelea!'; $('#plN').classList.toggle('txt', b <= 0); if (cuenta <= 0) { modo = 'pelea'; oculta(); A.campana(1); A.ambiente(true); anuncia('ROUND 1'); } }
     else if ((modo === 'pelea' || modo === 'descanso') && !pausa) {
       // si la cámara te pierde, la pelea espera: nadie recibe un golpe por salirse del cuadro
       if (cam && modo === 'pelea') { sinVerte = g && g.ok ? 0 : sinVerte + dt; if (sinVerte > 1.2) { cartel('info', 'No te veo', 'Volvé al cuadro: la pelea espera'); R && R.dibuja(dt); return; } if (sign.classList.contains('info')) sign.hidden = true; }
@@ -401,7 +419,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   const vis = () => { if (document.hidden) pausar(true); };
   addEventListener('keydown', kd); document.addEventListener('visibilitychange', vis);
   $('#plPausa').onclick = () => pausar(!pausa); $('#plSalir').onclick = cierra;
-  puerta(); raf = requestAnimationFrame(cuadro); abierta = () => ({ modo, pausa, rival, cam, E: P && P.E, sonidos: A.listos, usos: A.usos, r3d: !!R });
+  puerta(); raf = requestAnimationFrame(cuadro); abierta = () => ({ modo, pausa, rival, cam, E: P && P.E, sonidos: A.listos, usos: A.usos, r3d: !!R, comic: R ? R.comic : 'no', lugar: !!(R && R.lugar) });
   return { cierra, arranca: () => { A.despierta(); arranca(); }, get estado() { return abierta ? abierta() : { modo: 'cerrada' }; } };
 }
 
