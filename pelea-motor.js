@@ -16,7 +16,7 @@ export const ATAQUE = {
   upper: { n: 'uppercut', rec: 0.38, mov: 'upper', mano: 'r' }, elbow: { n: 'codazo', rec: 0.35, mov: 'codo', mano: 'r' },
   rkick: { n: 'patada', rec: 0.45, mov: 'round', mano: 'foot_r' }, lowkick: { n: 'patada baja', rec: 0.45, mov: 'baja', mano: 'foot_r' }, knee: { n: 'rodillazo', rec: 0.45, mov: 'rodilla', mano: 'foot_r' }
 };
-export const DEFENSA = { cubre: { n: 'Bloqueo', orden: 'CUBRITE', como: 'Los dos guantes a la cara', foto: 'gbx' }, esquiva: { n: 'Esquiva', orden: 'ESQUIVÁ', como: 'Tronco a un costado, o agachate', foto: 'roll' }, check: { n: 'Bloqueo de patada', orden: 'LEVANTÁ LA RODILLA', como: 'Rodilla adelantada arriba: frená la patada', foto: 'check' } };
+export const DEFENSA = { cubre: { n: 'Bloqueo', orden: 'CUBRITE', como: 'Los dos guantes a la cara', foto: 'gbx' }, esquiva: { n: 'Esquiva', orden: 'ESQUIVÁ', como: 'Tronco a un costado, o agachate', foto: 'roll' }, check: { n: 'Bloqueo de patada', orden: 'RODILLA ARRIBA', como: 'Rodilla adelantada arriba: frená la patada', foto: 'check' } };
 // Los tres rivales. beat: segundos entre marcas. aviso: cuánto antes avisa su ataque. dano: lo que te saca un golpe sin defender.
 // frases: cuántas combinaciones seguidas te deja tirar antes de atacar. doble: qué tan seguido ataca dos veces. cuerpo: si la cámara te tiene que ver las piernas.
 export const RIVALES = {
