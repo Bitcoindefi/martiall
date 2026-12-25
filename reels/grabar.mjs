@@ -1,6 +1,6 @@
 // Graba un reel: node reels/grabar.mjs <guion>   (deja el video en reels/salida/<guion>.mp4)
 // Abre reels/reel.html en Chromium (Playwright), saca los cuadros uno por uno y los une con ffmpeg a la música y a los golpes de sfx/pelea.
-// Necesita Playwright con Chromium y ffmpeg en la máquina. No se publica con la app.
+// Necesita Playwright con Chromium en la máquina y `npm install` (trae ffmpeg, el mismo del build). No se publica con la app.
 import { createServer } from 'node:http';
 import { readFile, mkdir, mkdtemp, writeFile, rm, readdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { cpus, tmpdir } from 'node:os';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+const FFMPEG = (await import('ffmpeg-static')).default;   // ruta fija al ffmpeg del proyecto: no se busca en el PATH
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // el guion sale de la lista de reels/guiones: lo que se escribe en la consola no llega a ninguna ruta ni a ffmpeg
 const GUIONES = (await readdir(join(RAIZ, 'reels', 'guiones'))).filter(f => /^[a-z0-9-]+\.js$/.test(f)).map(f => f.slice(0, -3)), guion = GUIONES.find(g => g === (process.argv[2] || 'combos'));
@@ -42,6 +43,6 @@ info.voz.forEach(v => suena(join(RAIZ, 'reels', 'voz', guion, `${v.f}.mp3`), v.t
 if (voces.length) { F.push(`${voces.join('')}amix=inputs=${voces.length}:normalize=0:duration=longest,asplit[v][vk]`, '[m0][vk]sidechaincompress=threshold=0.05:ratio=3.5:attack=12:release=260[m]'); mez.push('[v]'); } else F.push('[m0]anull[m]');
 F.push(`${mez.join('')}amix=inputs=${mez.length}:normalize=0:duration=first,volume=1.3,alimiter=limit=0.95,aresample=48000,aformat=channel_layouts=stereo[a]`);
 await mkdir(dirname(salida), { recursive: true });
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(info.fps), '-i', join(tmp, 'c%05d.jpg'), ...ins, '-filter_complex', F.join(';'), '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-t', String(info.dur), '-movflags', '+faststart', salida], { stdio: 'inherit' });
+execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-framerate', String(info.fps), '-i', join(tmp, 'c%05d.jpg'), ...ins, '-filter_complex', F.join(';'), '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-t', String(info.dur), '-movflags', '+faststart', salida], { stdio: 'inherit' });
 await rm(tmp, { recursive: true, force: true });
 console.log('listo:', salida);
