@@ -32,7 +32,10 @@ const seg = b => Math.round(b * PB * FPS) / FPS;   // el golpe cae justo en un c
 const golpes = [], acc = [];
 const pase = (modo, lv, desde, paso, combo) => combo.forEach((m, i) => golpes.push({ t: seg(desde + i * paso), b: desde + i * paso, m, modo, i, n: combo.length, lv }));
 guion.gancho.golpes.forEach(([b, m], i) => golpes.push({ t: seg(b), b, m, modo: 'gancho', i, n: guion.gancho.golpes.length }));
-for (const lv of guion.niveles) { if (lv.lento != null) pase('lento', lv, lv.lento, 2, lv.combo); if (lv.rapido != null) pase('rapido', lv, lv.rapido, 1, lv.combo); }
+for (const lv of guion.niveles) {
+  if (lv.lento != null) pase('lento', lv, lv.lento, 2, lv.combo);
+  if (lv.rapido != null) pase('rapido', lv, lv.rapido, 1, lv.combo);
+}
 golpes.sort((a, b) => a.t - b.t);
 golpes.forEach((h, k) => { const [, imp, hueso] = TEC[h.m], v = VEL[h.modo], sig = golpes[k + 1], ultimo = !sig || sig.modo !== h.modo || sig.lv !== h.lv;
   acc.push({ t: Math.max(0, h.t - imp / v), f() { coach.setSpeed(v); coach.play(h.m); } });
@@ -42,18 +45,26 @@ golpes.forEach((h, k) => { const [, imp, hueso] = TEC[h.m], v = VEL[h.modo], sig
 acc.sort((a, b) => a.t - b.t);
 
 let tSim = 0, ia = 0;
-function avanza(hasta) { const dt = 1 / (FPS * SUB); while (tSim < hasta - 1e-6) { while (ia < acc.length && acc[ia].t <= tSim + 1e-6) acc[ia++].f(); const d = Math.min(dt, hasta - tSim); coach.update(d); tSim += d; } let n = 0; while (ia < acc.length && acc[ia].t <= tSim + 1e-6) { acc[ia++].f(); n++; } if (n) coach.update(0); }   // un golpe que arranca justo en el cuadro se posa antes de dibujarlo
+const toca = () => { let n = 0; while (ia < acc.length && acc[ia].t <= tSim + 1e-6) { acc[ia++].f(); n++; } return n; };
+function avanza(hasta) {
+  const dt = 1 / (FPS * SUB);
+  while (tSim < hasta - 1e-6) { toca(); const d = Math.min(dt, hasta - tSim); coach.update(d); tSim += d; }
+  if (toca()) coach.update(0);   // un golpe que arranca justo en el cuadro se posa antes de dibujarlo
+}
 
 // ---------- Cámara ----------
 const CAM = guion.camaras, mira = new T.Vector3();
-function camara(b) { let i = 0; while (i < CAM.length - 1 && b >= CAM[i + 1][0]) i++; const c = CAM[i], fin = i < CAM.length - 1 ? CAM[i + 1][0] : guion.largo, k = sale((b - c[0]) / (fin - c[0]) * 0.9), L = j => c[j] + ((c[j + 4] ?? c[j]) - c[j]) * k;
+function camara(b) {
+  let i = 0; while (i < CAM.length - 1 && b >= CAM[i + 1][0]) i++;
+  const c = CAM[i], fin = i < CAM.length - 1 ? CAM[i + 1][0] : guion.largo, k = sale((b - c[0]) / (fin - c[0]) * 0.9), L = j => c[j] + ((c[j + 4] ?? c[j]) - c[j]) * k;
   const az = L(1) * Math.PI / 180, d = L(2); cam.position.set(Math.sin(az) * d, L(3), Math.cos(az) * d); mira.set(0, L(4), 0); cam.lookAt(mira); cam.updateMatrixWorld(true); }
 const v = new T.Vector3(), pantalla = w => { v.copy(w).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
 
 // ---------- Texto ----------
 const F = (px, w = 800, it = true) => `${it ? 'italic ' : ''}${w} ${px}px "Barlow Condensed"`;
 function linea(segs, x, y, px, { a = 1, s = 1, al = 'center', w = 800, it = true, borde = true, max = 960 } = {}) {
-  if (a <= 0) return; if (typeof segs === 'string') segs = [[segs, BLANCO]];
+  if (a <= 0) return;
+  if (typeof segs === 'string') segs = [[segs, BLANCO]];
   g.save(); g.font = F(px, w, it); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.lineJoin = 'round';
   let total = segs.reduce((n, [x]) => n + g.measureText(x).width, 0); if (total > max) { px *= max / total; g.font = F(px, w, it); total = max; }   // lo que no entra se achica
   g.translate(x, y); g.scale(s, s); g.globalAlpha = a;
@@ -69,7 +80,9 @@ const pildora = (x, y, w, h, col) => { g.fillStyle = col; g.beginPath(); g.round
 // palabras que aparecen de a una por pulso
 function porPalabra(lineas, b, b0, y, px, alto) { let n = 0; lineas.forEach((ln, j) => { const vis = ln.filter((_, i) => b >= b0 + n + i); if (vis.length) { const e = (b - (b0 + n + vis.length - 1)) * PB; linea(vis.map(([x, oro], i) => [x + (i < ln.length - 1 ? ' ' : ''), oro ? ORO : BLANCO]), W / 2, y + j * alto, px, vis.length === 1 ? entra(e, 0.3) : {}); } n += ln.length; }); }
 
-function estallido(x, y, e, fuerte) { const k = e / 0.2; if (k >= 1) return; const r = (fuerte ? 150 : 110) * (0.35 + 0.65 * sale(k)), a = 1 - k;
+function estallido(x, y, e, fuerte) {
+  const k = e / 0.2; if (k >= 1) return;
+  const r = (fuerte ? 150 : 110) * (0.35 + 0.65 * sale(k)), a = 1 - k;
   g.save(); g.globalCompositeOperation = 'lighter'; g.translate(x, y);
   const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, `rgba(255,244,214,${0.95 * a})`); q.addColorStop(0.35, `rgba(255,190,80,${0.5 * a})`); q.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
   g.strokeStyle = `rgba(255,236,190,${a})`; g.lineCap = 'round'; for (let i = 0; i < 10; i++) { const an = i * 0.628 + 0.3, r0 = r * (0.55 + 0.5 * k), r1 = r * (1.05 + 0.9 * k) * (i % 2 ? 1 : 0.72); g.lineWidth = 9 * a + 2; g.beginPath(); g.moveTo(Math.cos(an) * r0, Math.sin(an) * r0); g.lineTo(Math.cos(an) * r1, Math.sin(an) * r1); g.stroke(); }
@@ -80,7 +93,9 @@ function dibuja(t) {
   const b = t / PB, G = guion, C = G.cierre; camara(b); arena.clock = 20 + t; arena.update(cam, coach); R.render(S, cam);
   // sacudida y empujón de cámara en cada golpe
   let dx = 0, dy = 0, z = 1.03, luz = 0; const vivos = [];
-  golpes.forEach((h, k) => { const e = t - h.t; if (e < -1e-6 || e > 0.5) return; vivos.push(h); const p = h.modo === 'rapido' ? 1 : 0.75, w = Math.exp(-e / 0.07) * p; dx += Math.cos(k * 2.4) * 13 * w * Math.cos(e * 70); dy += Math.sin(k * 2.4 + 1) * 13 * w * Math.cos(e * 70); z += 0.035 * p * Math.exp(-e / 0.11); luz = Math.max(luz, 0.16 * p * Math.exp(-e / 0.05)); });
+  golpes.forEach((h, k) => {
+    const e = t - h.t; if (e < -1e-6 || e > 0.5) return;
+    vivos.push(h); const p = h.modo === 'rapido' ? 1 : 0.75, w = Math.exp(-e / 0.07) * p; dx += Math.cos(k * 2.4) * 13 * w * Math.cos(e * 70); dy += Math.sin(k * 2.4 + 1) * 13 * w * Math.cos(e * 70); z += 0.035 * p * Math.exp(-e / 0.11); luz = Math.max(luz, 0.16 * p * Math.exp(-e / 0.05)); });
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.save(); g.translate(W / 2 + dx, H / 2 + dy); g.scale(z, z); g.drawImage(gl, -W / 2, -H / 2, W, H); g.restore();
   for (const h of vivos) if (h.w) { const [x, y] = pantalla(h.w); estallido((x - W / 2) * z + W / 2 + dx, (y - H / 2) * z + H / 2 + dy, t - h.t, h.modo !== 'lento'); }
   if (luz > 0.004) { g.fillStyle = `rgba(255,240,215,${luz})`; g.fillRect(0, 0, W, H); }
@@ -115,7 +130,7 @@ function dibuja(t) {
 function puntos(n, k, e) { const d = 58, x0 = W / 2 - (n - 1) * d / 2, y = 1470; for (let i = 0; i < n; i++) { const on = i < k, r = on ? 17 + (i === k - 1 ? 9 * (1 - sale(e / 0.25)) : 0) : 14; g.beginPath(); g.arc(x0 + i * d, y, r, 0, 7); if (on) { g.fillStyle = ORO; g.shadowColor = 'rgba(246,185,59,.8)'; g.shadowBlur = 18; g.fill(); g.shadowBlur = 0; } else { g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.85)'; g.stroke(); } } }
 
 // ---------- Para grabar y para medir ----------
-window.reel = { fps: FPS, cuadros: CUADROS, dur: DUR, musica: guion.musica, id: guion.id, golpes: golpes.map(h => ({ t: h.t, m: h.m, modo: h.modo })),
+window.reel = { fps: FPS, cuadros: CUADROS, dur: DUR, musica: guion.musica, id: guion.id, voz: (guion.voz || []).map(([b, f]) => ({ t: b * PB, f })), golpes: golpes.map(h => ({ t: h.t, m: h.m, modo: h.modo })),
   ir(i) { avanza(i / FPS); }, cuadro(i, q = 0.93) { avanza(i / FPS); dibuja(i / FPS); return out.toDataURL('image/jpeg', q); },
   // dónde está cada mano, pie, codo y rodilla a lo largo de una técnica: de ahí sale la tabla TEC
   medir(m, paso = 0.01) { const o = {}, H = ['hand_l', 'hand_r', 'foot_l', 'foot_r', 'lowerarm_l', 'lowerarm_r', 'calf_l', 'calf_r'], D = coach.MOVES3D[m].dur || coach.clips[coach.MOVES3D[m].clip].duration; for (let t = 0; t <= D; t += paso) { coach.poseAt(m, t); coach.root.updateMatrixWorld(true); const p = coach.wpos(coach.bone('pelvis')); for (const h of H) { const w = coach.wpos(coach.bone(h)), d = Math.hypot(w.x - p.x, w.z - p.z) + (/calf|foot/.test(h) ? w.y : 0); if (!o[h] || d > o[h][0]) o[h] = [+d.toFixed(3), +t.toFixed(2), +w.y.toFixed(2)]; } } coach.poseAt('idle', 0.2); coach.root.updateMatrixWorld(true); const p = coach.wpos(coach.bone('pelvis')); for (const h of H) { const w = coach.wpos(coach.bone(h)); o[h].push(+(Math.hypot(w.x - p.x, w.z - p.z) + (/calf|foot/.test(h) ? w.y : 0)).toFixed(3)); } return { dur: D, o }; },
@@ -123,6 +138,6 @@ window.reel = { fps: FPS, cuadros: CUADROS, dur: DUR, musica: guion.musica, id: 
 if (Q.has('grabar')) window.listo = true;
 else {   // en el navegador: en tiempo real y con la música
   const au = new Audio(guion.musica.archivo), bt = document.getElementById('ver'); bt.hidden = false; dibuja(0); window.listo = true;
-  bt.onclick = () => { if (tSim > 0) { location.reload(); return; } bt.hidden = true; au.currentTime = guion.musica.desde; au.volume = guion.musica.volumen ?? 1; au.play();
+  bt.onclick = () => { if (tSim > 0) { location.reload(); return; } bt.hidden = true; au.currentTime = guion.musica.desde; au.volume = guion.musica.volumen ?? 1; au.play().catch(() => { bt.hidden = false; });
     const paso = () => { const t = au.currentTime - guion.musica.desde; if (t >= DUR) { au.pause(); bt.textContent = 'Ver de nuevo'; bt.hidden = false; return; } avanza(t); dibuja(t); requestAnimationFrame(paso); }; paso(); };
 }

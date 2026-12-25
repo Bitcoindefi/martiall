@@ -3,7 +3,7 @@
 export default {
   id: 'combos',
   // desde: el segundo de la canción que cae en el primer cuadro del video (ahí entra el primer bombo fuerte)
-  musica: { archivo: 'musica/combos-140.mp3', bpm: 140, desde: 1.23, volumen: 0.8 },
+  musica: { archivo: 'musica/combos-140.mp3', bpm: 140, desde: 1.23, volumen: 0.75 },
   largo: 56,
   gancho: { titulo: '3 COMBOS', sub: [[['¿HASTA', 0], ['CUÁL', 0]], [['LLEGÁS?', 1]]], golpes: [[2, 'jab'], [3, 'cross'], [5, 'hook'], [6, 'upper']] },
   // lento: pulso del primer golpe en la pasada lenta (uno cada dos pulsos). rapido: lo mismo a velocidad real (uno por pulso)
@@ -13,6 +13,10 @@ export default {
     { desde: 36, nombre: 'NIVEL 3', tag: '6 SIN FRENAR', combo: ['jab', 'cross', 'upper', 'codo', 'rodilla', 'alta'], rapido: 40 },
   ],
   cierre: { desde: 48, pregunta: [[['¿HASTA', 0], ['CUÁL', 0]], [['LLEGASTE?', 1]]], marca: 51, lema: 'Entrená con tu coach', link: 'martiall.vercel.app' },
+  // voz del coach (ElevenLabs, en voz/combos/): [pulso en que arranca, archivo]. Los golpes de la pasada lenta se cantan justo sobre el golpe
+  voz: [[0.5, 'gancho'], [7, 'nivel-1'], [9.85, 'jab'], [11.85, 'directo'], [13.85, 'gancho-golpe'], [15.6, 'rapido'],
+    [19, 'nivel-2'], [21.85, 'jab'], [23.85, 'directo'], [25.85, 'gancho-golpe'], [27.85, 'patada-baja'], [30, 'ahora-rapido'],
+    [35, 'nivel-3'], [45.9, 'te-salio'], [47.7, 'llegaste'], [50.5, 'cierre']],
   // cámara: [pulso, giro en grados (0 = de frente), distancia, altura de la cámara, altura a la que mira, y lo mismo al final del plano]
   camaras: [
     [0, 28, 2.5, 1.5, 1.28, 14, 2.15, 1.5, 1.3],
