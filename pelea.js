@@ -1,91 +1,132 @@
-// Pelea de boxeo: un rival en el ring y tu cuerpo como control. La cámara lee jab, directo, esquive y cubrirse.
-// Las reglas están en pelea-motor.js y la lectura de la cámara en pelea-gestos.js; acá van la pantalla, el rival 3D y el sonido.
+// Modo Pelea: un rival con barra de vida en el ring y las técnicas que llegan al ritmo, como en un juego de baile.
+// En tu turno hacés la técnica cuando su dibujo entra en el círculo: la nota (Perfecto, Bien, OK o Fallo) es el daño. En el turno del rival, avisa el golpe y te pide una defensa.
+// Las reglas están en pelea-motor.js y la lectura de la esquiva y el bloqueo en pelea-gestos.js; acá van la pantalla, el rival 3D y el sonido.
 import * as TR from './track.js';
-import { crearPelea, NIVEL, ROUNDS, consejo } from './pelea-motor.js';
+import * as VO from './voice.js';
+import { M } from './moves.js';
+import './moves2.js';
+import { crearPelea, RIVALES, ORDEN, ROUNDS, SEG, ATAQUE, DEFENSA, abierto, siguiente, tecnicasDe, aCorregir, consejo } from './pelea-motor.js';
 import { crearGestos } from './pelea-gestos.js';
 import * as FX from './sfx.js';
 
-const KEY = 'mt-pelea', RIVAL = 'Rojo';
-const lee = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+const KEY = 'mt-pelea';
+const lee = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); d.ganados = d.ganados || {}; d.marca = d.marca || {}; return d; } catch (e) { return { ganados: {}, marca: {} }; } };
 const guarda = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} };
-const sonido = () => { try { return JSON.parse(localStorage.getItem('rdp') || '{}').set?.snd !== false; } catch (e) { return true; } };
-const zurdo = () => { try { return JSON.parse(localStorage.getItem('rdp') || '{}').set?.stance === 's'; } catch (e) { return false; } };
+const ajuste = () => { try { return JSON.parse(localStorage.getItem('rdp') || '{}').set || {}; } catch (e) { return {}; } };
+const sonido = () => ajuste().snd !== false, zurdo = () => ajuste().stance === 's', conVoz = () => ajuste().voz !== false;
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const foto = id => `fotos/${id}.webp`;
+// el bloqueo de patada: rodilla arriba, con cualquiera de las dos piernas
+const CHK = M.check.hits[0].c.slice(0, 2).map(c => ({ ...c, p: c.p.map(k => k[0] === 'L' ? 'X' + k[1] : k) }));
+// cómo se ve cada rival: color del pantalón, tamaño y desde dónde se lo mira (al de Muay Thai hay que verle las piernas)
+const ASPECTO = { principiante: { short: [1, 1, 1], esc: 0.95, d: 3.7, y: 0.86 }, boxeador: { short: [0.05, 0.05, 0.07], esc: 1, d: 3.8, y: 0.88 }, muaythai: { short: [0.3, 2.6, 0.2], esc: 1.05, d: 4.5, y: 0.8 } };
+const COLOR = { cubre: '#2f5be0', esquiva: '#f5b82e', check: '#a05cff' }, ALTO = { cara: 24, cuerpo: 36, pierna: 50 };
+const CORTO = { cross: 'Directo', hook: 'Gancho', upper: 'Uppercut', elbow: 'Codo', knee: 'Rodilla', rkick: 'Patada', lowkick: 'Patada baja', teep: 'Teep' }, corto = id => CORTO[id] || M[id].n;
+const NOTA = { p: '¡Perfecto!', b: 'Bien', o: 'OK', f: 'Fallo' };
 
 const CSS = `
-.pl{position:fixed;inset:0;z-index:50;background:#0f0d13;color:#fff;overflow:hidden;font-family:Barlow,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pl{position:fixed;inset:0;z-index:50;background:#0f0d13;color:#fff;overflow:hidden;font-family:Barlow,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;--s:clamp(104px,30vmin,170px)}
 .pl canvas.c3d{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pl .sin3d{position:absolute;inset:0;display:grid;place-items:center;color:#6d6678;font-weight:600;text-align:center;padding:24px}.pl .sin3d[hidden]{display:none}
-.pl .hud{position:absolute;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;background:linear-gradient(#0f0d13e6,#0f0d1300)}
-.pl .who{display:grid;gap:3px;font:700 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase}
-.pl .who.r{text-align:right}
-.pl .bar{height:14px;border-radius:7px;background:#2a2633;overflow:hidden;position:relative}
-.pl .bar i{position:absolute;inset:0;transform-origin:left;background:#35d07f;border-radius:7px}
-.pl .who.r .bar i{transform-origin:right;background:#d9302a}
-.pl .bar.ag{height:7px}.pl .bar.ag i{background:#f5b82e}.pl .bar.ag.bajo i{background:#ff7a3d}
-.pl .who small{font:600 12px/1.2 Barlow,sans-serif;letter-spacing:0;text-transform:none;color:#cfc8d8;min-height:15px}
-.pl .mid{text-align:center;font:400 30px/1 Anton,sans-serif;min-width:64px}
-.pl .mid small{display:block;font:700 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;color:#cfc8d8;margin-bottom:3px}
-.pl .sign{position:absolute;left:50%;top:calc(74px + env(safe-area-inset-top));transform:translateX(-50%);min-width:210px;padding:12px 18px 14px;border-radius:16px;text-align:center;font:400 34px/1 Anton,sans-serif;letter-spacing:.02em;background:#17151c;border:3px solid #fff;box-shadow:0 10px 30px #0009}
+.pl .sin3d{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:6px;color:#a59db0;font-weight:600;text-align:center;padding:24px 24px 30vh}.pl .sin3d[hidden]{display:none}
+.pl .sin3d img{width:min(78vw,52vh);aspect-ratio:1;transform:scaleX(-1);filter:brightness(.8) contrast(1.1) drop-shadow(0 12px 30px #000)}
+.pl .borde{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .15s;box-shadow:inset 0 0 0 10px var(--c,#fff),inset 0 0 90px var(--c,#fff)}.pl .borde.on{opacity:.9}
+.pl .hud{position:absolute;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 12px 26px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;background:linear-gradient(#0f0d13f2 55%,#0f0d1300)}
+.pl .who{display:grid;gap:5px;font:700 18px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;min-width:0}
+.pl .who.r{text-align:right}.pl .who>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .bar{height:24px;border-radius:8px;background:#2a2633;overflow:hidden;position:relative;border:2px solid #fff}
+.pl .bar i{position:absolute;inset:0;transform-origin:left;background:#35d07f;transition:transform .25s ease-out}.pl .bar u{position:absolute;inset:0;transform-origin:left;background:#fff;transition:transform .7s .2s ease-in;text-decoration:none}
+.pl .who.r .bar i,.pl .who.r .bar u{transform-origin:right}.pl .who.r .bar i{background:#ff4d40}
+.pl .who small{font:700 16px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.03em;color:#fff;min-height:18px}.pl .who small b{color:#f5b82e;font-size:22px}.pl .who small em{font-style:normal;color:#35e0a0}
+.pl .mid{text-align:center;font:400 38px/1 Anton,sans-serif;min-width:76px}
+.pl .mid small{display:block;font:700 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;color:#cfc8d8;margin-bottom:3px;text-transform:uppercase}
+.pl .aviso2{position:absolute;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#f5b82e;color:#17151c;font:700 15px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}.pl .aviso2[hidden]{display:none}
+.pl .sign{position:absolute;left:50%;top:calc(126px + env(safe-area-inset-top));transform:translateX(-50%);width:min(92vw,520px);padding:12px 16px 14px;border-radius:18px;text-align:center;font:400 clamp(34px,10.5vmin,64px)/1 Anton,sans-serif;letter-spacing:.02em;background:#17151c;border:4px solid #fff;box-shadow:0 10px 30px #0009}
 .pl .sign[hidden]{display:none}
-.pl .sign small{display:block;font:600 14px/1.2 Barlow,sans-serif;letter-spacing:0;margin-top:4px}
-.pl .sign u{display:block;height:6px;border-radius:3px;background:#0005;margin-top:9px;overflow:hidden;text-decoration:none}.pl .sign u i{display:block;height:100%;background:currentColor;transform-origin:left}
-.pl .sign.esq{background:#f5b82e;color:#17151c;border-color:#17151c}.pl .sign.cub{background:#2f5be0;color:#fff}.pl .sign.pega{background:#1f9d6b;color:#fff}.pl .sign.info{font-size:22px;border-color:#f5b82e}
-.pl .mira{position:absolute;width:74px;height:74px;margin:-37px 0 0 -37px;border-radius:50%;border:5px solid #ff4d40;box-shadow:0 0 22px #ff4d40;pointer-events:none}
-.pl .mira[hidden]{display:none}
-.pl .pop{position:absolute;left:50%;top:40%;transform:translate(-50%,0);font:400 28px/1 Anton,sans-serif;text-shadow:0 2px 0 #000,0 0 14px #000;pointer-events:none;white-space:nowrap;transition:transform .7s ease-out,opacity .7s ease-in}
-.pl .pop.va{transform:translate(-50%,-70px);opacity:0}
-.pl .pop.b{color:#35e0a0}.pl .pop.m{color:#ff6a5c}.pl .pop.n{color:#f5b82e}
+.pl .sign small{display:block;font:700 clamp(17px,4.6vmin,26px)/1.2 "Barlow Condensed",sans-serif;letter-spacing:.03em;margin-top:5px;text-transform:uppercase}
+.pl .sign u{display:block;height:8px;border-radius:4px;background:#0005;margin-top:9px;overflow:hidden;text-decoration:none}.pl .sign u i{display:block;height:100%;background:currentColor;transform-origin:left}
+.pl .sign.esquiva{background:#f5b82e;color:#17151c;border-color:#17151c}.pl .sign.cubre{background:#2f5be0;color:#fff}.pl .sign.check{background:#a05cff;color:#fff}.pl .sign.info{font-size:clamp(24px,7vmin,40px);border-color:#f5b82e}
+.pl .mira{position:absolute;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:6px solid var(--c,#ff4d40);box-shadow:0 0 26px var(--c,#ff4d40);pointer-events:none}.pl .mira[hidden]{display:none}
+.pl .pop{position:absolute;left:50%;top:40%;transform:translate(-50%,0);font:400 clamp(34px,10vmin,60px)/1 Anton,sans-serif;text-shadow:0 3px 0 #000,0 0 16px #000;pointer-events:none;white-space:nowrap;transition:transform .8s ease-out,opacity .8s ease-in;text-align:center}
+.pl .pop small{display:block;font:700 .5em/1.1 "Barlow Condensed",sans-serif;letter-spacing:.03em}
+.pl .pop.va{transform:translate(-50%,-80px);opacity:0}
+.pl .pop.p{color:#35e0ff}.pl .pop.b{color:#f5b82e}.pl .pop.o{color:#ff9a3d}.pl .pop.f{color:#ff6b5f}.pl .pop.ok{color:#35e0a0}.pl .pop.m{color:#ff6a5c}
 .pl .dolor{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,#d9302a00 45%,#d9302acc 100%);opacity:0}
-.pl .pip{position:absolute;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));width:min(30vw,150px);aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:2px solid #ffffff55;background:#000}
+.pl .ko{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:400 clamp(90px,34vmin,220px)/1 Anton,sans-serif;color:#fff;text-shadow:0 6px 0 #d9302a,0 0 40px #000;letter-spacing:.04em}.pl .ko[hidden]{display:none}.pl .ko span{animation:plKo .5s cubic-bezier(.2,2,.4,1) both}
+@keyframes plKo{from{transform:scale(2.6);opacity:0}to{transform:none;opacity:1}}
+.pl .ahora{position:absolute;left:14px;right:14px;bottom:calc(126px + var(--s) + env(safe-area-inset-bottom));pointer-events:none;text-shadow:0 3px 0 #000,0 0 18px #000}
+.pl .ahora small{display:inline-block;font:700 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:8px;background:#1f9d6b;text-shadow:none}.pl .ahora.rv small{background:#d9302a}
+.pl .ahora b{display:block;font:400 clamp(40px,13vmin,84px)/1.02 Anton,sans-serif;letter-spacing:.02em;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .carril{position:absolute;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));height:var(--s);pointer-events:none;overflow:hidden}
+.pl .carril::before{content:"";position:absolute;left:0;right:0;top:22%;bottom:22%;background:linear-gradient(90deg,#0f0d13d9,#0f0d1399 60%,#0f0d1300)}
+.pl .blanco{position:absolute;left:20%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);border-radius:50%;border:6px solid #fff;box-shadow:0 0 0 3px #000a,0 0 26px #fffa,inset 0 0 18px #fff6;box-sizing:border-box}
+.pl .blanco.late{animation:plLate .18s ease-out}@keyframes plLate{from{transform:scale(1.18)}to{transform:none}}
+.pl .marca{position:absolute;left:0;top:50%;width:calc(var(--s)*.88);height:calc(var(--s)*.88);margin:calc(var(--s)*-.44) 0 0 calc(var(--s)*-.44);border-radius:50%;background:#221e2b;border:4px solid #fff;overflow:hidden;will-change:transform;box-sizing:border-box;box-shadow:0 6px 18px #000a}
+.pl .marca img{position:absolute;left:-9%;top:-4%;width:118%;height:118%;object-fit:cover;display:block}
+.pl .marca b{position:absolute;left:0;right:0;bottom:0;padding:3px 0 7px;font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;text-align:center;background:var(--c,#000c)}
+.pl .marca.defensa{border-color:var(--c);border-width:6px;background:color-mix(in srgb,var(--c) 45%,#17151c)}.pl .marca.defensa b{color:#fff}.pl .marca.esquiva b{color:#17151c}
+.pl .marca.ya{transition:transform .4s ease-out,opacity .4s ease-in;opacity:0}
+.pl .marca.ya.p{border-color:#35e0ff;box-shadow:0 0 30px #35e0ff}.pl .marca.ya.b{border-color:#f5b82e;box-shadow:0 0 30px #f5b82e}.pl .marca.ya.o{border-color:#ff9a3d}.pl .marca.ya.f{border-color:#ff6b5f;filter:grayscale(1)}.pl .marca.ya.ok{border-color:#35e0a0;box-shadow:0 0 30px #35e0a0}
+.pl .pip{position:absolute;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:72px;height:96px;border-radius:12px;overflow:hidden;border:2px solid #ffffff55;background:#000}
 .pl .pip canvas{width:100%;height:100%;display:block}.pl .pip[hidden]{display:none}
-.pl .pip b{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font:600 12px/1.2 Barlow,sans-serif;background:#000a;text-align:center}
-.pl .top2{position:absolute;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.pl .pipT{position:absolute;left:92px;right:178px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:44px;display:flex;align-items:center;font:600 14px/1.25 Barlow,sans-serif;color:#d9d3df;text-shadow:0 1px 4px #000}
+.pl .top2{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
 .pl button{font:inherit;color:#fff;background:#26222e;border:1.5px solid #3a3442;border-radius:12px;min-height:48px;padding:8px 14px;font-weight:700;cursor:pointer}
-.pl button:focus-visible{outline:3px solid #f5b82e;outline-offset:2px}
+.pl button:focus-visible{outline:3px solid #f5b82e;outline-offset:2px}.pl button:disabled{opacity:.6}
 .pl .go{background:#d9302a;border-color:#d9302a;font:400 22px/1 Anton,sans-serif;letter-spacing:.02em;min-height:56px;padding:12px 20px}
-.pl .pad{position:absolute;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pl .pad[hidden]{display:none}.pl .pad button{min-height:62px;font-size:18px}.pl .pad button small{display:block;font-weight:500;color:#a59db0;font-size:12px}
-.pl .pad .es{background:#f5b82e;border-color:#f5b82e;color:#17151c}.pl .pad .cu{background:#2f5be0;border-color:#2f5be0}.pl .pad .es small,.pl .pad .cu small{color:inherit;opacity:.8}
 .pl .capa{position:absolute;inset:0;background:#0f0d13f2;display:flex;padding:calc(70px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
-.pl.pre .capa{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:0;background:#0f0d13}.pl.pre .hud,.pl.pre .top2,.pl.pre .pad,.pl.pre .pip,.pl.pre .sin3d{display:none}
+.pl.pre .capa{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:0;background:#0f0d13}.pl.pre .hud,.pl.pre .top2,.pl.pre .pip,.pl.pre .pipT,.pl.pre .sin3d,.pl.pre .carril,.pl.pre .ahora,.pl.pre .aviso2{display:none}
+.pl.fuera .carril,.pl.fuera .ahora{visibility:hidden}
 .pl .capa[hidden]{display:none}.pl .capa.clara{background:#0f0d13b8}
 .pl .caja{width:min(100%,520px);display:grid;gap:12px;margin:auto}
 .pl .cab{display:flex;align-items:center;justify-content:space-between;gap:10px}.pl .cab button{min-height:44px}
 .pl .pie{position:sticky;bottom:0;display:grid;gap:8px;margin:0 -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:#0f0d13;border-top:1px solid #2a2633}
 .pl h2{font:400 clamp(30px,8vw,44px)/1.05 Anton,sans-serif;margin:0}.pl p{margin:0;color:#d9d3df;font-size:16px;line-height:1.45}
 .pl ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}.pl li{display:grid;grid-template-columns:26px 1fr;gap:10px;color:#d9d3df;font-size:15px;line-height:1.4}
-.pl li i{width:26px;height:26px;border-radius:8px;display:block}.pl li b{color:#fff}
+.pl li i{width:26px;height:26px;border-radius:50%;display:block;border:3px solid #fff;box-sizing:border-box}.pl li b{color:#fff}
 .pl .fila{display:flex;gap:8px;flex-wrap:wrap}.pl .fila>*{flex:1}
-.pl .chip2{min-height:44px;border-radius:99px;padding:6px 12px}.pl .chip2[aria-pressed=true]{background:#fff;color:#17151c;border-color:#fff}
-.pl label.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:#d9d3df}.pl label.chk input{width:22px;height:22px;accent-color:#d9302a;flex:none}
 .pl .est{font-size:14px;color:#f5b82e}.pl .est:empty{display:none}
-.pl .cuenta{font:400 120px/1 Anton,sans-serif;text-align:center}
+.pl .cuenta{font:400 clamp(120px,44vmin,260px)/1 Anton,sans-serif;text-align:center;text-shadow:0 6px 0 #000}
 .pl .aro{width:150px;height:150px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font:700 16px Barlow,sans-serif;background:conic-gradient(#35d07f var(--p,0%),#2a2633 0)}
 .pl .aro span{width:122px;height:122px;border-radius:50%;background:#0f0d13;display:grid;place-items:center;text-align:center;padding:10px}
-.pl .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pl .nums div{background:#1b1822;border-radius:14px;padding:10px 6px;text-align:center}
-.pl .nums b{display:block;font:400 28px/1.1 Anton,sans-serif}.pl .nums span{font-size:12px;color:#a59db0}
+.pl .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pl .nums div{border-radius:14px;padding:10px 4px;text-align:center;color:#17151c}
+.pl .nums b{display:block;font:400 30px/1.1 Anton,sans-serif}.pl .nums span{font-size:13px;font-weight:700}
+.pl .nums.g{grid-template-columns:repeat(3,1fr)}.pl .nums.g div{background:#1b1822;color:#fff}.pl .nums.g span{color:#a59db0;font-weight:600}
 .pl .tip{background:#1b1822;border-left:5px solid #f5b82e;border-radius:12px;padding:12px 14px;color:#fff}
-.pelea-in{max-width:760px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}.pelea-in .pasos{display:grid;gap:10px;margin:16px 0}.pelea-in .pasos div{background:var(--soft);border-radius:16px;padding:14px}.pelea-in .pasos b{display:block;font:700 20px/1.15 "Barlow Condensed",sans-serif}.pelea-in .pasos span{color:var(--mute);font-size:15px}
-.pelea-in .marca{color:var(--mute);margin:10px 0 0}.pelea-in .prueba{display:inline-block;font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#17151c;background:var(--gold);padding:7px 10px;border-radius:8px;margin:18px 0 10px}
+.pl .corr{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;background:#1b1822;border-radius:14px;padding:10px}.pl .corr img{width:76px;height:76px;border-radius:12px;background:#26222e}.pl .corr small{display:block;color:#a59db0;font-weight:600;font-size:13px}.pl .corr b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}.pl .corr span{color:#d9d3df;font-size:15px}
+.pl .abre{background:#1f9d6b;border-radius:14px;padding:12px 14px;font-weight:700;font-size:17px}
+.pl .tecs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}.pl .tecs figure{margin:0;flex:none;width:74px;text-align:center;font:700 13px/1.15 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#d9d3df}.pl .tecs img{width:74px;height:74px;border-radius:50%;background:#221e2b;border:3px solid #fff;box-sizing:border-box;object-fit:cover;display:block;margin-bottom:4px}.pl .tecs figure.d img{border-color:var(--c)}
+.pelea-in{max-width:760px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.pelea-in .rivs{display:grid;gap:10px;margin:18px 0}
+.pelea-in .riv{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;text-align:left;width:100%;font:inherit;color:inherit;background:var(--soft);border:2px solid transparent;border-radius:18px;padding:14px;cursor:pointer}
+.pelea-in .riv i{grid-row:1/3;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:400 26px/1 Anton,sans-serif;font-style:normal;color:#fff;background:#d9302a}
+.pelea-in .riv b{font:700 24px/1.1 "Barlow Condensed",sans-serif}.pelea-in .riv b small{font:600 15px/1 Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.pelea-in .riv span{grid-column:2;color:var(--mute);font-size:15px;line-height:1.35}
+.pelea-in .riv em{grid-row:1/3;grid-column:3;font:700 14px/1.1 "Barlow Condensed",sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:7px 10px;border-radius:8px;background:var(--gold);color:#17151c;text-align:center}
+.pelea-in .riv.ganado em{background:#1f9d6b;color:#fff}.pelea-in .riv.cerrado{opacity:.6;cursor:default}.pelea-in .riv.cerrado i{background:#6d6678}.pelea-in .riv.cerrado em{background:transparent;color:var(--mute);border:1.5px solid currentColor}
+.pelea-in .riv:not(.cerrado):hover,.pelea-in .riv:focus-visible{border-color:#d9302a;outline:none}
+.pelea-in .pasos{display:grid;gap:10px;margin:16px 0}.pelea-in .pasos div{background:var(--soft);border-radius:16px;padding:14px}.pelea-in .pasos b{display:block;font:700 20px/1.15 "Barlow Condensed",sans-serif}.pelea-in .pasos span{color:var(--mute);font-size:15px}
+.pelea-in .prueba{display:inline-block;font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#17151c;background:var(--gold);padding:7px 10px;border-radius:8px;margin:18px 0 10px}
 `;
 const HTML = `
-<div class="sin3d" hidden>Rival sin 3D en este teléfono.<br>Se juega igual con los carteles.</div>
-<div class="dolor"></div>
-<div class="hud"><div class="who"><span>Vos</span><div class="bar"><i id="plV"></i></div><div class="bar ag" id="plAb"><i id="plA"></i></div><small id="plAt"></small></div>
-  <div class="mid"><small id="plR">Round 1</small><span id="plT">0:45</span></div>
-  <div class="who r"><span>${RIVAL}</span><div class="bar"><i id="plRv"></i></div><small id="plRt"></small></div></div>
+<div class="sin3d" hidden><img id="plFoto" src="${foto('gbx')}" alt=""><span>Rival sin 3D en este teléfono. Se juega igual.</span></div>
+<div class="dolor"></div><div class="borde" id="plBorde"></div>
+<div class="hud"><div class="who"><span>Vos</span><div class="bar"><u id="plVu"></u><i id="plV"></i></div><small id="plCombo"></small></div>
+  <div class="mid"><small id="plR">Round 1</small><span id="plT">1:00</span></div>
+  <div class="who r"><span id="plNom"></span><div class="bar"><u id="plRu"></u><i id="plRv"></i></div><small id="plRt"></small></div></div>
+<div class="aviso2" id="plPrac" hidden>Práctica sin cámara: no suma puntos ni daño</div>
 <div class="mira" id="plMira" hidden></div>
+<div class="ahora" id="plAhora"><small></small><b></b></div>
+<div class="carril" id="plCarril"><div class="blanco" id="plBlanco"></div></div>
 <div class="sign" id="plSign" hidden role="status" aria-live="assertive"><span></span><small></small><u><i></i></u></div>
-<div class="pip" id="plPip" hidden><canvas id="plCv"></canvas><b id="plPipT"></b></div>
-<div class="pad" id="plPad" hidden><button data-g="jab">Jab<small>tecla J</small></button><button data-g="cross">Directo<small>tecla K</small></button><button class="es" data-d="esquiva">Esquivar<small>mantener · A</small></button><button class="cu" data-d="cubre">Cubrirse<small>mantener · S</small></button></div>
+<div class="ko" id="plKo" hidden><span></span></div>
+<div class="pip" id="plPip" hidden><canvas id="plCv"></canvas></div><div class="pipT" id="plPipT"></div>
 <div class="top2"><button id="plPausa">Pausa</button><button id="plSalir" aria-label="Salir de la pelea">Salir</button></div>
 <div class="capa" id="plCapa"><div class="caja" id="plCaja"></div></div>
 <video id="plVid" playsinline muted hidden></video>`;
 
 // ---------- sonido ----------
 // Efectos generados con ElevenLabs (sfx/pelea, ver sfx/FUENTE.md). Si un archivo todavía no cargó o no hay red, suena la versión sintetizada.
-const SFX = ['campana', 'golpe-1', 'golpe-2', 'golpe-3', 'jab-1', 'jab-2', 'jab-3', 'bloqueo', 'aire', 'esquive', 'recibido', 'ovacion', 'publico', 'aviso', 'abre', 'tac'].map(n => 'pelea/' + n);
+const SFX = ['campana', 'golpe-1', 'golpe-2', 'golpe-3', 'jab-1', 'jab-2', 'jab-3', 'bloqueo', 'aire', 'esquive', 'recibido', 'ovacion', 'publico', 'aviso', 'abre', 'tac'].map(n => 'pelea/' + n).concat(['ritmo', 'perfecto', 'bien', 'ok', 'fallo'].map(n => 'ui/' + n));
 function audio() {
   let AC = null; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
   const on = sonido(); let amb = null, quiere = false, turno = 0;
@@ -104,6 +145,9 @@ function audio() {
     // el público se levanta un momento con un buen golpe
     anima(k) { if (!amb) return; try { const t = AC.currentTime; amb.g.gain.cancelScheduledValues(t); amb.g.gain.setTargetAtTime(0.2 + 0.3 * k, t, 0.08); amb.g.gain.setTargetAtTime(0.2, t + 0.5, 0.6); } catch (e) {} },
     ovacion: v => toca('ovacion', v),
+    // la nota de cada golpe y la marca del ritmo suenan igual que en el juego de siempre
+    nota: k => { const n = { p: 'perfecto', b: 'bien', o: 'ok', f: 'fallo' }[k]; if (!(on && FX.toca(AC, 'ui/' + n, 0.6))) k === 'f' ? tono(160, 0.2, 'sawtooth', 0.1) : tono(k === 'p' ? 1320 : k === 'b' ? 988 : 660, 0.15, 'triangle', 0.16); },
+    ritmo: () => { if (!(on && FX.toca(AC, 'ui/ritmo', 0.5))) tono(150, 0.14, 'sine', 0.3, 0, 45); },
     aviso: () => { if (!toca('aviso', 0.8)) tono(520, 0.09, 'square', 0.12); },
     abre: () => { if (!toca('abre', 0.8)) { tono(660, 0.08, 'triangle', 0.16); tono(990, 0.14, 'triangle', 0.16, 0.07); } },
     tic: () => { if (!toca('tac', 0.7)) tono(880, 0.07, 'square', 0.1); },
@@ -116,33 +160,47 @@ function audio() {
     campana: (n = 1) => { for (let i = 0; i < n; i++) if (!toca('campana', 0.8, 1, i * 0.42)) { tono(1318, 0.9, 'sine', 0.22, i * 0.28); tono(2637, 0.5, 'sine', 0.08, i * 0.28); } } };
 }
 
+// Un rival con modelo propio: si 3d/rivales/manifest.json trae { "<rival>": { "dir": "rivales/beto" } } se carga esa carpeta (mismo formato que 3d/coach).
+// Si no está o falla, pelea el personaje que la app ya tiene, con el pantalón de otro color.
+async function propio(T, S, rival) {
+  try { const r = await fetch(S.base + 'rivales/manifest.json'); if (!r.ok) return null; const m = (await r.json())[rival]; if (!m || !m.dir) return null;
+    const { createCoach } = await import('./coach3d.js'), c = await createCoach(T, { base: S.base, dir: m.dir }), g = new T.Group(); g.add(c.root); S.sc.add(g); return { g, c, propio: true }; } catch (e) { return null; }
+}
 // ---------- rival 3D: usa el ring y el personaje que la app ya tiene cargados ----------
-async function escena(el) {
+async function escena(el, rival) {
   let S3, S; try { S3 = await import('./stage3d.js'); S = await S3.load(); } catch (e) { S = null; }
   if (!S) return null;
   try {
-    S3.unmount(); const T = S.T, par = S.par || (S.par = await S3.pareja(T, S.base, S.sc)), c = par.c; await c.prepare(['jab', 'cross', 'hook', 'esquiva']);
+    S3.unmount(); const T = S.T, par = await propio(T, S, rival) || S.par || (S.par = await S3.pareja(T, S.base, S.sc)), c = par.c, A = ASPECTO[rival] || ASPECTO.principiante;
+    await c.prepare([...new Set(RIVALES[rival].ataques.map(a => ATAQUE[a[0]].mov)), 'esquiva']);
     const { createImpacto } = await import('./impacto3d.js'), imp = createImpacto(T); S.sc.add(imp.g);
-    const cam = new T.PerspectiveCamera(36, 1, 0.1, 40), EX = new T.Vector3(1, 0, 0), Q = new T.Quaternion(), mira = new T.Vector3(0, 1.02, 0), st = c.state;
+    const cam = new T.PerspectiveCamera(36, 1, 0.1, 40), EX = new T.Vector3(1, 0, 0), Q = new T.Quaternion(), mira = new T.Vector3(0, A.y, 0), st = c.state;
     const fuera = [S.mir, S.bag && S.bag.g, S.el && S.el.g, S.imp && S.imp.g].filter(Boolean).map(o => [o, o.visible]);
-    fuera.forEach(([o]) => { o.visible = false; }); par.g.visible = true; par.g.position.set(0, 0, 0); par.g.scale.set(1, 1, 1); par.g.rotation.set(0, 0, 0); c.setGear('box'); c.setHand('fist');
+    fuera.forEach(([o]) => { o.visible = false; }); par.g.visible = true; par.g.position.set(0, 0, 0); par.g.scale.setScalar(A.esc); par.g.rotation.set(0, 0, 0); c.setGear('box'); c.setHand('fist');
+    // el pantalón de cada rival: se tiñe el material y al salir vuelve a como estaba
+    const tela = []; if (S.par && par !== S.par) S.par.g.visible = false; if (!par.propio) par.g.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (/short/i.test(o.name + ' ' + (m.name || '')) && m.color) { tela.push([m, m.color.clone()]); m.color.setRGB(...A.short); } });
     c.mix.stopAllAction(); st.idle.reset(); st.idle.play(); st.act = st.idle; st.cur = null; st.cap = null;
-    el.insertBefore(S.cv, el.firstChild); let w = 0, h = 0, rec = 0, cae = 0, cayendo = false, tiembla = 0, t = 0;
+    el.insertBefore(S.cv, el.firstChild); let w = 0, h = 0, rec = 0, dobla = 0, cojea = 0, cae = 0, cayendo = false, tiembla = 0, cerca = 0, viene = 0, t = 0;
+    const HUESO = { cara: 'head', cuerpo: 'spine_02', pierna: 'calf_l' };
     return {
-      juega(n) { c.play(n); }, sacude(k) { rec = Math.max(rec, k); }, golpeado(k) { tiembla = Math.max(tiembla, k); }, cae() { cayendo = true; }, levanta() { cayendo = false; cae = 0; },
-      impacto() { const p = c.wpos(c.bone('head')); p.z += 0.14; p.y -= 0.05; imp.golpe(t, p, new T.Vector3(0, 0, -1)); },
-      // dónde queda en pantalla la mano que va a pegar
-      mano(l) { const p = c.wpos(c.bone('hand_' + l)).project(cam); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; },
+      juega(n) { c.play(n); }, golpeado(k) { tiembla = Math.max(tiembla, k); }, cae() { cayendo = true; }, levanta() { cayendo = false; cae = 0; }, amaga(v) { viene = v ? 1 : 0; },
+      // recibe el golpe donde corresponde: la cabeza se va atrás, el cuerpo se dobla, la pierna cede
+      recibe(zona, k) { if (zona === 'cara') rec = Math.max(rec, k); else if (zona === 'cuerpo') dobla = Math.max(dobla, k); else cojea = Math.max(cojea, k); },
+      impacto(zona, k = 1) { const p = c.wpos(c.bone(HUESO[zona] || 'spine_02')); p.z += 0.14; if (zona === 'cara') p.y -= 0.05; imp.golpe(t, p, new T.Vector3(0, 0, -1), k); },
+      // dónde queda en pantalla la mano o el pie que va a pegar
+      mano(l) { const p = c.wpos(c.bone(l.length === 1 ? 'hand_' + l : l)).project(cam); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; },
       dibuja(dt) {
         const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return; t += dt;
         if (W !== w || H !== h) { w = W; h = H; S.R.setPixelRatio(Math.min(S.pr, 1.6)); S.R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w > h ? 30 : 36; cam.updateProjectionMatrix(); }
-        c.update(dt); rec *= Math.exp(-dt * 7); tiembla *= Math.exp(-dt * 9);
-        if (rec > 0.01) { for (const [n, k] of [['spine_02', 0.16], ['spine_03', 0.16], ['head', 0.3]]) { const b = c.bone(n); c.setWorld(b, Q.setFromAxisAngle(EX, -rec * k).clone().multiply(c.wq(b))); } c.root.updateMatrixWorld(true); }
-        cae = cl(cae + (cayendo ? dt / 0.9 : -dt * 3)); const e = cae * cae * (3 - 2 * cae); par.g.rotation.x = -1.48 * e; par.g.position.set(0, 0.16 * e, -0.5 * e); par.g.updateMatrixWorld(true);
-        const d = w > h ? 3.3 : 3.15; cam.position.set(Math.sin(t * 31) * 0.035 * tiembla, 1.42 + Math.cos(t * 37) * 0.03 * tiembla, d); cam.lookAt(mira); cam.updateMatrixWorld(true);
+        c.update(dt); rec *= Math.exp(-dt * 7); dobla *= Math.exp(-dt * 6); cojea *= Math.exp(-dt * 5); tiembla *= Math.exp(-dt * 9); cerca += (viene - cerca) * (1 - Math.exp(-dt * 6));
+        const gira = (lista, a) => { for (const [n, k] of lista) { const b = c.bone(n); c.setWorld(b, Q.setFromAxisAngle(EX, a * k).clone().multiply(c.wq(b))); } c.root.updateMatrixWorld(true); };
+        if (rec > 0.01) gira([['spine_02', 0.16], ['spine_03', 0.16], ['head', 0.3]], -rec);
+        if (dobla > 0.01) gira([['spine_01', 0.2], ['spine_02', 0.22], ['head', -0.12]], dobla);
+        cae = cl(cae + (cayendo ? dt / 0.45 : -dt * 3)); const e = cae * cae * (3 - 2 * cae); par.g.rotation.x = -1.48 * e; par.g.rotation.z = 0.1 * cojea; par.g.position.set(0, 0.16 * e - 0.05 * cojea, -0.5 * e - 0.1 * dobla); par.g.updateMatrixWorld(true);
+        const d = (w > h ? A.d - 0.3 : A.d) * (1 - 0.07 * cerca); cam.position.set(Math.sin(t * 31) * 0.035 * tiembla, 1.42 + Math.cos(t * 37) * 0.03 * tiembla, d); cam.lookAt(mira); cam.updateMatrixWorld(true);
         S.R.setViewport(0, 0, w, h); S.R.setScissor(0, 0, w, h); S.arena.update(cam, c); imp.update(t, cam); S.R.shadowMap.autoUpdate = true; S.R.clear(); S.R.render(S.sc, cam);
       },
-      cierra() { S.sc.remove(imp.g); par.g.visible = false; par.g.rotation.set(0, 0, 0); par.g.position.set(0, 0, 0); c.setGear('wraps'); fuera.forEach(([o, v]) => { o.visible = v; }); if (S.cv.parentNode === el) S.cv.remove(); S.w = 0; S.pose = null; }
+      cierra() { S.sc.remove(imp.g); tela.forEach(([m, col]) => m.color.copy(col)); par.g.visible = false; par.g.rotation.set(0, 0, 0); par.g.position.set(0, 0, 0); par.g.scale.set(1, 1, 1); if (par.propio) S.sc.remove(par.g); else c.setGear('wraps'); fuera.forEach(([o, v]) => { o.visible = v; }); if (S.cv.parentNode === el) S.cv.remove(); S.w = 0; S.pose = null; }
     };
   } catch (e) { console.warn('pelea 3D:', e && e.message); return null; }
 }
@@ -152,138 +210,179 @@ export const estadoPelea = () => abierta && abierta();
 function estilos() { if (estilo) return; estilo = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
 
 // ---------- la pelea ----------
-export function abrirPelea({ nivel = 'normal', alCerrar } = {}) {
-  estilos();
-  const el = document.createElement('div'); el.className = 'pl'; el.innerHTML = HTML; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Pelea de boxeo'); document.body.appendChild(el); document.body.style.overflow = 'hidden';
-  const $ = s => el.querySelector(s), vid = $('#plVid'), cv = $('#plCv'), ctx = cv.getContext('2d'), capa = $('#plCapa'), caja = $('#plCaja'), sign = $('#plSign'), A = audio();
-  let modo = 'puerta', cam = false, suave = false, P = null, G = null, R = null, raf = 0, last = 0, pausa = false, sinVerte = 0, cuenta = 0, cerrado = false, signT = 0, signD = 0, miraL = null, dolor = 0, tic = 9, finT = 0;
-  const tec = { esquiva: false, cubre: false };
-  escena(el).then(r => { if (cerrado) { r && r.cierra(); return; } R = r; if (!r) $('.sin3d').hidden = false; });
+// lector: para probar sin cámara. Recibe lo que hay que hacer en este cuadro y devuelve lo que "vio": { puntos: [[n, nota, aviso]], def: { cubre, esquiva, check } }
+export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } = {}) {
+  estilos(); if (!RIVALES[rival]) rival = 'principiante';
+  const RV = RIVALES[rival], el = document.createElement('div'); el.className = 'pl'; el.innerHTML = HTML; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Pelea contra ' + RV.nombre); document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  const $ = s => el.querySelector(s), vid = $('#plVid'), cv = $('#plCv'), ctx = cv.getContext('2d'), capa = $('#plCapa'), caja = $('#plCaja'), sign = $('#plSign'), carril = $('#plCarril'), ahora = $('#plAhora'), A = audio();
+  let modo = 'puerta', cam = false, P = null, G = null, R = null, raf = 0, last = 0, pausa = false, sinVerte = 0, cuenta = 0, cerrado = false, signT = 0, signD = 0, miraL = null, dolor = 0, tic = 9, finT = 0, lento = 1, dicho = 0, sonado = 0, q = null;
+  const marcas = new Map();
+  $('#plNom').textContent = RV.nombre;
+  escena(el, rival).then(r => { if (cerrado) { r && r.cierra(); return; } R = r; if (!r) $('.sin3d').hidden = false; });
 
   const cartel = (cls, txt, sub = '', dur = 0) => { sign.hidden = false; sign.className = 'sign ' + cls; sign.children[0].textContent = txt; sign.children[1].textContent = sub; sign.children[2].hidden = !dur; signT = 0; signD = dur; };
-  const pop = (txt, cls = 'n', y = 40) => { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = txt; e.style.top = y + '%'; el.appendChild(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('va'))); setTimeout(() => e.remove(), 800); };
-  const muestra = html => { caja.innerHTML = html; capa.hidden = false; capa.classList.remove('clara'); const b = caja.querySelector('button'); if (b) b.focus({ preventScroll: true }); };
+  const pop = (txt, cls = 'n', y = 40, sub = '') => { const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = txt; if (sub) { const s = document.createElement('small'); s.textContent = sub; e.appendChild(s); } e.style.top = y + '%'; el.appendChild(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('va'))); setTimeout(() => e.remove(), 900); };
+  const muestra = html => { caja.innerHTML = html; capa.hidden = false; capa.classList.remove('clara'); el.classList.add('fuera'); const b = caja.querySelector('button'); if (b) b.focus({ preventScroll: true }); };
+  const oculta = () => { capa.hidden = true; el.classList.remove('fuera'); };
+  const borde = c => { const b = $('#plBorde'); b.classList.toggle('on', !!c); if (c) b.style.setProperty('--c', c); };
+  const limpia = () => { marcas.forEach(e => e.remove()); marcas.clear(); ahora.children[0].textContent = ''; ahora.children[1].textContent = ''; sign.hidden = true; miraL = null; borde(null); if (R) R.amaga(false); $('#plFoto').src = foto('gbx'); };
 
   function puerta() {
-    modo = 'puerta'; el.classList.add('pre');
-    muestra(`<div class="cab"><h2>Pelea de boxeo</h2><button id="plX">Cerrar</button></div><p>Tres rounds de 45 segundos contra ${RIVAL}. Pegás, esquivás y te cubrís con tu cuerpo.</p>
-      <ul><li><i style="background:#f5b82e"></i><span><b>Amarillo: esquivá.</b> Tronco a un costado, o agachate.</span></li>
-      <li><i style="background:#2f5be0"></i><span><b>Azul: cubrite.</b> Los dos guantes pegados a la cara.</span></li>
-      <li><i style="background:#1f9d6b"></i><span><b>Verde: pegá.</b> Jab y directo, con la otra mano arriba.</span></li></ul>
-      <div class="fila" role="group" aria-label="Nivel">${Object.entries(NIVEL).map(([k, v]) => `<button class="chip2" data-n="${k}" aria-pressed="${k === nivel}">${v.n}</button>`).join('')}</div>
-      <label class="chk"><input type="checkbox" id="plSuave"><span>Movimientos chicos: alcanza con inclinarte un poco, sin agacharte.</span></label>
-      <p style="font-size:14px">Dejá 2 metros libres. Teléfono a la altura del pecho, a 2 metros, y parate un poco en diagonal. Si te mareás o algo duele, pará. El video no sale del teléfono.</p>
-      <div class="pie"><p class="est" id="plEst"></p><div class="fila"><button class="go" id="plCam">Activar cámara</button><button id="plBot">Jugar con botones</button></div></div>`);
+    modo = 'puerta'; el.classList.add('pre'); const tec = tecnicasDe(rival), defs = [...new Set(RV.ataques.map(a => a[1]))];
+    muestra(`<div class="cab"><h2>${RV.nombre}, ${RV.n.toLowerCase()}</h2><button id="plX">Cerrar</button></div><p>${ROUNDS} rounds de ${SEG} segundos. Tiene ${RV.vida} de vida y un ritmo ${RV.ritmo}.</p>
+      <ul><li><i></i><span><b>Tu turno.</b> Hacé cada técnica justo cuando su dibujo entra en el círculo. Perfecto saca 10, Bien 7, OK 4. Con tres seguidas bien hechas el daño se multiplica.</span></li>
+      ${defs.map(d => `<li><i style="background:${COLOR[d]};border-color:${COLOR[d]}"></i><span><b>${DEFENSA[d].n}.</b> ${DEFENSA[d].como}. Si lo frenás, tu próximo golpe pega más fuerte.</span></li>`).join('')}</ul>
+      <div class="tecs">${tec.map(id => `<figure><img src="${foto(id)}" alt="">${corto(id)}</figure>`).join('')}${defs.map(d => `<figure class="d" style="--c:${COLOR[d]}"><img src="${foto(DEFENSA[d].foto)}" alt="">${DEFENSA[d].n}</figure>`).join('')}</div>
+      <p style="font-size:14px">Apoyá el teléfono a la altura del pecho, a unos 2 metros, y dejá lugar para moverte.${RV.cuerpo ? ' Este rival pide patadas: la cámara te tiene que ver de pies a cabeza.' : ''} Si algo duele, pará. El video no sale del teléfono.</p>
+      <div class="pie"><p class="est" id="plEst"></p><div class="fila"><button class="go" id="plCam">Activar cámara</button><button id="plBot">Practicar sin cámara</button></div><p style="font-size:13px;color:#a59db0">Sin cámara la pelea corre igual para practicar, pero no hay notas, daño ni desbloqueo.</p></div>`);
     $('#plX').onclick = cierra;
-    caja.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { nivel = b.dataset.n; caja.querySelectorAll('[data-n]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    $('#plBot').onclick = () => { A.despierta(); suave = $('#plSuave').checked; cam = false; arranca(); };
+    $('#plBot').onclick = () => { A.despierta(); voz(); cam = false; arranca(); };
     $('#plCam').onclick = async () => {
-      A.despierta(); suave = $('#plSuave').checked; const e = $('#plEst'), b = $('#plCam'); b.disabled = true; e.textContent = 'Abriendo la cámara…';
-      try { await TR.startCam(vid, 'user'); } catch (x) { e.textContent = x && x.name === 'NotAllowedError' ? 'Permiso de cámara denegado. Activalo en el navegador o jugá con botones.' : 'No se pudo abrir la cámara. Podés jugar con botones.'; b.disabled = false; return; }
+      A.despierta(); voz(); const e = $('#plEst'), b = $('#plCam'); b.disabled = true; e.textContent = 'Abriendo la cámara…';
+      try { await TR.startCam(vid, 'user'); } catch (x) { e.textContent = x && x.name === 'NotAllowedError' ? 'Permiso de cámara denegado. Activalo en el navegador o practicá sin cámara.' : 'No se pudo abrir la cámara. Podés practicar sin cámara.'; b.disabled = false; return; }
       e.textContent = 'Cargando el detector de postura (unos segundos la primera vez)…';
-      try { await TR.loadPose(); } catch (x) { TR.stopCam(); e.textContent = 'No se pudo cargar el detector. Podés jugar con botones.'; b.disabled = false; return; }
+      try { await TR.loadPose(); } catch (x) { TR.stopCam(); e.textContent = 'No se pudo cargar el detector. Podés practicar sin cámara.'; b.disabled = false; return; }
       if (cerrado) { TR.stopCam(); return; } cam = true; arranca();
     };
   }
+  function voz() { if (!conVoz()) return; try { VO.unlock(); VO.init().then(() => VO.loadCallouts()).catch(() => {}); } catch (e) {} }
   function arranca() {
-    el.classList.remove('pre'); P = crearPelea({ nivel }); P.tolerancia(cam ? 0.22 : 0.03); G = crearGestos({ zurdo: zurdo(), suave }); if (R) R.levanta();
-    $('#plPip').hidden = !cam; $('#plPad').hidden = cam; sign.hidden = true; pinta();
-    if (cam) { modo = 'calibra'; muestra(`<h2>Ponete en guardia</h2><div class="aro" id="plAro"><span id="plAroT">Buscándote…</span></div><p style="text-align:center">Los dos puños a la altura de la cara, quieto un segundo. Tenés que verte de la cadera para arriba.</p>`); capa.classList.add('clara'); }
+    el.classList.remove('pre'); limpia(); P = crearPelea({ rival, practica: !cam && !lector }); P.tolerancia(cam ? 0.25 : 0.05); P.eventos(); G = crearGestos({ zurdo: zurdo() }); if (R) R.levanta(); lento = 1; dicho = 0; sonado = 0; dolor = 0;
+    $('#plPip').hidden = !cam; $('#plPipT').hidden = !cam; $('#plPrac').hidden = !P.E.practica; $('#plKo').hidden = true; pinta();
+    if (cam) { modo = 'calibra'; muestra(`<h2>Ponete en guardia</h2><div class="aro" id="plAro"><span id="plAroT">Buscándote…</span></div><p style="text-align:center">Los dos puños a la altura de la cara, quieto un segundo.${RV.cuerpo ? ' Alejate hasta verte de pies a cabeza.' : ' Tenés que verte de la cadera para arriba.'}</p>`); capa.classList.add('clara'); }
     else cuentaAtras();
   }
   function cuentaAtras() { modo = 'cuenta'; cuenta = 3.3; muestra('<div class="cuenta" id="plN">3</div>'); capa.classList.add('clara'); }
   function descanso(n) {
-    modo = 'descanso';
-    muestra(`<h2>Fin del round ${n}</h2><p class="tip">${consejo(P.E.st)}</p><p>Round ${n + 1} en <b id="plDs">20</b> s. Respirá y soltá los hombros.</p><div class="fila"><button class="go" id="plSigue">Seguir ya</button></div>`);
+    modo = 'descanso'; limpia();
+    muestra(`<h2>Fin del round ${n}</h2>${P.E.practica ? '' : `<p class="tip">${consejo(P.E.st)}</p>`}<p>Round ${n + 1} en <b id="plDs">15</b> s. Respirá y soltá los hombros.</p><div class="fila"><button class="go" id="plSigue">Seguir ya</button></div>`); capa.classList.add('clara');
     $('#plSigue').onclick = () => { A.despierta(); P.seguir(); };
   }
   function fin() {
-    modo = 'fin'; A.ambiente(false); const E = P.E, S = E.st, D = lee(), tit = E.gana === 'vos' ? '¡Ganaste!' : E.gana === 'rival' ? 'Ganó ' + RIVAL : 'Empate', sig = { facil: 'normal', normal: 'dificil' }[nivel];
-    D.peleas = (D.peleas || 0) + 1; D[nivel] = D[nivel] || { g: 0, p: 0 }; D[nivel][E.gana === 'vos' ? 'g' : 'p']++; guarda(D);
-    muestra(`<h2>${tit}</h2><p>${E.por === 'KO' ? 'Por nocaut en el round ' + E.round : 'Por puntos, después de ' + ROUNDS + ' rounds'} · nivel ${NIVEL[nivel].n}</p>
-      <div class="nums"><div><b>${S.llegaron}/${S.tirados}</b><span>golpes que llegaron</span></div><div><b>${S.tirados ? Math.round(S.qs / S.tirados * 100) : 0}%</b><span>técnica media</span></div><div><b>${S.contras}</b><span>contragolpes</span></div>
-      <div><b>${S.esquives}</b><span>esquives</span></div><div><b>${S.cubiertos}</b><span>cubiertos</span></div><div><b>${S.comidos}</b><span>te llegaron</span></div></div>
-      <p class="tip">${consejo(S)}</p>
-      <div class="fila"><button class="go" id="plOtra">Revancha</button>${E.gana === 'vos' && sig ? `<button id="plSube">Subir a ${NIVEL[sig].n}</button>` : ''}<button id="plFin">Salir</button></div>`);
-    $('#plOtra').onclick = () => { A.despierta(); arranca(); }; $('#plFin').onclick = cierra; const s = $('#plSube'); if (s) s.onclick = () => { nivel = sig; A.despierta(); arranca(); };
+    modo = 'fin'; A.ambiente(false); limpia(); $('#plKo').hidden = true; const E = P.E, S = E.st, D = lee(), gano = E.gana === 'vos', sig = siguiente(rival), nuevo = gano && sig && !D.ganados[rival];
+    if (!E.practica) { D.peleas = (D.peleas || 0) + 1; const m = D.marca[rival] || (D.marca[rival] = { g: 0, p: 0 }); m[gano ? 'g' : 'p']++; if (gano) D.ganados[rival] = true; guarda(D); }
+    const c = aCorregir(S), tit = E.practica ? 'Práctica terminada' : gano ? '¡Ganaste!' : E.gana === 'rival' ? 'Ganó ' + RV.nombre : 'Empate';
+    const sub = E.practica ? 'Sin cámara no hay notas ni daño. Activala para pelear de verdad.' : E.por === 'KO' ? `Por nocaut en el round ${E.round}` : `Por decisión, después de ${ROUNDS} rounds: te quedó ${Math.round(E.vos)} % de vida y a ${RV.nombre} ${Math.round(E.rival / E.max * 100)} %`;
+    muestra(`<h2>${tit}</h2><p>${sub}</p>
+      ${E.practica ? '' : `${nuevo ? `<p class="abre">Desbloqueaste a ${RIVALES[sig].nombre}, ${RIVALES[sig].n.toLowerCase()}.</p>` : ''}
+      <div class="nums"><div style="background:#35e0ff"><b>${S.p}</b><span>Perfecto</span></div><div style="background:#f5b82e"><b>${S.b}</b><span>Bien</span></div><div style="background:#ff9a3d"><b>${S.o}</b><span>OK</span></div><div style="background:#ff6b5f"><b>${S.f}</b><span>Fallo</span></div></div>
+      <div class="nums g"><div><b>${S.mejor}</b><span>mejor combo</span></div><div><b>${S.frenados}/${S.ataques}</b><span>ataques frenados</span></div><div><b>${Math.round(S.dano)}</b><span>daño hecho</span></div></div>
+      ${c ? `<div class="corr"><img src="${foto(c.id)}" alt=""><div><small>Técnica a corregir</small><b>${M[c.id].n} · ${Math.round(c.a * 100)} %</b><span>${c.msg || 'Hacela justo cuando el dibujo entra en el círculo.'}</span></div></div>` : S.notas ? '<p class="tip">Técnica limpia en todos los golpes.</p>' : ''}
+      ${c && consejo(S) === c.msg + '.' ? '' : `<p class="tip">${consejo(S)}</p>`}`}
+      <div class="fila"><button class="go" id="plOtra">Revancha</button>${gano && sig ? `<button id="plSube">Pelear con ${RIVALES[sig].nombre}</button>` : ''}${c ? '<button id="plVer">Ver la técnica</button>' : ''}<button id="plFin">Salir</button></div>`);
+    $('#plOtra').onclick = () => { A.despierta(); arranca(); }; $('#plFin').onclick = cierra;
+    const s = $('#plSube'); if (s) s.onclick = () => { cierra(); abrirPelea({ rival: sig, alCerrar, lector }); };
+    const v = $('#plVer'); if (v) v.onclick = () => { cierra(); location.hash = '#t/' + c.id; };
   }
   function pinta() {
-    const E = P.E, r = Math.max(0, Math.ceil(E.reloj));
-    $('#plV').style.transform = `scaleX(${E.vos / 100})`; $('#plRv').style.transform = `scaleX(${E.rival / E.max})`; $('#plA').style.transform = `scaleX(${E.aguante / 100})`;
-    $('#plAb').classList.toggle('bajo', E.aguante < 20); $('#plAt').textContent = E.aguante < 20 ? 'Sin aire: pegás la mitad' : 'Aguante';
+    const E = P.E, r = Math.max(0, Math.ceil(E.reloj)), a = E.vos / 100, b = E.rival / E.max;
+    for (const [id, v] of [['#plV', a], ['#plVu', a], ['#plRv', b], ['#plRu', b]]) $(id).style.transform = `scaleX(${v})`;
+    $('#plCombo').innerHTML = E.practica ? '' : (E.combo >= 2 ? `Combo ${E.combo} <b>x${String(E.mult).replace('.', ',')}</b>` : '') + (E.bono > 1 ? ' <em>Golpe +50 %</em>' : '');
+    $('#plRt').textContent = E.practica ? '' : Math.ceil(E.rival) + ' / ' + E.max;
     $('#plR').textContent = E.fase === 'descanso' ? 'Descanso' : 'Round ' + E.round + ' de ' + ROUNDS; $('#plT').textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0');
   }
-  function evento(e) {
-    if (e.k === 'aviso') { A.aviso(); miraL = e.tipo === 'cross' ? 'r' : 'l'; cartel(e.pide === 'esquiva' ? 'esq' : 'cub', e.pide === 'esquiva' ? 'ESQUIVÁ' : 'CUBRITE', 'Viene un ' + { jab: 'jab', cross: 'directo', hook: 'gancho' }[e.tipo], e.dur); }
-    else if (e.k === 'sale') { if (R) R.juega(e.tipo); A.aire(); }
-    else if (e.k === 'llega') {
-      miraL = null; if (sign.classList.contains('esq') || sign.classList.contains('cub')) sign.hidden = true;
-      if (e.res === 'esquive') { A.esquive(); pop('¡Esquive!', 'b', 52); }
-      else if (e.res === 'cubre') { A.guardia(); pop(e.d ? 'Cubierto −' + Math.round(e.d) : 'Bloqueado', 'b', 52); }
-      else { A.duele(e.res === 'limpio' ? 1 : 0.5); dolor = e.res === 'limpio' ? 1 : 0.6; if (R) R.golpeado(e.res === 'limpio' ? 1 : 0.6); pop((e.res === 'limpio' ? '¡Sin guardia! −' : 'Te llegó −') + Math.round(e.d), 'm', 52); if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {} }
+  // las marcas viajan de derecha a izquierda y llegan al círculo justo en su momento
+  function pista() {
+    const E = P.E, W = carril.clientWidth, x0 = W * 0.2, ver = 2.4 * E.beat + 0.9, vel = (W - x0) / ver; let prox = null;
+    for (const m of E.cola) {
+      const falta = m.at - E.tr; if (falta > ver + 0.6) continue; if (!prox) prox = m;
+      let e = marcas.get(m.n);
+      if (!e) { e = document.createElement('div'); const d = m.k === 'defensa'; e.className = 'marca ' + (d ? 'defensa ' + m.pide : 'golpe'); if (d) e.style.setProperty('--c', COLOR[m.pide]); e.innerHTML = `<img src="${foto(d ? DEFENSA[m.pide].foto : m.id)}" alt=""><b>${d ? DEFENSA[m.pide].n : corto(m.id)}</b>`; carril.appendChild(e); marcas.set(m.n, e); }
+      e._x = x0 + falta * vel; e.style.transform = `translateX(${e._x.toFixed(1)}px)`;
     }
-    else if (e.k === 'abre') { A.abre(); cartel('pega', '¡PEGÁ!', 'Está abierto', e.dur); }
-    else if (e.k === 'pega') { const f = e.mult > 1; A.pega(cl(e.d / 9)); if (f) A.anima(cl(e.d / 9)); if (R) { R.sacude(cl(e.d / 6, 0.15, 1)); if (f) R.impacto(); } pop(f ? TR.grade(e.q)[0] + ' ' + Math.round(e.d) : e.cansado ? 'Sin aire' : 'En la guardia', f ? 'b' : 'n', 30); }
-    else if (e.k === 'aire') pop('Al aire', 'n', 30);
-    else if (e.k === 'leido') { if (R) R.juega('esquiva'); cartel('info', 'Te leyó', 'Variá los golpes', 1); A.aire(); }
-    else if (e.k === 'descanso') { A.campana(2); sign.hidden = true; miraL = null; descanso(e.n); }
-    else if (e.k === 'round') { A.campana(1); modo = 'pelea'; capa.hidden = true; }
-    else if (e.k === 'fin') { A.campana(3); A.ovacion(e.por === 'KO' ? 0.9 : 0.55); sign.hidden = true; miraL = null; if (e.quien === 'vos' && e.por === 'KO' && R) R.cae(); if (e.quien === 'rival' && e.por === 'KO') dolor = 1.6; modo = 'cierre'; finT = 1.7; }
+    const d = prox && prox.k === 'defensa'; ahora.classList.toggle('rv', !!d);
+    ahora.children[0].textContent = prox ? (d ? `Ataca ${RV.nombre}` : 'Tu turno') : ''; ahora.children[1].textContent = prox ? (d ? DEFENSA[prox.pide].orden : corto(prox.id)) : '';
+    // la voz del coach canta la combinación un poco antes, y el golpe de ritmo marca cada llegada
+    for (const m of E.cola) { if (m.k !== 'golpe') continue;
+      if (m.n > dicho && m.frase[0] === m.id && m.frase.indexOf(m.id) === E.cola.filter(x => x.frase === m.frase && x.n < m.n).length && m.at - E.tr < 0.7 * m.frase.length + 0.6 && !E.cola.some(x => x.frase === m.frase && x.n < m.n)) { dicho = m.n + m.frase.length - 1; if (conVoz()) m.frase.forEach((id, i) => setTimeout(() => { if (!cerrado && !pausa && modo === 'pelea') VO.callout(id); }, i * 640)); }
+      if (m.n > sonado && E.tr >= m.at) { sonado = m.n; A.ritmo(); const b = $('#plBlanco'); b.classList.remove('late'); void b.offsetWidth; b.classList.add('late'); } }
+  }
+  function saca(n, cls) { const e = marcas.get(n); if (!e) return; marcas.delete(n); e.classList.add('ya', cls); e.style.transform = `translateX(${(carril.clientWidth * 0.2).toFixed(1)}px) scale(1.25)`; setTimeout(() => e.remove(), 420); }
+  function evento(e) {
+    if (e.k === 'aviso') { const D = DEFENSA[e.pide], At = ATAQUE[e.tipo]; A.aviso(); miraL = At.mano; $('#plMira').style.setProperty('--c', COLOR[e.pide]); borde(COLOR[e.pide]); if (R) R.amaga(true); $('#plFoto').src = foto(e.tipo); cartel(e.pide, D.orden, 'Viene ' + (/a$/.test(At.n.split(' ')[0]) ? 'una ' : 'un ') + At.n, e.dur); }
+    else if (e.k === 'sale') { if (R) R.juega(ATAQUE[e.tipo].mov); A.aire(); }
+    else if (e.k === 'llega') {
+      miraL = null; borde(null); sign.hidden = true; if (R) R.amaga(false); $('#plFoto').src = foto('gbx'); saca(e.n, e.res === 'bien' ? 'ok' : 'f');
+      if (e.res === 'practica') return;
+      if (e.res === 'bien') { e.pide === 'esquiva' ? A.esquive() : A.guardia(); pop(e.pide === 'esquiva' ? '¡Esquivado!' : '¡Bloqueado!', 'ok', 46, 'Próximo golpe +50 %'); }
+      else { const lim = e.res === 'limpio'; A.duele(lim ? 1 : 0.5); dolor = lim ? 1 : 0.6; if (R) R.golpeado(lim ? 1 : 0.6); pop('−' + Math.round(e.d), 'm', 46, lim ? 'Te entró: ' + DEFENSA[e.pide].como.toLowerCase() : 'A medias: pedía ' + DEFENSA[e.pide].n.toLowerCase()); if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {} }
+    }
+    else if (e.k === 'nota') {
+      saca(e.n, e.g || 'ok'); if (!e.g) return;
+      if (e.d > 0) { const k = cl(e.d / 30, 0.2, 1); A.pega(k); A.nota(e.g); if (e.mult > 1 || e.g === 'p') A.anima(k); if (R) { R.recibe(e.zona, cl(e.d / 20, 0.25, 1)); R.impacto(e.zona, 0.7 + 0.6 * k); } }
+      else { A.aire(); A.nota('f'); }
+      pop(NOTA[e.g], e.g, ALTO[e.zona] || 36, e.d > 0 ? '−' + Math.round(e.d) + (e.mult > 1 ? ' · x' + String(e.mult).replace('.', ',') : '') + (e.bono ? ' · +50 %' : '') : e.msg);
+    }
+    else if (e.k === 'descanso') { A.campana(2); descanso(e.n); }
+    else if (e.k === 'round') { if (e.n > 1) { A.campana(1); modo = 'pelea'; oculta(); } }
+    else if (e.k === 'fin') {
+      A.campana(3); limpia(); const ko = e.por === 'KO'; if (e.por !== 'practica') A.ovacion(ko ? 0.9 : 0.55);
+      if (ko) { lento = 0.35; if (e.quien === 'vos' && R) R.cae(); if (e.quien === 'rival') dolor = 1.8; }   // el nocaut se ve en cámara lenta
+      const k = $('#plKo'); k.hidden = false; k.firstChild.textContent = ko ? 'K.O.' : e.por === 'practica' ? 'FIN' : 'TIEMPO'; modo = 'cierre'; finT = ko ? 3 : 1.6;
+    }
+  }
+  // lo que ve la cámara en este cuadro: la nota de las técnicas con la ventana abierta y la defensa que estás haciendo
+  function mira(l, g) {
+    q = null;
+    if (lector) { const x = lector({ t: P.E.tr, abiertas: P.abiertas(), cola: P.E.cola }) || {}; for (const a of x.puntos || []) P.punto(...a); P.defensa(x.def || {}); return; }
+    if (!cam) return P.defensa({});
+    if (!l || !g || !g.ok) return P.defensa({});
+    const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, z = zurdo();
+    for (const m of P.abiertas()) { const r = TR.scoreFrame(l, M[m.id].hits[0].c, vw, vh, z); if (r) { q = r.s; P.punto(m.n, r.s, r.worst && r.worst.m); } }
+    let check = false; if (P.E.cola.some(m => m.k === 'defensa' && m.pide === 'check' && m.avisado)) { const r = TR.scoreFrame(l, CHK, vw, vh, z); check = !!r && r.s >= 0.6; }
+    P.defensa({ cubre: g.cubre, esquiva: g.esquiva, check });
   }
   function cuadro(now) {
     if (cerrado) return; raf = requestAnimationFrame(cuadro); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-    let g = null;
+    let g = null, l = null;
     if (cam && TR.camOn()) {
       const r = Math.min(2, devicePixelRatio || 1), cw = Math.round(cv.clientWidth * r), ch = Math.round(cv.clientHeight * r); if (cw && (cv.width !== cw || cv.height !== ch)) { cv.width = cw; cv.height = ch; }
-      const d = TR.detectAll(vid, now); g = G && modo !== 'puerta' ? G.lee(d && d.l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000) : null;
-      TR.drawCam(ctx, vid, d && d.l, true, g && g.ok ? (g.esquiva ? 0.7 : g.cubre ? 0.9 : g.guardia ? 0.9 : 0.3) : null);
+      const d = TR.detectAll(vid, now); l = d && d.l; g = G && modo !== 'puerta' ? G.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000) : null;
+      TR.drawCam(ctx, vid, l, true, q != null ? q : g && g.ok ? (g.esquiva || g.cubre || g.guardia ? 0.9 : 0.5) : null);
       $('#plPipT').textContent = !g || !g.ok ? 'No te veo' : g.esquiva ? 'Esquivando' : g.cubre ? 'Cubierto' : g.guardia ? 'En guardia' : 'Guardia baja';
     }
-    if (modo === 'calibra' && g) { $('#plAro').style.setProperty('--p', Math.round(g.listo * 100) + '%'); $('#plAroT').textContent = !g.ok ? 'No te veo de la cadera para arriba' : g.guardia ? 'Quieto…' : 'Subí los puños a la cara'; if (G.base) cuentaAtras(); }
-    else if (modo === 'cuenta' && !pausa) { const a = Math.ceil(cuenta - 0.3); cuenta -= dt; const b = Math.ceil(cuenta - 0.3); if (b !== a && b > 0) A.tic(); $('#plN').textContent = b > 0 ? b : '¡Pelea!'; if (cuenta <= 0) { modo = 'pelea'; capa.hidden = true; A.campana(1); A.ambiente(true); } }
+    if (modo === 'calibra' && g) { const entero = !RV.cuerpo || TR.bodyVisible(l) > 0.6; $('#plAro').style.setProperty('--p', Math.round(g.listo * 100) + '%'); $('#plAroT').textContent = !g.ok ? 'No te veo de la cadera para arriba' : !entero ? 'Alejate: necesito verte los pies' : g.guardia ? 'Quieto…' : 'Subí los puños a la cara'; if (G.base && entero) cuentaAtras(); }
+    else if (modo === 'cuenta' && !pausa) { const a = Math.ceil(cuenta - 0.3); cuenta -= dt; const b = Math.ceil(cuenta - 0.3); if (b !== a && b > 0) A.tic(); $('#plN').textContent = b > 0 ? b : '¡Pelea!'; if (cuenta <= 0) { modo = 'pelea'; oculta(); A.campana(1); A.ambiente(true); } }
     else if ((modo === 'pelea' || modo === 'descanso') && !pausa) {
       // si la cámara te pierde, la pelea espera: nadie recibe un golpe por salirse del cuadro
-      if (cam && modo === 'pelea') { sinVerte = g && g.ok ? 0 : sinVerte + dt; if (sinVerte > 1.2) { cartel('info', 'No te veo', 'Volvé al cuadro: la pelea espera'); R && R.dibuja(dt); return; } if (sign.classList.contains('info') && sign.children[0].textContent === 'No te veo') sign.hidden = true; }
-      if (cam && g && g.ok) { P.defensa({ esquiva: g.esquiva, cubre: g.cubre, guardia: g.guardia }); if (modo === 'pelea') for (const x of g.golpes) P.golpe(x); } else if (!cam) P.defensa({ esquiva: tec.esquiva, cubre: tec.cubre, guardia: true });
-      P.tick(dt); for (const e of P.eventos()) evento(e); pinta();
+      if (cam && modo === 'pelea') { sinVerte = g && g.ok ? 0 : sinVerte + dt; if (sinVerte > 1.2) { cartel('info', 'No te veo', 'Volvé al cuadro: la pelea espera'); R && R.dibuja(dt); return; } if (sign.classList.contains('info')) sign.hidden = true; }
+      if (modo === 'pelea') mira(l, g);
+      P.tick(dt); for (const e of P.eventos()) evento(e); pinta(); if (modo === 'pelea') pista();
       if (modo === 'descanso') { const s = $('#plDs'); if (s) s.textContent = Math.max(0, Math.ceil(P.E.reloj)); }
       if (P.E.fase === 'pelea' && P.E.reloj < 5.05) { const k = Math.ceil(P.E.reloj); if (k < tic && k > 0) A.tic(); tic = k; } else tic = 9;
     }
     else if (modo === 'cierre') { finT -= dt; if (finT <= 0) fin(); }
     if (!sign.hidden && signD) { signT += pausa ? 0 : dt; sign.children[2].firstChild.style.transform = `scaleX(${cl(1 - signT / signD)})`; if (signT > signD + 0.25) sign.hidden = true; }
     const m = $('#plMira'); if (miraL && R && !pausa) { const [x, y] = R.mano(miraL); m.hidden = false; m.style.left = x + 'px'; m.style.top = y + 'px'; } else m.hidden = true;
-    dolor = Math.max(0, dolor - dt * 2.2); $('.dolor').style.opacity = cl(dolor);
-    if (R) R.dibuja(pausa ? 0 : dt);
+    dolor = Math.max(0, dolor - dt * 2.2 * lento); $('.dolor').style.opacity = cl(dolor);
+    if (R) R.dibuja(pausa ? 0 : dt * lento);
   }
   function pausar(v) {
     if (modo !== 'pelea' && modo !== 'cuenta') return; pausa = v; $('#plPausa').textContent = v ? 'Seguir' : 'Pausa'; A.pausa(v);
     if (v) { muestra('<h2>Pausa</h2><div class="fila"><button class="go" id="plVuelve">Seguir</button><button id="plDeja">Salir</button></div>'); $('#plVuelve').onclick = () => pausar(false); $('#plDeja').onclick = cierra; }
-    else if (modo === 'cuenta') { muestra('<div class="cuenta" id="plN"></div>'); capa.classList.add('clara'); } else capa.hidden = true;
+    else if (modo === 'cuenta') { muestra('<div class="cuenta" id="plN"></div>'); capa.classList.add('clara'); } else oculta();
   }
   function cierra() {
-    if (cerrado) return; cerrado = true; cancelAnimationFrame(raf); TR.stopCam(); if (R) R.cierra(); A.cierra(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', vis);
+    if (cerrado) return; cerrado = true; abierta = null; cancelAnimationFrame(raf); TR.stopCam(); if (R) R.cierra(); A.cierra(); removeEventListener('keydown', kd); document.removeEventListener('visibilitychange', vis);
     el.remove(); document.body.style.overflow = ''; if (alCerrar) alCerrar();
   }
-  const pegaBoton = tipo => { if (modo === 'pelea' && !pausa && !cam) P.golpe({ tipo, q: 0.7, otra: true }); };
-  const kd = e => { if (e.repeat) return; const k = e.key.toLowerCase(); if (k === 'escape') { if (modo === 'pelea' || modo === 'cuenta') pausar(!pausa); else cierra(); } else if (k === 'j') pegaBoton('jab'); else if (k === 'k') pegaBoton('cross'); else if (k === 'a') tec.esquiva = true; else if (k === 's') tec.cubre = true; };
-  const ku = e => { const k = e.key.toLowerCase(); if (k === 'a') tec.esquiva = false; else if (k === 's') tec.cubre = false; };
+  const kd = e => { if (e.repeat || e.key !== 'Escape') return; if (modo === 'pelea' || modo === 'cuenta') pausar(!pausa); else cierra(); };
   const vis = () => { if (document.hidden) pausar(true); };
-  addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('visibilitychange', vis);
-  el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => pegaBoton(b.dataset.g));
-  el.querySelectorAll('[data-d]').forEach(b => { const on = v => e => { e.preventDefault(); tec[b.dataset.d] = v; }; b.onpointerdown = on(true); b.onpointerup = b.onpointercancel = b.onpointerleave = on(false); });
+  addEventListener('keydown', kd); document.addEventListener('visibilitychange', vis);
   $('#plPausa').onclick = () => pausar(!pausa); $('#plSalir').onclick = cierra;
-  puerta(); raf = requestAnimationFrame(cuadro); abierta = () => ({ modo, pausa, sonidos: A.listos, usos: A.usos });
-  return { cierra, get estado() { return { modo, pausa, cam, E: P && P.E, base: G && G.base, sonidos: A.listos, usos: A.usos }; } };
+  puerta(); raf = requestAnimationFrame(cuadro); abierta = () => ({ modo, pausa, rival, cam, E: P && P.E, sonidos: A.listos, usos: A.usos, r3d: !!R });
+  return { cierra, arranca: () => { A.despierta(); arranca(); }, get estado() { return abierta ? abierta() : { modo: 'cerrada' }; } };
 }
 
-// ---------- página de entrada (#pelea) ----------
+// ---------- página de entrada (#pelea): los tres rivales ----------
 export function pelea(view) {
-  estilos(); const D = lee(), marca = Object.entries(NIVEL).filter(([k]) => D[k]).map(([k, v]) => `${v.n}: ${D[k].g} ganadas, ${D[k].p} perdidas`).join(' · ');
-  view.innerHTML = `<section class="sec pelea-in"><span class="prueba">Nuevo · en prueba</span><h1>Pelea de boxeo</h1>
-    <p class="lead2">Ya no es solo imitar al coach: enfrente hay un rival que ataca. Esquivás y te cubrís de verdad, y pegás cuando queda abierto. Cuanto mejor la técnica, más daño.</p>
-    <div class="ctas" style="margin-top:16px"><button class="btn big" id="plAbre">Pelear</button></div>
-    <div class="pasos"><div><b>Leé el golpe</b><span>${RIVAL} avisa antes de pegar. Amarillo se esquiva, azul se cubre.</span></div><div><b>Contragolpeá</b><span>Después de una buena defensa queda abierto un segundo: ahí tus golpes valen el doble.</span></div><div><b>Cuidá el aire</b><span>Tirar golpes sin parar te deja sin aguante y pegás la mitad.</span></div></div>
-    <div class="ctas"><a class="btn alt" href="#d/bx">Practicar boxeo antes</a></div>
-    ${marca ? `<p class="marca">Tu marca. ${marca}</p>` : ''}</section>`;
-  view.querySelector('#plAbre').onclick = () => abrirPelea({ alCerrar: () => { if (location.hash === '#pelea') pelea(view); } });
+  estilos(); const D = lee();
+  view.innerHTML = `<section class="sec pelea-in"><span class="prueba">Nuevo · en prueba</span><h1>Pelea</h1>
+    <p class="lead2">Como un juego de baile, pero enfrente hay un rival con barra de vida. Hacé cada técnica cuando llega su dibujo: cuanto mejor te sale, más vida le sacás. Y cuando ataca él, defendete.</p>
+    <div class="rivs">${ORDEN.map((k, i) => { const r = RIVALES[k], ok = abierto(k, D.ganados), g = D.ganados[k], m = D.marca[k]; return `<button class="riv${ok ? '' : ' cerrado'}${g ? ' ganado' : ''}" data-rival="${k}"${ok ? '' : ' aria-disabled="true"'}><i>${i + 1}</i><b>${r.nombre}<small>${r.n}</small></b><span>${r.vida} de vida · ritmo ${r.ritmo}. Pide ${r.pide}.${m ? ` Ganaste ${m.g} y perdiste ${m.p}.` : ''}</span><em>${g ? 'Ganado' : ok ? 'Pelear' : 'Ganale a ' + RIVALES[r.abre].nombre}</em></button>`; }).join('')}</div>
+    <div class="pasos"><div><b>Tu turno</b><span>Perfecto saca 10 de vida, Bien 7, OK 4 y Fallo nada. Tres golpes seguidos bien hechos multiplican el daño, hasta por 3.</span></div><div><b>Turno del rival</b><span>Avisa el golpe con un color antes de tirarlo: azul es cubrirse, amarillo esquivar y violeta levantar la rodilla. Si lo frenás, tu próximo golpe pega más fuerte.</span></div><div><b>Tres rounds</b><span>De ${SEG} segundos. Gana quien deja al otro en cero; si se acaba el tiempo, quien conserva más vida.</span></div></div>
+    <div class="ctas"><a class="btn alt" href="#tecnicas">Repasar las técnicas antes</a></div></section>`;
+  const de = view.querySelector('.riv:not(.cerrado):not(.ganado)') || view.querySelector('.riv:not(.cerrado)');
+  view.querySelectorAll('.riv').forEach(b => b.onclick = () => { if (b.classList.contains('cerrado')) return; abrirPelea({ rival: b.dataset.rival, alCerrar: () => { if (location.hash === '#pelea') pelea(view); } }); });
+  return de;
 }

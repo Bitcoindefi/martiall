@@ -198,7 +198,7 @@ function home() {
     <img class="iniC" src="${DB.set.ch === 'kai' ? 'fotos/inicio.webp' : ''}" alt="" width="237" height="512"${DB.set.ch === 'kai' ? '' : ' hidden'}>
     <div class="iniT"><h1>${vuelve ? '¿Seguimos <em>entrenando?</em>' : 'Aprendé a pelear <em>desde cero</em>'}</h1>
     <p>${vuelve ? (s.streak > 1 ? `Llevás ${s.streak} días seguidos.` : s.wk ? `Esta semana entrenaste ${s.wk} ${s.wk === 1 ? 'vez' : 'veces'}.` : 'Retomá con la clase de hoy, son 5 minutos.') : 'Kai te muestra cada golpe, vos lo copiás. En tu casa y a tu ritmo.'}</p>
-    <div class="ctas"><button class="btn big" id="goClase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Empezar</button><a class="btn ghost" href="#tecnicas">Ver los golpes</a></div></div>
+    <div class="ctas"><button class="btn big" id="goClase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Empezar</button><a class="btn ghost" href="#tecnicas">Ver los golpes</a><a class="btn pelea" href="#pelea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8a4 4 0 0 1 4 4v5a5 5 0 0 1-5 5H9a4 4 0 0 1-4-4V9h3V5a2 2 0 0 0-1-2zm2 15h6v3H9z" fill="currentColor"/></svg>Pelea<small>contra un rival con barra de vida</small></a></div></div>
     <div id="hoy">${claseHTML()}</div>
   </div></section>
   <section class="sec"><h2>¿Qué querés entrenar?</h2>
