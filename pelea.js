@@ -83,7 +83,7 @@ const CSS = `
 .pl h2{font:400 clamp(30px,8vw,44px)/1.05 Anton,sans-serif;margin:0}.pl p{margin:0;color:#d9d3df;font-size:16px;line-height:1.45}
 .pl ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}.pl li{display:grid;grid-template-columns:26px 1fr;gap:10px;color:#d9d3df;font-size:15px;line-height:1.4}
 .pl li i{width:26px;height:26px;border-radius:50%;display:block;border:3px solid #fff;box-sizing:border-box}.pl li b{color:#fff}
-.pl .fila{display:flex;gap:8px;flex-wrap:wrap}.pl .fila>*{flex:1}
+.pl .fila{display:flex;gap:8px;flex-wrap:wrap}.pl .fila>*{flex:1 1 40%}
 .pl .est{font-size:14px;color:#f5b82e}.pl .est:empty{display:none}
 .pl .cuenta{font:400 clamp(120px,44vmin,260px)/1 Anton,sans-serif;text-align:center;text-shadow:0 6px 0 #000}
 .pl .aro{width:150px;height:150px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font:700 16px Barlow,sans-serif;background:conic-gradient(#35d07f var(--p,0%),#2a2633 0)}
@@ -277,7 +277,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   function pinta() {
     const E = P.E, r = Math.max(0, Math.ceil(E.reloj)), a = E.vos / 100, b = E.rival / E.max;
     for (const [id, v] of [['#plV', a], ['#plVu', a], ['#plRv', b], ['#plRu', b]]) $(id).style.transform = `scaleX(${v})`;
-    $('#plCombo').innerHTML = E.practica ? '' : (E.combo >= 2 ? `Combo ${E.combo} <b>x${String(E.mult).replace('.', ',')}</b>` : '') + (E.bono > 1 ? ' <em>Golpe +50 %</em>' : '');
+    $('#plCombo').innerHTML = E.practica ? '' : (E.combo >= 2 ? `Combo ${E.combo}${E.mult > 1 ? ` <b>x${String(E.mult).replace('.', ',')}</b>` : ''}` : '') + (E.bono > 1 ? ' <em>Golpe +50 %</em>' : '');
     $('#plRt').textContent = E.practica ? '' : Math.ceil(E.rival) + ' / ' + E.max;
     $('#plR').textContent = E.fase === 'descanso' ? 'Descanso' : 'Round ' + E.round + ' de ' + ROUNDS; $('#plT').textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0');
   }
