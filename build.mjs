@@ -8,7 +8,7 @@ await mkdir(`${OUT}/voice`, { recursive: true });
 for (const f of ['index.html', 'app.js', 'coach.js', 'moves.js', 'track.js', 'fx.js', 'voice.js', 'scenes.js', 'moves2.js', 'duo.js', 'social.js', 'studio.js', 'run.js', 'clase.js', 'coach3d.js', 'arena3d.js', 'stage3d.js', 'fotos.js', 'bolsa3d.js', 'impacto3d.js', 'pelea.js', 'pelea-motor.js', 'pelea-gestos.js', 'sfx.js', 'sw.js', 'manifest.webmanifest']) await cp(f, `${OUT}/${f}`);
 await cp('icons', `${OUT}/icons`, { recursive: true }); await cp('fotos', `${OUT}/fotos`, { recursive: true });
 // Coach 3D: cuerpo MakeHuman (CC0), animaciones CC0 (Mesh2Motion) y three.js; muestra3d.html es la página de prueba
-await cp('muestra3d.html', `${OUT}/muestra3d.html`); await cp('3d', `${OUT}/3d`, { recursive: true }); await cp('ring', `${OUT}/ring`, { recursive: true }); await cp('sfx', `${OUT}/sfx`, { recursive: true });
+await cp('creditos.html', `${OUT}/creditos.html`); await cp('3d', `${OUT}/3d`, { recursive: true }); await cp('ring', `${OUT}/ring`, { recursive: true }); await cp('sfx', `${OUT}/sfx`, { recursive: true });
 await cp('voice.json', `${OUT}/voice/voice.json`);
 // Comunidad: la URL y la clave pública (anon) de Supabase van al cliente; la base se prepara con supabase/schema.sql.
 const E = process.env, SBURL = E.NEXT_PUBLIC_SUPABASE_URL || E.SUPABASE_URL || '', SBKEY = E.NEXT_PUBLIC_SUPABASE_ANON_KEY || E.SUPABASE_ANON_KEY || E.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
@@ -39,7 +39,7 @@ await writeFile(`${OUT}/voice/status.json`, JSON.stringify({ ok: ok.sort(), miss
 console.log(`voces: ${ok.length} listas, ${miss.length} sin descargar ${miss.join(',')}`);
 // Tutoriales en video: el video de cada clase (tutoriales/<id>.mp4, sin sonido) + la voz del coach (voice/clase-<id>.mp3)
 // se unen acá en dist/videos/<id>.mp4, con audio. Si no se puede, se recupera el del despliegue anterior.
-const TUT = ['patadas', 'golpes'], vids = [];
+const TUT = ['patadas', 'rkick', 'guardias', 'pasos', 'golpes', 'calistenia', 'yoga', 'karate'], vids = [];
 await mkdir(`${OUT}/videos`, { recursive: true });
 let FF = null; try { FF = (await import('ffmpeg-static')).default; } catch (e) { console.log('ffmpeg no disponible:', e.message); }
 const { execFileSync } = await import('node:child_process'), { existsSync } = await import('node:fs');
