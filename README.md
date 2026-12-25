@@ -13,6 +13,27 @@ Publicada en https://martiall.vercel.app
 - Arma tu entrenamiento: combina módulos de cualquier disciplina (rutinas, sombra libre, cardio, técnicas sueltas) con descansos.
 - Funciona sin conexión una vez instalada (service worker) y se instala como app.
 
+## Modo Pelea (en prueba)
+
+`#pelea`, o el botón Pelea del inicio. Se juega como un juego de baile, pero enfrente hay un rival con barra de vida.
+
+- **Tu turno:** las técnicas llegan por un carril y se hacen cuando el dibujo entra en el círculo. Perfecto saca 10 de vida, Bien 7, OK 4 y Fallo 0. El combo multiplica el daño (x1,5, x2, x3), igual que los puntos del juego.
+- **Turno del rival:** avisa el golpe antes de tirarlo, con un cartel y un color: azul es cubrirse, amarillo esquivar y violeta levantar la rodilla (bloqueo de patada). Si lo frenás no perdés vida y tu próximo golpe pega un 50 % más. Si no, baja tu barra y se corta el combo.
+- **Rounds:** 3 de 60 segundos con 15 de descanso. Gana quien deja al otro en 0; si se acaba el tiempo, quien conserva más vida (en proporción).
+- **Rivales:** Beto (Principiante, 100 de vida, lento: jab, directo y guardia), Ramos (Boxeador, 150, medio: ganchos, uppercut y esquiva) y Niran (Muay Thai, 200, rápido: patadas, rodillas, codos y bloqueo de patada). Ganarle a uno abre el siguiente; el progreso queda en el teléfono (`mt-pelea`).
+- Sin cámara la pelea corre igual para practicar, sin notas ni daño, y la pantalla lo dice. Si la cámara te pierde, la pelea espera.
+- `pelea-motor.js` tiene las reglas y los rivales, `pelea-gestos.js` lee la esquiva y el bloqueo, y `pelea.js` es la pantalla, el rival 3D y el sonido. Los dos primeros no tocan el DOM. Las técnicas se puntúan con los mismos criterios de `moves.js` y `track.js` que el juego de siempre.
+- Un rival puede tener modelo propio: `3d/rivales/manifest.json` con `{ "principiante": { "dir": "rivales/beto" } }` carga esa carpeta, con el mismo formato que `3d/coach`. Si no está, pelea el personaje que la app ya tiene, con otro pantalón.
+- Sonido: golpes, avisos, campana y público generados con ElevenLabs (`sfx/`). Si un archivo no carga suena la versión sintetizada.
+
+```
+npm test
+```
+
+corre las 24 pruebas de reglas y de gestos, sin cámara, con peleas simuladas por rival y por habilidad. `tests/gestos-video.html` pasa un video por el detector de postura real; no se publica.
+
+Falta: probarlo personas en un teléfono real (demora de la cámara, notas de cada técnica, esquiva y bloqueo de patada), ajustar los números jugando, y la voz del coach para la pelea.
+
 ## Estructura
 
 | Archivo | Qué hace |
@@ -25,6 +46,8 @@ Publicada en https://martiall.vercel.app
 | `scenes.js` | Fondos por disciplina (ring, dojo, parque, pista, ruinas, bosque, jaula, colchoneta, Daguestán, templo Shaolin) y logo. |
 | `duo.js` | Técnicas en pareja: agarres pegados al cuerpo del compañero en cada fase (derribos y proyecciones). |
 | `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. |
+| `pelea.js`, `pelea-motor.js`, `pelea-gestos.js` | Modo Pelea: pantalla y rival 3D, reglas y rivales, y lectura de la esquiva y el bloqueo con la cámara. |
+| `sfx.js`, `sfx/` | Efectos de sonido del juego y de la pelea, generados con ElevenLabs. De dónde sale cada uno: `sfx/FUENTE.md`. |
 | `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
 | `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
 

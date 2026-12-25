@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Prueba de gestos sobre un video</title>
+<!-- No se publica. Pasa un video cuadro por cuadro por el detector de postura y por pelea-gestos.js, y deja el resultado en window.RES.
+     Uso: tests/gestos-video.html?v=ring/jab.mp4&a=36&b=50 -->
+<video id="v" muted playsinline crossorigin="anonymous"></video>
+<script type="module">
+import * as TR from '../track.js'; import { crearGestos } from '../pelea-gestos.js';
+const q = new URLSearchParams(location.search), v = document.getElementById('v'), a = +q.get('a') || 0, fps = +q.get('fps') || 30;
+try {
+  v.src = '../' + q.get('v'); await new Promise((ok, ko) => { v.onloadeddata = ok; v.onerror = () => ko(new Error('video')); }); await TR.loadPose();
+  const b = Math.min(+q.get('b') || v.duration, v.duration), g = crearGestos(), out = { golpes: [], visto: 0, cuadros: 0, esquiva: 0, guardia: 0, calibra: null, mundo: 0, extMax: [0, 0] };
+  for (let t = a; t < b; t += 1 / fps) {
+    v.currentTime = t; await new Promise(ok => { v.onseeked = ok; }); const d = TR.detectAll(v, t * 1000), r = g.lee(d && d.l, d && d.w, v.videoWidth, v.videoHeight, t);
+    out.cuadros++; if (d) out.visto++; if (d && d.w) out.mundo++; if (r.esquiva) out.esquiva++; if (r.guardia) out.guardia++; if (g.base && out.calibra === null) out.calibra = +(t - a).toFixed(2);
+    r.ext.forEach((e, i) => { out.extMax[i] = Math.max(out.extMax[i], +e.toFixed(2)); }); for (const x of r.golpes) out.golpes.push({ ...x, t: +t.toFixed(2), q: +x.q.toFixed(2) });
+  }
+  window.RES = out;
+} catch (e) { window.RES = { error: String(e && e.message || e) }; }
+</script>

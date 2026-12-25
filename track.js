@@ -29,11 +29,13 @@ export function loadPose() {
   loading.catch(() => { loading = null; });
   return loading;
 }
-export function detect(video, now) {
+// l: puntos en la imagen (0 a 1); w: los mismos en metros, con profundidad (los usa la pelea para ver un golpe que viene hacia la cámara)
+export function detectAll(video, now) {
   if (!landmarker || video.readyState < 2) return null;
   let ts = Math.round(now); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
-  try { const r = landmarker.detectForVideo(video, ts); return r?.landmarks?.[0] || null; } catch (e) { return null; }
+  try { const r = landmarker.detectForVideo(video, ts), l = r?.landmarks?.[0]; return l ? { l, w: r.worldLandmarks?.[0] || null } : null; } catch (e) { return null; }
 }
+export function detect(video, now) { return detectAll(video, now)?.l || null; }
 
 // ---------- puntuación ----------
 const IDX = { s: [11, 12], e: [13, 14], w: [15, 16], h: [23, 24], k: [25, 26], a: [27, 28] };
