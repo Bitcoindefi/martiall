@@ -188,6 +188,11 @@ async function lugar(T, S, ruta) {
   if (!S.lugares[ruta]) S.lugares[ruta] = new Promise((ok, ko) => new T.GLTFLoader().load(S.base + ruta, g => ok(g.scene), undefined, ko)).catch(e => { console.warn('escenario:', e && e.message); delete S.lugares[ruta]; return null; });
   return S.lugares[ruta];
 }
+// El rival de siempre: el luchador de la app con el casco de gallo y los guantes, en una copia propia para poder vestirlo de cada rival.
+async function gallo(T, S) {
+  if (!S.gallo) S.gallo = (async () => { const { createCoach } = await import('./coach3d.js'), S3 = await import('./stage3d.js'), c = await createCoach(T, { base: S.base, face: S3.FACE, gear: 'box' }), g = new T.Group(); g.add(c.root); S.sc.add(g); await c.setMask(S3.CASCO); c.setGear('box'); c.setHand('fist'); g.visible = false; return { g, c, gallo: true, texturas: new Map() }; })().catch(e => { console.warn('rival:', e && e.message); S.gallo = null; return null; });
+  return S.gallo;
+}
 async function propio(T, S, rival) {
   try { const r = await fetch(S.base + 'rivales/manifest.json'); if (!r.ok) return null; const m = (await r.json())[rival]; if (!m || !m.dir) return null;
     const { createCoach } = await import('./coach3d.js'), c = await createCoach(T, { base: S.base, dir: m.dir, gear: 'none' }), g = new T.Group(); g.add(c.root); S.sc.add(g); return { g, c, propio: true, esc: m.escenario || null }; } catch (e) { return null; }
@@ -197,7 +202,7 @@ async function escena(el, rival) {
   let S3, S; try { S3 = await import('./stage3d.js'); S = await S3.load(); } catch (e) { S = null; }
   if (!S) return null;
   try {
-    S3.unmount(); const T = S.T, par = await propio(T, S, rival) || S.par || (S.par = await S3.pareja(T, S.base, S.sc)), c = par.c, A = ASPECTO[rival] || ASPECTO.principiante;
+    S3.unmount(); const T = S.T, par = await propio(T, S, rival) || await gallo(T, S) || S.par || (S.par = await S3.pareja(T, S.base, S.sc)), c = par.c, A = ASPECTO[rival] || ASPECTO.principiante;
     await c.prepare([...new Set(RIVALES[rival].ataques.map(a => ATAQUE[a[0]].mov)), 'esquiva']);
     const { createImpacto } = await import('./impacto3d.js'), imp = createImpacto(T); S.sc.add(imp.g);
     // el rival va con el material cómic; si falla o el teléfono no da, queda con el material con que vino
@@ -207,9 +212,11 @@ async function escena(el, rival) {
     if (esc) { esc.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); S.sc.add(esc); S.arena.root.visible = false; S.sc.background = new T.Color('#ffd23f'); }
     const cam = new T.PerspectiveCamera(36, 1, 0.1, 40), EX = new T.Vector3(1, 0, 0), Q = new T.Quaternion(), mira = new T.Vector3(0, A.y, 0), st = c.state;
     const fuera = [S.mir, S.bag && S.bag.g, S.el && S.el.g, S.imp && S.imp.g].filter(Boolean).map(o => [o, o.visible]);
-    fuera.forEach(([o]) => { o.visible = false; }); par.g.visible = true; par.g.position.set(0, 0, 0); par.g.scale.setScalar(A.esc); par.g.rotation.set(0, 0, 0); if (!par.propio) { c.setGear('box'); c.setHand('fist'); }   // el modelo propio ya trae los guantes puestos
+    fuera.forEach(([o]) => { o.visible = false; }); par.g.visible = true; par.g.position.set(0, 0, 0); par.g.scale.setScalar(A.esc); par.g.rotation.set(0, 0, 0); if (!par.propio && !par.gallo) { c.setGear('box'); c.setHand('fist'); }   // el modelo propio ya trae los guantes puestos
     // el pantalón de cada rival: se tiñe el material y al salir vuelve a como estaba
-    const tela = []; if (S.par && par !== S.par) S.par.g.visible = false; if (!par.propio) par.g.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (/short/i.test(o.name + ' ' + (m.name || '')) && m.color) { tela.push([m, m.color.clone()]); m.color.setRGB(...A.short); } });
+    const tela = []; if (S.par && par !== S.par) S.par.g.visible = false; if (!par.propio && !par.gallo) par.g.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (/short/i.test(o.name + ' ' + (m.name || '')) && m.color) { tela.push([m, m.color.clone()]); m.color.setRGB(...A.short); } });
+    // cada rival con su gallo: casco, piel, pantalón, guantes y proporciones propias
+    let deshace = null; if (par.gallo) try { const GL = await import('./gallos.js'); deshace = GL.visteGallo(T, c, rival, par.texturas); par.g.scale.setScalar(GL.GALLOS[rival] ? GL.GALLOS[rival].esc : A.esc); } catch (e) { console.warn('gallo:', e && e.message); }
     // el efecto cómic va sobre el luchador ya vestido: guantes puestos y pantalón teñido
     if (sinComic() !== true) try { const K = await import('./comic3d.js'); comic = K.createComic(T); traje = comic.viste(c.root); ritmo = comicFijo() === '1' ? null : K.cuidaRitmo(traje); if (esc) trajeEsc = comic.viste(esc, { ancho: 0, borde: 0 }); } catch (e) { console.warn('material cómic:', e && e.message); comic = null; }
     c.mix.stopAllAction(); st.idle.reset(); st.idle.play(); st.act = st.idle; st.cur = null; st.cap = null;
@@ -237,7 +244,7 @@ async function escena(el, rival) {
       },
       get comic() { return !comic || !traje ? 'no' : traje.tinta ? 'completo' : 'sin tinta'; },
       get lugar() { return !!esc; },
-      cierra() { if (traje) traje.quita(); if (trajeEsc) trajeEsc.quita(); if (esc) { S.sc.remove(esc); S.arena.root.visible = true; S.sc.background = fondo; } S.sc.remove(imp.g); tela.forEach(([m, col]) => m.color.copy(col)); par.g.visible = false; par.g.rotation.set(0, 0, 0); par.g.position.set(0, 0, 0); par.g.scale.set(1, 1, 1); if (par.propio) S.sc.remove(par.g); else c.setGear('wraps'); fuera.forEach(([o, v]) => { o.visible = v; }); if (S.cv.parentNode === el) S.cv.remove(); S.w = 0; S.pose = null; }
+      cierra() { if (traje) traje.quita(); if (trajeEsc) trajeEsc.quita(); if (esc) { S.sc.remove(esc); S.arena.root.visible = true; S.sc.background = fondo; } S.sc.remove(imp.g); tela.forEach(([m, col]) => m.color.copy(col)); if (deshace) deshace(); par.g.visible = false; par.g.rotation.set(0, 0, 0); par.g.position.set(0, 0, 0); par.g.scale.set(1, 1, 1); if (par.propio) S.sc.remove(par.g); else if (!par.gallo) c.setGear('wraps'); fuera.forEach(([o, v]) => { o.visible = v; }); if (S.cv.parentNode === el) S.cv.remove(); S.w = 0; S.pose = null; }
     };
   } catch (e) { console.warn('pelea 3D:', e && e.message); return null; }
 }
