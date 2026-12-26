@@ -90,7 +90,7 @@ export function rendido(DB, save, k, r) {
   return {
     ok: true, nuevo: c.id,
     html: `<div class="cnF ok" data-cn="${c.id}">${dibujo(c.id)}<h2>¡${c.n}!</h2><p>Aprobaste el examen con ${pct} % de precisión.</p><p class="cnE" data-cne>Anotando tu certificado en Stellar…</p><div class="row" data-cnb></div></div>`,
-    despues(root) { pinta(root.querySelector('[data-cn]'), DB, save, c.id); }
+    despues(root) { void pinta(root.querySelector('[data-cn]'), DB, save, c.id); }
   };
 }
 // completa el cartel cuando el servidor contesta. Lo que viene de afuera se escribe como texto, nunca como HTML
@@ -105,7 +105,7 @@ async function pinta(caja, DB, save, id) {
   b.innerHTML = '<a class="btn alt" data-cnver>Ver certificado</a>' + (g.tx ? '<button class="btn" data-cnshare>Compartir</button>' : '');
   b.querySelector('[data-cnver]').setAttribute('href', ruta(g.cert, g.tx));
   const s = b.querySelector('[data-cnshare]');
-  if (s) s.onclick = () => { compartir(g, s); };
+  if (s) s.onclick = () => { void compartir(g, s); };
 }
 async function compartir(g, boton) {
   const n = C[g.cert.cinturon].n, url = link(g.cert, g.tx);
@@ -155,7 +155,7 @@ export function pendientes(DB, save) {
   if (navigator.onLine === false) return;
   for (const c of CINTURONES) {
     const g = guardado(DB, c.id);
-    if (g && !g.tx) certificar(DB, save, c.id);
+    if (g && !g.tx) void certificar(DB, save, c.id);
   }
 }
 
@@ -198,7 +198,7 @@ function llena(view, d) {
   pon('[data-id]', d.cert.id);
   if (!d.tx) return;
   pon('[data-tx]', d.tx);
-  view.querySelector('[data-ver]').setAttribute('href', `${VISOR}/tx/${d.tx}`);
+  view.querySelector('[data-ver]').setAttribute('href', `${VISOR}/tx/${encodeURIComponent(d.tx)}`);
 }
 async function enStellar(est, d) {
   const di = (cl, t) => {
@@ -207,7 +207,7 @@ async function enStellar(est, d) {
     est.textContent = t;
   };
   try {
-    const [inf, tx] = await Promise.all([fetch('api/cinturon').then(r => r.json()), fetch(`${HORIZON}/transactions/${d.tx}`).then(r => (r.ok ? r.json() : null))]);
+    const [inf, tx] = await Promise.all([fetch('api/cinturon').then(r => r.json()), fetch(`${HORIZON}/transactions/${encodeURIComponent(d.tx)}`).then(r => (r.ok ? r.json() : null))]);
     if (!inf?.activo) {
       di('', 'Este sitio no tiene prendida la cuenta de Martiall, así que no se puede comprobar desde acá. La transacción se puede ver en Stellar.');
       return;

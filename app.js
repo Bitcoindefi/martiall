@@ -123,7 +123,13 @@ function route() {
   document.body.classList.toggle('has-planbar', a === 'armar');
   // punto rojo de novedad en Técnicas y Comunidad hasta que se visitan
   [['tecnicas', 'mt-new-tec2'], ['comunidad', 'mt-new-com2']].forEach(([t, k]) => { if (a === t) lsSet(k); const el = document.querySelector(`.tabbar a[data-tab="${t}"]`); if (el) el.classList.toggle('hasnew', !lsGet(k)); });
-  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'clase' && CLASES[b]) clase(view, b, { ch: DB.set.ch, opts: coachOpts(M[CLASES[b].tech], CLASES[b].disc), publish: SB && SB.url ? (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) : null }); else if (a === 'pelea') { view.innerHTML = ''; import('./pelea.js').then(m => { if (location.hash === '#pelea') m.pelea(view); }).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Pelea</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); } else if (a === 'progreso') prog(); else if (a === 'certificado') CINT.pagina(view, b); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
+  // el certificado de un cinturón tiene su propia página (cinturon.js)
+  if (a === 'certificado') {
+    void CINT.pagina(view, b);
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'clase' && CLASES[b]) clase(view, b, { ch: DB.set.ch, opts: coachOpts(M[CLASES[b].tech], CLASES[b].disc), publish: SB && SB.url ? (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) : null }); else if (a === 'pelea') { view.innerHTML = ''; import('./pelea.js').then(m => { if (location.hash === '#pelea') m.pelea(view); }).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Pelea</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); } else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -426,9 +432,9 @@ const caminoTxt = () => {
 function caminoHTML() {
   const V = DB.vistos || {}, sig = caminoSigue();
   const nombre = id => M[id] ? `<a href="#t/${id}">${RING[id]}</a>` : `<span>${RING[id]}</span>`;
-  const tramos = CAMINO.map(([n, ids], k) => `<details class="camD"${ids.includes(sig) || (!sig && !k) ? ' open' : ''}><summary class="camN"><b>${k + 1}. ${n}</b><span data-camn="${k}">${ids.filter(i => V[i]).length} de ${ids.length}</span></summary><div class="tutV">${ids.map(id => caminoFig(id, nombre(id), sig)).join('')}</div><div data-cnodo="${k}">${CINT.nodoHTML(k, DB, ids)}</div></details>`).join('');
+  const tramos = CINT.tiraHTML(DB) + CAMINO.map(([n, ids], k) => `<details class="camD"${ids.includes(sig) || (!sig && !k) ? ' open' : ''}><summary class="camN"><b>${k + 1}. ${n}</b><span data-camn="${k}">${ids.filter(i => V[i]).length} de ${ids.length}</span></summary><div class="tutV">${ids.map(id => caminoFig(id, nombre(id), sig)).join('')}</div><div data-cnodo="${k}">${CINT.nodoHTML(k, DB, ids)}</div></details>`).join('');
   const rondas = Object.entries(RONDAS).map(([id, t]) => caminoFig(id, `<span>${t}</span>`)).join('');
-  return `<div class="ringBox"><h2>Tu camino, video a video</h2><p class="camP" data-camp>${caminoTxt()}</p>${CINT.tiraHTML(DB)}${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}</div>`;
+  return `<div class="ringBox"><h2>Tu camino, video a video</h2><p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}</div>`;
 }
 // la clase se puede guardar en el teléfono: los videos van a un depósito aparte y se reproducen desde ahí, sin red
 const RINGV = 'v9', RINGMB = {asalto: 7.9, blancos: 7.6, calor: 12.0, check: 7.0, combo: 6.5, combo2: 7.5, combo3: 7.4, contra: 7.2, cross: 7.2, elbow: 7.0, esquiva: 7.2, frontkick: 7.4, gmt: 6.4, highkick: 7.7, hook: 7.3, jab: 6.6, knee: 7.7, lowkick: 7.9, rkick: 7.9, sidekick: 7.5, sparring: 9.6, teep: 6.8, upper: 7.0, serie: 1.8, serie2: 2.0, hook2: 11.3, upper2: 9.0, body: 9.2, liver: 9.2, overhand: 9.2, elbow2: 9.3};
@@ -514,8 +520,10 @@ document.addEventListener('ended', e => {
 }, true);
 // examen de cinturón: un minuto con cámara de las técnicas del tramo (reglas en cinturones.js)
 document.addEventListener('click', e => {
-  const b = e.target && e.target.closest && e.target.closest('[data-examen]'); if (!b) return;
-  const k = +b.dataset.examen, s = CAMINO[k] && CINT.sesion(k, CAMINO[k][1], M); if (s) play({ ...s, sub: 'Tu camino, tramo ' + (k + 1) });
+  const b = e.target?.closest?.('[data-examen]');
+  if (!b) return;
+  const k = Number(b.dataset.examen), s = CAMINO[k] ? CINT.sesion(k, CAMINO[k][1], M) : null;
+  if (s) play({ ...s, sub: 'Tu camino, tramo ' + (k + 1) });
 });
 function tut(id) {
   const m = M[id], P = prep(m), d = m.d[0], phases = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
@@ -764,7 +772,7 @@ async function finish() {
   const cn = c.examen != null ? CINT.rendido(DB, save, c.examen, { cam: PL.cam, avg, medidos: PL.res.filter(r => r.s != null && !r.msg?.startsWith('No te veo')).length, total: PL.res.length }) : null;
   const url = blob ? URL.createObjectURL(blob) : null, ext = blob && /mp4/.test(blob.type) ? 'mp4' : 'webm';
   const lead = Object.keys(per)[0] || (PL.tl.steps.find(x => !x.rest) || PL.tl.steps[0]).id;
-  $('#resIn').innerHTML = `${cn ? cn.html : ''}<div class="big"><div class="picto">${pic(lead)}</div><div><p style="margin:0;color:var(--mute);font-weight:600">${c.title}, ${c.sub}</p><div class="score">${PL.cam ? PL.score : PL.res.length}<span style="font-size:22px;margin-left:6px">${PL.cam ? 'puntos' : 'repeticiones'}</span></div>${PL.cam ? `<div class="stars" aria-label="${stars} de 5 estrellas">${starStr(stars)}</div><p style="margin:4px 0 0">Precisión técnica media: <b class="num">${Math.round(avg * 100)} %</b></p>` : '<p style="margin:4px 0 0">Sesión sin cámara: no hay puntuación, pero cuenta para tu racha.</p>'}</div></div>
+  $('#resIn').innerHTML = `<div class="big"><div class="picto">${pic(lead)}</div><div><p style="margin:0;color:var(--mute);font-weight:600">${c.title}, ${c.sub}</p><div class="score">${PL.cam ? PL.score : PL.res.length}<span style="font-size:22px;margin-left:6px">${PL.cam ? 'puntos' : 'repeticiones'}</span></div>${PL.cam ? `<div class="stars" aria-label="${stars} de 5 estrellas">${starStr(stars)}</div><p style="margin:4px 0 0">Precisión técnica media: <b class="num">${Math.round(avg * 100)} %</b></p>` : '<p style="margin:4px 0 0">Sesión sin cámara: no hay puntuación, pero cuenta para tu racha.</p>'}</div></div>
     ${PL.cam ? `<div class="counts"><div style="background:#35e0ff"><b>${cnt.p}</b><span>Perfecto</span></div><div style="background:#f5b82e"><b>${cnt.b}</b><span>Bien</span></div><div style="background:#ff9a3d"><b>${cnt.o}</b><span>OK</span></div><div style="background:#ff6b5f"><b>${cnt.f}</b><span>Fallo</span></div></div>` : ''}
     <h2>Por técnica</h2><div class="per">${Object.entries(per).map(([id, o]) => { const tip = Object.entries(o.msgs).sort((a, b) => b[1] - a[1])[0]; return `<a class="r" href="#t/${id}" style="text-decoration:none"><div class="picto">${pic(id)}</div><div><b>${M[id].n}</b><small>${o.k ? (tip ? 'A corregir: ' + tip[0] : 'Técnica limpia en todas las repeticiones') : o.n + ' repeticiones'}</small></div><span class="num" style="text-align:right;font-size:22px">${o.k ? Math.round(o.sum / o.k * 100) + ' %' : '—'}</span></a>`; }).join('')}</div>
     ${url ? `<h2>Tu video</h2><video src="${url}" controls playsinline></video>` : ''}<div class="row"><button class="btn" id="edShare">${url ? 'Editar y compartir en redes' : 'Crear tarjeta para redes'}</button>${url ? `<a class="btn alt" href="${url}" download="martiall-${new Date().toISOString().slice(0, 10)}.${ext}">Descargar</a>` : ''}</div>
@@ -773,15 +781,19 @@ async function finish() {
   $('#res').hidden = false; $('#res').scrollTop = 0; document.body.style.overflow = 'hidden';
   // el certificado se abre en la app: al ir a verlo se cierra esta pantalla
   $('#resIn').onclick = cn ? e => { if (e.target.closest('[data-cnver]')) { $('#res').hidden = true; document.body.style.overflow = ''; if (url) URL.revokeObjectURL(url); } } : null;
-  if (cn) cn.despues($('#resIn'));
+  if (cn) {
+    $('#resIn').insertAdjacentHTML('afterbegin', cn.html);
+    cn.despues($('#resIn'));
+  }
   const rt = $('#resTut'); if (rt) rt.onclick = () => { $('#res').hidden = true; document.body.style.overflow = ''; if (url) URL.revokeObjectURL(url); };
   $('#again').onclick = () => { $('#res').hidden = true; play(c); };
   $('#back').onclick = () => { $('#res').hidden = true; document.body.style.overflow = ''; if (url) URL.revokeObjectURL(url); route(); };
   $('#edShare').onclick = () => studio({ blob, title: c.title, data: { kind: 'entreno', disc: c.disc, discName: DISC[c.disc]?.n, color: DISC[c.disc]?.c, score: PL.cam ? PL.score : 0, reps: PL.res.length, stars: PL.cam ? stars : 0 } });
-  if (stars >= 4 || (cn && cn.nuevo)) { SFX.p(); }
+  if (stars >= 4 || cn?.nuevo) { SFX.p(); }
 }
 
-$('.brand svg').outerHTML = LOGO; paintCoachBtn(); paintBadge(); CINT.pendientes(DB, save); VO.init().then(() => { if (location.hash.startsWith('#t/')) route(); }); route();
+$('.brand svg').outerHTML = LOGO; paintCoachBtn(); paintBadge(); VO.init().then(() => { if (location.hash.startsWith('#t/')) route(); }); route();
+CINT.pendientes(DB, save);   // cinturones ganados sin conexión: se anotan en Stellar al volver
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // al volver a la app se busca si hay versión nueva; si la hay, se recarga sola, salvo en pleno entrenamiento o con un video en marcha
   const habia = !!navigator.serviceWorker.controller; let nueva = false;

@@ -11,7 +11,7 @@ try {
 } catch {
   // todavía no hay .env: se crea más abajo
 }
-const ya = actual.match(/^STELLAR_ISSUER_SECRET=(S[A-Z2-7]{55})\s*$/m);
+const ya = /^STELLAR_ISSUER_SECRET=(S[A-Z2-7]{55})\s*$/m.exec(actual);
 const par = ya ? Keypair.fromSecret(ya[1]) : Keypair.random();
 if (ya) console.log('Ya hay una cuenta emisora en .env:', par.publicKey());
 process.stdout.write('Pidiéndole fondos de prueba a friendbot… ');

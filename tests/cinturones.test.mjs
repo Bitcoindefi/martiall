@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Keypair, Account, Networks } from '@stellar/stellar-sdk';
-import { CINTURONES, C, UMBRAL, deTramo, examen, estado, siguiente, nota, certificado, certValido, texto, huella, aLink, deLink, comprobar, idNuevo, txValida } from '../cinturones.js';
+import { CINTURONES, C, UMBRAL, deTramo, examen, estado, siguiente, nota, certificado, certValido, texto, huella, aLink, deLink, comprobar, idNuevo, txValida, soloHex } from '../cinturones.js';
 import { crearCertificador, atender, Rechazo } from '../servidor/certificar.js';
 import { M } from '../moves.js'; import '../moves2.js';
 
@@ -134,4 +134,11 @@ test('la función web contesta GET y POST en JSON, sin mostrar la clave', async 
   assert.deepEqual((await pide('POST', { cert: { x: 1 } })), { st: 400, j: { ok: false, por: 'certificado-invalido' }, txt: '{"ok":false,"por":"certificado-invalido"}' });
   assert.equal((await pide('POST', '{mal')).j.por, 'json');
   assert.equal((await pide('DELETE')).st, 405);
+});
+
+test('lo que sale de un link solo trae dígitos hexadecimales', () => {
+  assert.equal(soloHex('00ff9a'), '00ff9a'); assert.equal(soloHex('ab"><x y=1>cd'), 'ab1cd'); assert.equal(soloHex(''), ''); assert.equal(soloHex(null), '');
+  const c = cert0(), tx = 'ab'.repeat(32), d = deLink(aLink(c, tx));
+  assert.deepEqual(d, { cert: c, tx }); assert.equal(deLink(aLink(c, '')).tx, null);
+  assert.equal(deLink(aLink(c, tx.slice(2) + '">')), null); assert.equal(deLink(aLink({ ...c, id: 'javascript:alert(' }, tx)), null);
 });
