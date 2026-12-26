@@ -265,6 +265,33 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
       const m = h.clone().lerp(abajo, Math.max(load, hit > 0 && t < 0.38 ? 1 - hit : 0)).lerp(arriba, hit); reach('r', m, v3(-0.35, -1, -0.2), v3(0.2, 0.2, -1).lerp(v3(-1, 0.1, 0.1), Math.max(load, hit)), 1);
       reach('l', wpos(bone('hand_l')).lerp(v3(c.x + 0.10, c.y - 0.13, c.z + 0.17), hit), v3(0.6, -1, 0), v3(-0.3, 0.2, -1), 1); } }; }
 
+  // ---------- Golpes de la segunda tanda: gancho de atrás, uppercut de adelante, gancho al hígado, volado, codo ascendente y directo al cuerpo ----------
+  // g: { s: mano que pega, carga y golpe: [inicio, fin], vuelta: [inicio, fin], yL/yH: giro al cargar y al pegar, baja: cuánto se flexiona al pegar (bajaL al cargar), av: avance,
+  //      inc: inclinación adelante, lad: caída al costado, pie: cuánto sube y gira el talón, mano(hombro, cabeza, largo del brazo, load, hit, mano en guardia, ida): dónde va la mano, codo: polo del codo al pegar, pulgar }
+  // piernas = 0 deja las piernas rectas: es el error que muestran los tutoriales
+  const golpe = g => (t, { piernas = 1, cubre = 1 } = {}) => {
+    const load = ss(...g.carga, t) * (1 - ss(...g.golpe, t)), hit = ss(...g.golpe, t) * (1 - ss(...g.vuelta, t)), a = g.yL * load + g.yH * hit, o = g.s === 'l' ? 'r' : 'l', x = g.s === 'l' ? 1 : -1;
+    return { load, hit, arm() { root.updateMatrixWorld(true); const i = pierna('l'), d = pierna('r'), k = RESTW.armLen, F = v3(0, 0, 1), baja = ((g.bajaL || 0) * load + (g.baja || 0) * hit) * piernas, inc = (g.incL || 0) * load + (g.inc || 0) * hit, lad = (g.ladL || 0) * load + (g.lad || 0) * hit;
+      mueve((g.dx || 0) * Math.max(load, hit), -baja, (g.av || 0) * hit); yaw('pelvis', a * 0.5); giro('spine_01', inc * 0.4, a * 0.17); giro('spine_02', inc * 0.4, a * 0.17); giro('spine_03', inc * 0.2, a * 0.16);
+      if (lad) for (const n of ['spine_01', 'spine_02', 'spine_03']) { setWorld(bone(n), ROT(F, lad / 3).multiply(wq(bone(n)))); root.updateMatrixWorld(true); }
+      root.updateMatrixWorld(true); mirar(0.9);
+      const pl = g.s === 'l' ? hit : 0, pr = g.s === 'r' ? hit : 0, A = i.A.clone(), D = d.A.clone(); A.y += 0.05 * g.pie * pl; D.y += 0.075 * g.pie * pr;
+      pata('l', i, A, i.P, 0.35, -0.55, pl * g.pie); pata('r', d, D, d.P.clone().add(v3(0.10, 0, 0.12)), 0.55, -0.25, pr * g.pie);
+      const S = wpos(bone('upperarm_' + g.s)), h = wpos(bone('hand_' + g.s)), c = wpos(bone('head')), H = g.mano(S, c, k, load, hit, h, t < g.golpe[1] && t > g.golpe[0] ? 1 - hit : 0); reach(g.s, H, v3(x * 0.45, -1, 0).lerp(v3(x * g.codo[0], g.codo[1], g.codo[2]), Math.max(hit, load * (g.codoL || 0))), v3(-x * 0.3, 0.25, -1).lerp(v3(x * g.pulgar[0], g.pulgar[1], g.pulgar[2]), hit), 1);
+      if (cubre) { const z = o === 'l' ? 1 : -1; reach(o, wpos(bone('hand_' + o)).lerp(v3(c.x + z * 0.10, c.y - 0.13, c.z + 0.17), Math.max(hit, load * 0.7)), v3(z * 0.6, -1, 0), v3(-z * 0.3, 0.2, -1), 1); } } }; };
+  const gancho2 = golpe({ s: 'r', carga: [0, 0.18], golpe: [0.2, 0.37], vuelta: [0.5, 0.95], yL: -0.14, yH: 0.86, av: 0.07, pie: 1, codo: [1, 0.12, 0.25], pulgar: [-0.1, 1, -0.3],
+    mano: (S, c, k, l, w, h) => h.addScaledVector(v3(-0.05, -0.04, -0.05), l).lerp(S.clone().add(v3(0.36 * k, 0.03, 0.62 * k)), w) });
+  const upper2 = golpe({ s: 'l', carga: [0, 0.2], golpe: [0.21, 0.38], vuelta: [0.5, 0.95], yL: 0.26, yH: -0.50, bajaL: 0.07, baja: -0.01, av: 0.04, incL: 0.14, inc: -0.04, pie: 1, codo: [0.35, -1, -0.2], pulgar: [1, 0.1, 0.1],
+    mano: (S, c, k, l, w, h, ida) => { const ab = v3(S.x - 0.02, S.y - 0.40 * k / 0.54, S.z + 0.20), ar = v3(c.x + 0.01, c.y - 0.05, S.z + 0.62 * k); return h.lerp(ab, Math.max(l, ida)).lerp(ar, w); } });
+  const higado = golpe({ s: 'l', carga: [0, 0.2], golpe: [0.22, 0.4], vuelta: [0.53, 0.98], yL: 0.24, yH: -0.62, bajaL: 0.12, baja: 0.13, dx: 0.05, av: 0.05, incL: 0.16, inc: 0.10, ladL: -0.16, lad: -0.16, pie: 1, codo: [1, -0.45, 0.05], codoL: 0.5, pulgar: [-0.2, 1, -0.3],
+    mano: (S, c, k, l, w, h, ida) => { const ab = v3(S.x + 0.06, S.y - 0.36 * k / 0.54, S.z + 0.12), ar = v3(S.x - 0.32 * k, S.y - 0.44 * k, S.z + 0.60 * k); return h.lerp(ab, Math.max(l, ida)).lerp(ar, w); } });
+  const volado = golpe({ s: 'r', carga: [0, 0.2], golpe: [0.21, 0.42], vuelta: [0.54, 1.05], yL: -0.20, yH: 0.80, bajaL: 0.03, baja: 0.09, dx: 0.05, av: 0.13, inc: 0.20, lad: -0.20, pie: 1, codo: [1, 0.75, -0.1], codoL: 0.4, pulgar: [-0.7, -0.5, -0.4],
+    mano: (S, c, k, l, w, h, ida) => { const at = v3(S.x - 0.10, S.y + 0.05, S.z + 0.10), ar = v3(S.x + 0.36 * k, S.y + 0.02, S.z + 0.80 * k), p = h.lerp(at, Math.max(l, ida)).lerp(ar, w); const arco = Math.sin(Math.PI * w) * (ida ? 1 : 0.25); p.y += 0.26 * arco; p.x -= 0.10 * arco; return p; } });
+  const codo2 = golpe({ s: 'r', carga: [0, 0.18], golpe: [0.19, 0.36], vuelta: [0.48, 0.92], yL: -0.14, yH: 0.72, bajaL: 0.07, baja: -0.01, av: 0.17, incL: 0.08, inc: 0.02, pie: 1.1, codo: [0.05, 1, 0.9], pulgar: [0.6, 0.2, -0.6],
+    mano: (S, c, k, l, w, h) => h.addScaledVector(v3(0, -0.10, 0), l).lerp(v3(S.x + 0.045, S.y + 0.115, S.z - 0.075), w) });
+  const cuerpo = golpe({ s: 'r', carga: [0, 0.18], golpe: [0.2, 0.38], vuelta: [0.5, 0.98], yL: -0.08, yH: 0.80, bajaL: 0.10, baja: 0.17, dx: 0.04, av: 0.10, incL: 0.10, inc: 0.22, pie: 1, codo: [0.5, -0.6, 0], pulgar: [-1, 0.25, 0],
+    mano: (S, c, k, l, w, h) => h.lerp(v3(S.x + 0.17, S.y - 0.24 * k, S.z + 0.93 * k), w) });
+
   // Teep con la pierna de adelante y bloqueo con la canilla
   const tira = (d, w) => { mueve(0.03 * w * d[0], 0.02 * w, d[1] * w); giro('pelvis', d[2] * w, d[3] * w); giro('spine_01', d[4] * w, 0); giro('spine_02', d[4] * w, 0); root.updateMatrixWorld(true); mirar(0.9); };
   function teep(t) {
@@ -350,7 +377,7 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
 
   // ---------- Reproductor ----------
   // guard: cuánto se corrige cada brazo hacia la guardia (izquierdo, derecho) en ese movimiento
-  const MOVES3D = { jab: { clip: 'punch-jab', guard: [1, 1], keep: 'r', lean: 0.24, mira: 0.85 }, cross: { clip: 'punch-cross', guard: [1, 1], keep: 'l', lean: 0.36, mira: 0.85 }, hook: { fn: hook, dur: 1.0, guard: [1, 1], mira: 0.7 }, front: { clip: 'kick-front', mirror: true, guard: [1, 0.9], mira: 0.8 }, round: { clip: 'kick-roundhouse', mirror: true, guard: [1, 0.25], mira: 0.7 }, side: { clip: 'kick-side', mirror: true, guard: [0.9, 0.5], mira: 0.6 }, rodilla: { fn: rodilla, dur: 1.05, guard: [1, 1] }, codo: { fn: codo, dur: 0.95, guard: [1, 1] }, upper: { fn: upper, dur: 1.0, guard: [1, 1] }, teep: { fn: teep, dur: 1.0, guard: [1, 1] }, bloqueo: { fn: bloqueo, dur: 1.0, guard: [1, 1] }, esquiva: { fn: esquiva(1), dur: 0.9, guard: [1, 1] }, esquivai: { fn: esquiva(-1), dur: 0.9, guard: [1, 1] }, baja: { clip: 'kick-roundhouse', mirror: true, fn2: altura(-0.62, 0), guard: [1, 0.25], mira: 0.7 }, alta: { clip: 'kick-roundhouse', mirror: true, fn2: altura(0.74, 0.85), guard: [1, 0.25], mira: 0.7 }, larga: { fn: larga, dur: 6, guard: [0, 0] } };
+  const MOVES3D = { jab: { clip: 'punch-jab', guard: [1, 1], keep: 'r', lean: 0.24, mira: 0.85 }, cross: { clip: 'punch-cross', guard: [1, 1], keep: 'l', lean: 0.36, mira: 0.85 }, hook: { fn: hook, dur: 1.0, guard: [1, 1], mira: 0.7 }, front: { clip: 'kick-front', mirror: true, guard: [1, 0.9], mira: 0.8 }, round: { clip: 'kick-roundhouse', mirror: true, guard: [1, 0.25], mira: 0.7 }, side: { clip: 'kick-side', mirror: true, guard: [0.9, 0.5], mira: 0.6 }, rodilla: { fn: rodilla, dur: 1.05, guard: [1, 1] }, codo: { fn: codo, dur: 0.95, guard: [1, 1] }, upper: { fn: upper, dur: 1.0, guard: [1, 1] }, teep: { fn: teep, dur: 1.0, guard: [1, 1] }, bloqueo: { fn: bloqueo, dur: 1.0, guard: [1, 1] }, gancho2: { fn: gancho2, dur: 1.0, guard: [1, 1] }, upper2: { fn: upper2, dur: 1.0, guard: [1, 1] }, higado: { fn: higado, dur: 1.0, guard: [1, 1] }, volado: { fn: volado, dur: 1.08, guard: [1, 1] }, codo2: { fn: codo2, dur: 0.95, guard: [1, 1] }, cuerpo: { fn: cuerpo, dur: 1.0, guard: [1, 1] }, esquiva: { fn: esquiva(1), dur: 0.9, guard: [1, 1] }, esquivai: { fn: esquiva(-1), dur: 0.9, guard: [1, 1] }, baja: { clip: 'kick-roundhouse', mirror: true, fn2: altura(-0.62, 0), guard: [1, 0.25], mira: 0.7 }, alta: { clip: 'kick-roundhouse', mirror: true, fn2: altura(0.74, 0.85), guard: [1, 0.25], mira: 0.7 }, larga: { fn: larga, dur: 6, guard: [0, 0] } };
   for (const n in CALOR) MOVES3D[n] = { fn: t => ({ load: 0, hit: 0, arm() { suelto(CALOR[n](t)); } }), dur: 60, guard: [0, 0], libre: true };
   // la vista queda en el blanco mientras el torso gira: cuello y cabeza vuelven hacia donde miran en guardia
   let FRENTE = null; function mirar(k = 0) { if (!k) return; root.updateMatrixWorld(true); const R = wq(root), inv = R.clone().invert(), H = bone('head');
@@ -384,7 +411,17 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
       if (m && m.fn) H = m.fn(st.t); trunk(m ? m.lean : 0.30); if (m) mirar(m.mira); guard(st.g[0], st.g[1]); if (m && m.keep) cover(m.keep); if (H) { H.arm(); handPose(); } if (m && m.fn2) m.fn2(st.t).arm(); }
     blend(dt); if (!(m && m.libre)) ground(); }
   // pose exacta de un movimiento en un instante (para cuadros fijos y pruebas)
-  function poseAt(name, t, free = false) { raw.q = null; snap.q = null; toRest(); mix.stopAllAction(); st.cap = null; const m = MOVES3D[name]; if (m && m.clip) { const a = mix.clipAction(clips[m.clip]); a.reset(); a.play(); mix.setTime(t); } else { st.idle.reset(); st.idle.play(); mix.setTime(name === 'idle' ? t % clips['fighting-idle'].duration : 0.2); } handPose(); const H = m && m.fn ? m.fn(t) : null, G = m ? m.guard : [1, 1]; trunk(m ? m.lean : 0.30); if (m) mirar(m.mira); guard(...G); if (m && m.keep && !free) cover(m.keep); if (H) { H.arm(); handPose(); } if (m && m.fn2) m.fn2(t).arm(); if (!(m && m.libre)) ground(); }
+  function poseAt(name, t, free = false, op) {
+    raw.q = null; snap.q = null; toRest(); mix.stopAllAction(); st.cap = null; const m = MOVES3D[name];
+    if (m?.clip) { const a = mix.clipAction(clips[m.clip]); a.reset(); a.play(); mix.setTime(t); } else { st.idle.reset(); st.idle.play(); mix.setTime(name === 'idle' ? t % clips['fighting-idle'].duration : 0.2); }
+    handPose(); const H = m?.fn?.(t, op); trunk(m ? m.lean : 0.30);
+    if (m) mirar(m.mira);
+    guard(...(m ? m.guard : [1, 1]));
+    if (m?.keep && !free) cover(m.keep);
+    if (H) { H.arm(); handPose(); }
+    m?.fn2?.(t).arm();
+    if (!m?.libre) ground();
+  }
   // golpe y guardia que respira, mezclados: w = 0 guardia, w = 1 el golpe en su instante t. Es lo que usa la app.
   function combina(name, t, reloj, w) { if (w <= 0.001) return poseAt('idle', reloj); if (w >= 0.999) return poseAt(name, t);
     poseAt('idle', reloj); const q = skel.bones.map(b => b.quaternion.clone()), pv = bone('pelvis'), p = pv.position.clone(); poseAt(name, t); skel.bones.forEach((b, i) => b.quaternion.copy(q[i].slerp(b.quaternion, w))); pv.position.copy(p.lerp(pv.position, w)); ground(); }

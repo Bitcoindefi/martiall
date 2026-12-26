@@ -464,6 +464,46 @@ NEW.push(
     err: ['Cruzar los pies al cambiar de guardia.', 'Copiar la guardia diestra sin espejarla.'],
     src: 'Low Kick MMA, fighting stances breakdown' },
 );
+// ---------- Golpes de la segunda tanda: completan los seis del boxeo (4 y 5), los del cuerpo, el volado y el codo ascendente ----------
+const GCA = P(GUARD, { t: -80, h: -84, aN: [28, 90], aF: [42, -100], lN: [114, 106, 32], lF: [70, 95, 0], ab: { aN: [-86, 90] } });
+const UAL = P(GUARD, { t: -84, h: -86, aF: [66, -100], lN: [104, 114, 14], lF: [58, 112, 0] }), UAP = P(GUARD, { t: -86, h: -86, aF: [72, -58], aN: [40, -98], lF: [74, 98, 14] });
+const HIL = P(GUARD, { t: -78, h: -82, aF: [88, 40], lN: [104, 122, 14], lF: [48, 116, 0] }), HIP = P(GUARD, { t: -78, h: -84, aF: [58, 12], aN: [40, -98], lN: [106, 122, 18], lF: [48, 116, 0], ab: { aF: [38, -62] } });
+const VOL = P(GUARD, { t: -84, h: -86, aN: [-30, -110], aF: [42, -100], lN: [112, 108, 20], lF: [68, 98, 0], ab: { aN: [-30, 0] } }), VOP = P(GUARD, { t: -68, h: -76, aN: [-14, 14], aF: [42, -100], lN: [118, 114, 36], lF: [58, 104, 0] });
+const CAL = P(GUARD, { t: -84, h: -86, aN: [70, -60], lN: [106, 116, 16], lF: [58, 110, 0] }), CAP = P(GUARD, { t: -84, h: -86, aN: [-42, 170], aF: [28, -102], lN: [114, 106, 32], lF: [70, 95, 0] });
+const DCP = P(GUARD, { t: -62, h: -74, aN: [10, 10], aF: [42, -100], lN: [112, 128, 34], lF: [40, 114, 0] });
+const gF = { k: 'guard', p: 'Lw', w: 1.4, m: 'La mano adelantada no se mueve del mentón' }, gN = { k: 'guard', p: 'Rw', w: 1.5, m: 'Mano trasera pegada al mentón' };
+NEW.push(
+  { id: 'hook2', n: 'Gancho de atrás', num: '4', d: ['bx', 'kb', 'mt'], lv: 2, pl: 'F', fx: 'wN', sum: 'El gancho con la mano fuerte: corto, cerrado y con todo el peso del cuerpo.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Impacto', p: GCA, d: 0.22, e: 'o' }, { p: GCA, d: 0.08 }, { n: 'Regreso', p: GUARD, d: 0.27 }, G(GUARD)],
+    hits: [{ f: 1, c: [{ k: 'level', p: ['Re', 'Rs'], tol: 0.2, w: 2.5, m: 'Subí el codo a la altura del hombro' }, { k: 'ang', p: ['Rs', 'Re', 'Rw'], v: 95, tol: 45, w: 1, m: 'Brazo doblado cerca de 90°' }, gF] }],
+    how: ['Girá el pie de atrás: el talón sube y sale hacia afuera.', 'Cadera y hombro giran juntos; el brazo solo acompaña.', 'El codo llega a la altura del hombro, con el brazo en ángulo recto.', 'La mano adelantada se queda en el mentón.', 'Volvé directo al mentón, sin bajar la mano.'],
+    err: ['Bajar la otra mano: te contestan a la cara.', 'Abrir el brazo y que el golpe salga largo y lento.', 'Dejar el pie de atrás clavado.'] },
+  { id: 'upper2', n: 'Uppercut de adelante', num: '5', d: ['bx', 'kb', 'mt'], lv: 2, pl: 'N', fx: 'wF', sum: 'Sube por el medio de la guardia con la mano más cercana al rival.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Carga', p: UAL, d: 0.18 }, { n: 'Impacto', p: UAP, d: 0.16, e: 'o' }, { p: UAP, d: 0.08 }, { n: 'Regreso', p: GUARD, d: 0.25 }, G(GUARD)],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Ls', 'Le', 'Lw'], v: 60, tol: 45, w: 2, m: 'Codo doblado: golpe corto y vertical' }, { k: 'above', p: ['Lw', 'Le'], v: -0.2, tol: 0.35, w: 1, m: 'El puño sube por encima del codo' }, gN] }],
+    how: ['Bajá un poco doblando las rodillas, no la espalda.', 'Empujá con la pierna de adelante: la cadera sube con el puño.', 'El codo queda doblado y la palma mira hacia vos.', 'La mano de atrás no se mueve del mentón.', 'Volvé rápido con la mano al mentón.'],
+    err: ['Bajar la otra mano y quedar regalado.', 'Agacharte doblando la espalda.', 'Tirarlo de lejos, con el brazo estirado.'] },
+  { id: 'liver', n: 'Gancho al hígado', num: '3C', d: ['bx', 'kb', 'mm'], lv: 3, pl: 'N', fx: 'wF', sum: 'Gancho de la mano adelantada al cuerpo, justo debajo de las costillas.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Carga', p: HIL, d: 0.2 }, { n: 'Impacto', p: HIP, d: 0.18, e: 'o' }, { p: HIP, d: 0.08 }, { n: 'Regreso', p: GUARD, d: 0.28 }, G(GUARD)],
+    hits: [{ f: 2, c: [{ k: 'ang', p: ['Lh', 'Lk', 'La'], max: 145, tol: 35, w: 1.5, m: 'Doblá más las rodillas' }, { k: 'ang', p: ['Ls', 'Le', 'Lw'], v: 105, tol: 50, w: 1, m: 'Codo doblado: golpe corto' }, { k: 'above', p: ['Le', 'Lh'], v: 0, tol: 0.4, w: 0.8, m: 'Pegá a la altura de las costillas, no más abajo' }, gN] }],
+    how: ['Doblá las rodillas y cargá el peso en la pierna de adelante.', 'La cadera gira y el puño sale desde abajo.', 'Con el codo doblado, pegá justo debajo de las costillas.', 'La mano de atrás queda pegada al mentón.', 'Subí y volvé a la guardia.'],
+    err: ['Bajar la otra mano: te contestan arriba.', 'Agacharte con la espalda y las piernas rectas.', 'Mirar al piso mientras golpeás.'] },
+  { id: 'overhand', n: 'Volado', num: 'VO', d: ['bx', 'mm', 'kb'], lv: 3, pl: 'F', fx: 'wN', sum: 'La mano de atrás hace una curva por arriba de la guardia y cae.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'El puño sube', p: VOL, d: 0.2 }, { n: 'Impacto', p: VOP, d: 0.2, e: 'o' }, { p: VOP, d: 0.08 }, { n: 'Regreso', p: GUARD, d: 0.3 }, G(GUARD)],
+    hits: [{ f: 2, c: [{ k: 'above', p: ['Re', 'Rs'], v: 0, tol: 0.35, w: 2, m: 'Subí el codo: el golpe pasa por arriba' }, { k: 'ang', p: ['Rs', 'Re', 'Rw'], min: 125, tol: 40, w: 1, m: 'Estirá más el brazo al caer' }, gF] }],
+    how: ['Girá el pie de atrás y empujá desde el piso.', 'La cabeza sale de la línea, hacia el costado.', 'El codo sube por encima del hombro y el puño cae como un martillo.', 'La mano adelantada cuida la cara.', 'Volvé a la guardia, sin quedarte abajo.'],
+    err: ['Bajar la otra mano: te esperan con el jab.', 'Dejar la cabeza en el centro.', 'Irte de largo y perder el equilibrio.'] },
+  { id: 'body', n: 'Directo al cuerpo', num: '2C', d: ['bx', 'kb', 'mt'], lv: 2, pl: 'F', fx: 'wN', sum: 'El directo a la boca del estómago: bajás vos, no solo la mano.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Impacto', p: DCP, d: 0.24, e: 'o' }, { p: DCP, d: 0.08 }, { n: 'Regreso', p: GUARD, d: 0.28 }, G(GUARD)],
+    hits: [{ f: 1, c: [{ k: 'ang', p: ['Rs', 'Re', 'Rw'], min: 150, tol: 40, w: 2, m: 'Estirá el brazo por completo' }, { k: 'ang', p: ['Lh', 'Lk', 'La'], max: 140, tol: 35, w: 1.5, m: 'Doblá las rodillas: bajá vos, no solo la mano' }, gF] }],
+    how: ['Doblá las rodillas hasta que tu hombro quede a la altura del blanco.', 'Girá la cadera y el pie de atrás.', 'El brazo sale recto, a la boca del estómago.', 'La mano adelantada cuida la cara.', 'Subí y volvé a la guardia, rápido.'],
+    err: ['Bajar la otra mano y dejar la cara libre.', 'Tirar hacia abajo sin doblar las piernas.', 'Quedarte abajo después de pegar.'] },
+  { id: 'elbow2', n: 'Codo ascendente', num: 'CA', d: ['mt', 'mm'], lv: 3, pl: 'F', fx: 'eN', sum: 'El codo sube recto por el medio de la guardia, al mentón.',
+    f: [{ n: 'Guardia', p: GUARD }, { n: 'Carga', p: CAL, d: 0.16 }, { n: 'Impacto', p: CAP, d: 0.16, e: 'o' }, { p: CAP, d: 0.08 }, { n: 'Regreso', p: GUARD, d: 0.27 }, G(GUARD)],
+    hits: [{ f: 2, c: [{ k: 'above', p: ['Re', 'Rs'], v: -0.15, tol: 0.4, w: 2, m: 'El codo tiene que apuntar arriba' }, { k: 'ang', p: ['Rs', 'Re', 'Rw'], max: 60, tol: 40, w: 1.5, m: 'Cerrá el brazo: la mano pasa al lado de la oreja' }, gF] }],
+    how: ['Doblá un poco las rodillas y juntá fuerza.', 'Empujá con el pie de atrás: la cadera va hacia adelante.', 'La mano pasa al lado de la oreja y el codo apunta arriba.', 'Golpeá con la punta del codo, a muy corta distancia.', 'Volvé y cubrite: estás al alcance del rival.'],
+    err: ['Bajar la otra mano: de cerca, todo llega.', 'Tirarlo de lejos.', 'Subir solo el brazo, sin las piernas.'] },
+);
 NEW.forEach(m => { MOVES.push(m); M[m.id] = m; });
 for (const id of ['jab', 'cross', 'hook', 'upper']) M[id].d.push('bx');
 for (const id of ['jab', 'cross', 'hook', 'rkick', 'lowkick', 'knee', 'elbow']) if (M[id] && !M[id].d.includes('mm')) M[id].d.push('mm');
@@ -495,6 +535,8 @@ SESSIONS.push(
   { id: 'kf-1', d: 'kf', n: 'Kung Fu básico', lv: 1, items: [{ m: 'mabu', n: 8 }, { m: 'gongbu', n: 6 }, { m: 'dengtui', n: 6 }, { m: 'linwan', n: 30 }, { m: 'grulla', n: 3 }] },
   { id: 'bx-1', d: 'bx', n: 'Pies de boxeador', lv: 1, items: [{ m: 'stepdrag', n: 8 }, { m: 'hop', n: 6 }, { m: 'ladder', n: 30 }, { m: 'roll', n: 8 }] },
   { id: 'bx-2', d: 'bx', n: 'Progresión de combos', lv: 2, items: [{ m: 'jab', n: 3 }, { c: ['jab', 'cross'], n: 3 }, { c: ['jab', 'cross', 'jab'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross', 'hook'], n: 3 }, { c: ['jab', 'cross', 'jab', 'cross', 'hook', 'upper'], n: 2 }] },
+  { id: 'bx-3', d: 'bx', n: 'Los seis golpes', lv: 2, items: [{ m: 'hook2', n: 5 }, { m: 'upper2', n: 5 }, { c: ['jab', 'cross', 'hook', 'hook2'], n: 3 }, { c: ['upper2', 'upper'], n: 4 }, { c: ['jab', 'cross', 'hook', 'hook2', 'upper2', 'upper'], n: 2 }] },
+  { id: 'bx-4', d: 'bx', n: 'Arriba y abajo', lv: 3, items: [{ m: 'body', n: 5 }, { m: 'liver', n: 5 }, { c: ['jab', 'body'], n: 4 }, { c: ['cross', 'liver'], n: 4 }, { m: 'overhand', n: 5 }, { c: ['body', 'overhand'], n: 3 }] },
   { id: 'wr-1', d: 'wr', n: 'Derribos de lucha', lv: 1, items: [{ m: 'sprawl', n: 6 }, { m: 'doubleleg', n: 5 }, { m: 'singleleg', n: 5 }, { c: ['sprawl', 'doubleleg'], n: 4 }] },
   { id: 'gr-1', d: 'gr', n: 'Ganchos y candado', lv: 1, items: [{ m: 'pummel', n: 10 }, { m: 'bodylock', n: 5 }, { c: ['pummel', 'bodylock'], n: 4 }] },
   { id: 'sb-1', d: 'sb', n: 'Proyecciones de sambo', lv: 1, items: [{ m: 'ukemi', n: 4 }, { m: 'podsechka', n: 6 }, { m: 'backtrip', n: 5 }, { c: ['podsechka', 'backtrip'], n: 3 }] },
@@ -503,7 +545,7 @@ SESSIONS.push(
 COMBOS.ka = [['gyaku'], ['maegeri'], ['maegeri', 'gyaku'], ['gyaku', 'gyaku']];
 COMBOS.mm = [['jab', 'cross'], ['jab', 'cross', 'doubleleg'], ['sprawl', 'cross'], ['jab', 'cross', 'lowkick'], ['doubleleg'], ['sprawl'], ['cross', 'knee'], ['jab', 'rkick'], ['hook', 'elbow'], ['sprawl', 'jab', 'cross']];
 COMBOS.kf = [['linwan'], ['gongbu'], ['dengtui', 'gongbu'], ['linwan', 'gongbu'], ['mabu', 'gongbu'], ['dengtui', 'linwan']];
-COMBOS.bx = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'hook'], ['jab', 'roll', 'cross'], ['cross', 'hook', 'cross'], ['jab', 'jab', 'cross'], ['hook', 'roll', 'hook'], ['jab', 'cross', 'jab', 'cross', 'hook']];
+COMBOS.bx = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'hook'], ['jab', 'roll', 'cross'], ['cross', 'hook', 'cross'], ['jab', 'jab', 'cross'], ['hook', 'roll', 'hook'], ['jab', 'cross', 'jab', 'cross', 'hook'], ['jab', 'body'], ['cross', 'liver'], ['hook', 'hook2'], ['jab', 'upper2'], ['jab', 'overhand']];
 COMBOS.wr = [['doubleleg'], ['singleleg'], ['sprawl'], ['sprawl', 'doubleleg'], ['sprawl', 'singleleg']];
 COMBOS.gr = [['pummel'], ['pummel', 'pummel'], ['pummel', 'bodylock']];
 COMBOS.sb = [['podsechka'], ['backtrip'], ['podsechka', 'backtrip']];

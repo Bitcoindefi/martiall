@@ -27,6 +27,8 @@ const meta = JSON.parse(await readFile('voice.json', 'utf8'));
 const src = Object.fromEntries((process.env.VOICE_SRC || '').split(';').filter(Boolean).map(s => { const [id, ses, gen, sig, exp] = s.split(':'); return [id, { ses, gen, sig, exp }]; }));
 const ok = [], miss = [];
 await Promise.all(Object.keys(meta).map(async id => {
+  // las voces nuevas viven en el repo, en voz/
+  try { await cp(`voz/${id}.mp3`, `${OUT}/voice/${id}.mp3`); ok.push(id); return; } catch { /* no está en el repo: se descarga */ }
   const c = [], s = src[id];
   if (s) c.push(`https://elevenlabsusercontent.com/database/workspace/${WS}/content_generation/${s.ses}/${s.gen}/content.mp3?Expires=${s.exp || EXP}&KeyName=assets-cdn-key-1&Signature=${s.sig}`);
   SITES.forEach(x => c.push(`${x}/voice/${id}.mp3`));

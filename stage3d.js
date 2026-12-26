@@ -22,7 +22,7 @@ export function poseData(m, t, disc, now = null) {
 }
 
 // Técnicas con movimiento propio en 3D (el mismo de los videos): para cada fase de la técnica, el instante del movimiento que le toca
-const CLIP = { jab: ['jab', 0.04, 0.25, 0.32, 0.56, 0.93], cross: ['cross', 0.06, 0.33, 0.46, 0.72, 1.15], hook: ['hook', 0, 0.34, 0.48, 0.78, 1], upper: ['upper', 0, 0.2, 0.38, 0.5, 0.76, 1], elbow: ['codo', 0, 0.33, 0.45, 0.7, 0.95], knee: ['rodilla', 0, 0.18, 0.44, 0.56, 0.78, 1.05],
+const CLIP = { jab: ['jab', 0.04, 0.25, 0.32, 0.56, 0.93], cross: ['cross', 0.06, 0.33, 0.46, 0.72, 1.15], hook: ['hook', 0, 0.34, 0.48, 0.78, 1], upper: ['upper', 0, 0.2, 0.38, 0.5, 0.76, 1], elbow: ['codo', 0, 0.33, 0.45, 0.7, 0.95], hook2: ['gancho2', 0, 0.37, 0.5, 0.8, 1], upper2: ['upper2', 0, 0.2, 0.38, 0.5, 0.78, 1], liver: ['higado', 0, 0.2, 0.4, 0.52, 0.82, 1], overhand: ['volado', 0, 0.22, 0.42, 0.54, 0.88, 1.08], body: ['cuerpo', 0, 0.38, 0.5, 0.8, 1], elbow2: ['codo2', 0, 0.17, 0.36, 0.48, 0.76, 0.95], knee: ['rodilla', 0, 0.18, 0.44, 0.56, 0.78, 1.05],
   frontkick: ['front', 0.04, 0.3, 0.46, 0.52, 0.64, 1], rkick: ['round', 0.04, 0.2, 0.42, 0.48, 0.67, 1.1], sidekick: ['side', 0.04, 0.29, 0.43, 0.49, 0.62, 1.08],
   teep: ['teep', 0, 0.2, 0.37, 0.46, 0.6, 1], check: ['bloqueo', 0, 0.22, 0.48, 0.72, 1], highkick: ['alta', 0.04, 0.2, 0.44, 0.5, 0.68, 1.1], lowkick: ['baja', 0.04, 0.2, 0.42, 0.48, 0.67, 1.1] };
 export function clipDe(m, t) { const K = CLIP[m.id], P = K && prep(m); if (!K || P.times.length !== K.length - 1) return null; const x = cl(t, 0, P.T); let i = 1; while (i < P.times.length - 1 && x > P.times[i]) i++;
@@ -95,7 +95,7 @@ function bolsa(m, disc, t, south) {
   const P = prep(m), th = P.times[m.hits[0].f], key = m.id + (south ? 's' : 'o');
   if (S.bagKey !== key) { S.bagKey = key; const D = (x) => { posar(c, m, x, poseData(m, x, disc), S.last); }; let bn = n; if (n === 'lowerarm') { D(th - 0.08); const a = ['l', 'r'].map(s => PT(c, 'lowerarm_' + s)); D(th); const b = ['l', 'r'].map((s, i) => PT(c, 'lowerarm_' + s).distanceTo(a[i])); bn = 'lowerarm_' + (b[0] > b[1] ? 'l' : 'r'); }
     if (/^(ball|tibia|calf)$/.test(n)) { D(th); bn = n + (PT(c, 'foot_l').y > PT(c, 'foot_r').y ? '_l' : '_r'); }   // la pierna que está en el aire
-    D(th - 0.05); const a = PT(c, bn); D(th); const p = PT(c, bn), d = p.clone().sub(/^(hook|elbow|rkick|highkick)$/.test(m.id) ? a : c.wpos(c.bone('pelvis'))); d.y = 0; if (d.lengthSq() < 1e-6) d.set(0, 0, 1); d.normalize(); p.addScaledVector(d, /^(hand|ball)/.test(bn) ? 0.09 : 0.05); if (south) { p.x *= -1; d.x *= -1; } S.bagOk = S.bag.ubicar(p, d); S.imp.limpiar(); S.impP = p.clone().addScaledVector(d, 0.03); S.impD = d.clone(); S.bagT = t; }
+    D(th - 0.05); const a = PT(c, bn); D(th); const p = PT(c, bn), d = p.clone().sub(/^(hook|hook2|elbow|rkick|highkick)$/.test(m.id) ? a : c.wpos(c.bone('pelvis'))); d.y = 0; if (d.lengthSq() < 1e-6) d.set(0, 0, 1); d.normalize(); p.addScaledVector(d, /^(hand|ball)/.test(bn) ? 0.09 : 0.05); if (south) { p.x *= -1; d.x *= -1; } S.bagOk = S.bag.ubicar(p, d); S.imp.limpiar(); S.impP = p.clone().addScaledVector(d, 0.03); S.impD = d.clone(); S.bagT = t; }
   if (S.bagOk && S.bagT < th && t >= th && t - S.bagT < 0.3) { S.bag.golpe(S.last); if ((S.q ?? 1) > 0.6) S.imp.golpe(S.last, S.impP, S.impD); } S.bagT = t; S.bag.g.visible = S.bagOk; if (S.bagOk) S.bag.update(S.last);
 }
 export function drop() { broken = true; unmount(); }
@@ -122,7 +122,7 @@ export function draw(el, m, t, disc, { yaws = [32, 74], south = false, bag = fal
   if (south) { S.mir.scale.x = -1; S.mir.updateMatrixWorld(true); }
   const zc = acompana(m, t, south);
   const n = yaws.length, gap = n > 1 ? 3 : 0, col = S.h > S.w * 1.15, pw = col ? S.w : (S.w - gap * (n - 1)) / n, ph = col ? (S.h - gap * (n - 1)) / n : S.h, a = pw / ph, tan = Math.tan(FOV * Math.PI / 360), d = Math.max(VH / 2 / tan, VW / 2 / (tan * a));
-  yaws.forEach((y, i) => { if (bag && !i && !south && (m.id === 'hook' || m.id === 'elbow')) y = 180 - y; const r = y * Math.PI / 180,   // el gancho y el codazo cruzan hacia la cámara: se los mira del otro lado para que la bolsa no tape
+  yaws.forEach((y, i) => { if (bag && !i && !south && (m.id === 'hook' || m.id === 'elbow')) y = 180 - y; if (bag && !i && m.id === 'elbow2') y = 6; const r = y * Math.PI / 180,   // el codo ascendente se ve de perfil; el gancho y el codazo cruzan hacia la cámara: se los mira del otro lado para que la bolsa no tape
      cam = S.cams[i], cz = bag && S.bagOk && i === 0 ? cl(S.bag.g.position.z * 0.42, 0, 0.55) : 0; cam.aspect = a; cam.updateProjectionMatrix(); const zz = zc === null ? cz : zc, dd = Math.min(d * (zc !== null ? 1.16 : cz ? 1.08 : 1), 7.4); cam.position.set(-Math.cos(r) * dd, 1.25, zz + Math.sin(r) * dd); if (dd < d) cam.fov = 2 * Math.atan(tan * d / dd) * 180 / Math.PI; else cam.fov = FOV; cam.updateProjectionMatrix(); cam.lookAt(new S.T.Vector3(0, 0.98, zz));
     const x = col ? 0 : i * (pw + gap), yy = col ? (n - 1 - i) * (ph + gap) : 0; S.R.setViewport(x, yy, pw, ph); S.R.setScissor(x, yy, pw, ph); S.arena.update(cam, c); if (S.bag && bag) S.bag.g.visible = !!S.bagOk && i === 0; if (S.imp) { S.imp.g.visible = !!bag && !!S.bagOk && i === 0; if (S.imp.g.visible) S.imp.update(S.last, cam); } S.R.shadowMap.autoUpdate = i === 0; S.R.clear(); S.R.render(S.sc, cam); });
   return true; }
