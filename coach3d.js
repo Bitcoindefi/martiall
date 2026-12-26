@@ -276,7 +276,7 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
       if (lad) for (const n of ['spine_01', 'spine_02', 'spine_03']) { setWorld(bone(n), ROT(F, lad / 3).multiply(wq(bone(n)))); root.updateMatrixWorld(true); }
       root.updateMatrixWorld(true); mirar(0.9);
       const w = Math.max(load, hit), pl = g.s === 'l' ? hit : 0, pr = g.s === 'r' ? hit : 0, A = i.A.clone(), D = d.A.clone(); A.y += 0.05 * g.pie * pl; D.y += 0.075 * g.pie * pr;
-      pata('l', i, A, i.P, 0.35, -0.55, pl * g.pie); pata('r', d, D, d.P.clone().add(v3(0.10, 0, 0.12)), 0.55, -0.25, pr * g.pie); void w;
+      pata('l', i, A, i.P, 0.35, -0.55, pl * g.pie); pata('r', d, D, d.P.clone().add(v3(0.10, 0, 0.12)), 0.55, -0.25, pr * g.pie);
       const S = wpos(bone('upperarm_' + g.s)), h = wpos(bone('hand_' + g.s)), c = wpos(bone('head')), H = g.mano(S, c, k, load, hit, h, t < g.golpe[1] && t > g.golpe[0] ? 1 - hit : 0); reach(g.s, H, v3(x * 0.45, -1, 0).lerp(v3(x * g.codo[0], g.codo[1], g.codo[2]), Math.max(hit, load * (g.codoL || 0))), v3(-x * 0.3, 0.25, -1).lerp(v3(x * g.pulgar[0], g.pulgar[1], g.pulgar[2]), hit), 1);
       if (cubre) { const z = o === 'l' ? 1 : -1; reach(o, wpos(bone('hand_' + o)).lerp(v3(c.x + z * 0.10, c.y - 0.13, c.z + 0.17), Math.max(hit, load * 0.7)), v3(z * 0.6, -1, 0), v3(-z * 0.3, 0.2, -1), 1); } } }; };
   const gancho2 = golpe({ s: 'r', carga: [0, 0.18], golpe: [0.2, 0.37], vuelta: [0.5, 0.95], yL: -0.14, yH: 0.86, av: 0.07, pie: 1, codo: [1, 0.12, 0.25], pulgar: [-0.1, 1, -0.3],
@@ -411,7 +411,17 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
       if (m && m.fn) H = m.fn(st.t); trunk(m ? m.lean : 0.30); if (m) mirar(m.mira); guard(st.g[0], st.g[1]); if (m && m.keep) cover(m.keep); if (H) { H.arm(); handPose(); } if (m && m.fn2) m.fn2(st.t).arm(); }
     blend(dt); if (!(m && m.libre)) ground(); }
   // pose exacta de un movimiento en un instante (para cuadros fijos y pruebas)
-  function poseAt(name, t, free = false, op) { raw.q = null; snap.q = null; toRest(); mix.stopAllAction(); st.cap = null; const m = MOVES3D[name]; if (m && m.clip) { const a = mix.clipAction(clips[m.clip]); a.reset(); a.play(); mix.setTime(t); } else { st.idle.reset(); st.idle.play(); mix.setTime(name === 'idle' ? t % clips['fighting-idle'].duration : 0.2); } handPose(); const H = m && m.fn ? m.fn(t, op) : null, G = m ? m.guard : [1, 1]; trunk(m ? m.lean : 0.30); if (m) mirar(m.mira); guard(...G); if (m && m.keep && !free) cover(m.keep); if (H) { H.arm(); handPose(); } if (m && m.fn2) m.fn2(t).arm(); if (!(m && m.libre)) ground(); }
+  function poseAt(name, t, free = false, op) {
+    raw.q = null; snap.q = null; toRest(); mix.stopAllAction(); st.cap = null; const m = MOVES3D[name];
+    if (m?.clip) { const a = mix.clipAction(clips[m.clip]); a.reset(); a.play(); mix.setTime(t); } else { st.idle.reset(); st.idle.play(); mix.setTime(name === 'idle' ? t % clips['fighting-idle'].duration : 0.2); }
+    handPose(); const H = m?.fn?.(t, op); trunk(m ? m.lean : 0.30);
+    if (m) mirar(m.mira);
+    guard(...(m ? m.guard : [1, 1]));
+    if (m?.keep && !free) cover(m.keep);
+    if (H) { H.arm(); handPose(); }
+    m?.fn2?.(t).arm();
+    if (!m?.libre) ground();
+  }
   // golpe y guardia que respira, mezclados: w = 0 guardia, w = 1 el golpe en su instante t. Es lo que usa la app.
   function combina(name, t, reloj, w) { if (w <= 0.001) return poseAt('idle', reloj); if (w >= 0.999) return poseAt(name, t);
     poseAt('idle', reloj); const q = skel.bones.map(b => b.quaternion.clone()), pv = bone('pelvis'), p = pv.position.clone(); poseAt(name, t); skel.bones.forEach((b, i) => b.quaternion.copy(q[i].slerp(b.quaternion, w))); pv.position.copy(p.lerp(pv.position, w)); ground(); }
