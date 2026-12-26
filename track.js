@@ -105,7 +105,7 @@ export function scoreFrame(lms, checks, W, H, southpaw, w3, torso) {
 // ---------- lectura de golpes ----------
 // La pose sola no alcanza: parado en guardia ya se parece bastante a una patada baja. Para puntuar un golpe, además, el brazo o la pierna que toca se tiene que haber movido.
 // lado: L el adelantado, R el de atrás.
-export const GOLPES = { jab: 'brazo L', cross: 'brazo R', hook: 'brazo L', upper: 'brazo R', elbow: 'brazo R', gyaku: 'brazo R', kmpalm: 'brazo R',
+export const GOLPES = { jab: 'brazo L', cross: 'brazo R', hook: 'brazo L', upper: 'brazo R', elbow: 'brazo R', gyaku: 'brazo R', kmpalm: 'brazo R', hook2: 'brazo R', upper2: 'brazo L', liver: 'brazo L', overhand: 'brazo R', body: 'brazo R', elbow2: 'brazo R',
   knee: 'pierna R', rkick: 'pierna R', lowkick: 'pierna R', highkick: 'pierna R', frontkick: 'pierna R', maegeri: 'pierna R', kmgroin: 'pierna R', teep: 'pierna L', sidekick: 'pierna L', check: 'pierna L' };
 const VENTANA = 0.6, rampa = (x, a, b) => clamp((x - a) / (b - a));
 // Lee la cámara cuadro a cuadro y se va calibrando con cada persona: largo del torso, cómo se para y cuánto tiembla la detección con ella quieta.
