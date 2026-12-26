@@ -251,7 +251,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   estilos(); if (!RIVALES[rival]) rival = 'principiante';
   const RV = RIVALES[rival], el = document.createElement('div'); el.className = 'pl'; el.innerHTML = HTML; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Pelea contra ' + RV.nombre); document.body.appendChild(el); document.body.style.overflow = 'hidden';
   const $ = s => el.querySelector(s), vid = $('#plVid'), cv = $('#plCv'), ctx = cv.getContext('2d'), capa = $('#plCapa'), caja = $('#plCaja'), sign = $('#plSign'), carril = $('#plCarril'), ahora = $('#plAhora'), A = audio();
-  let rotulo = 0, modo = 'puerta', cam = false, P = null, G = null, R = null, raf = 0, last = 0, pausa = false, sinVerte = 0, cuenta = 0, cerrado = false, signT = 0, signD = 0, miraL = null, dolor = 0, tic = 9, finT = 0, lento = 1, dicho = 0, sonado = 0, q = null;
+  let rotulo = 0, modo = 'puerta', cam = false, P = null, G = null, LC = null, R = null, raf = 0, last = 0, pausa = false, sinVerte = 0, cuenta = 0, cerrado = false, signT = 0, signD = 0, miraL = null, dolor = 0, tic = 9, finT = 0, lento = 1, dicho = 0, sonado = 0, q = null;
   const marcas = new Map();
   $('#plNom').textContent = RV.nombre;
   escena(el, rival).then(r => { if (cerrado) { r && r.cierra(); return; } R = r; if (!r) $('.sin3d').hidden = false; });
@@ -286,7 +286,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   }
   function voz() { if (!conVoz()) return; try { VO.unlock(); VO.init().then(() => VO.loadCallouts()).catch(() => {}); } catch (e) {} }
   function arranca() {
-    el.classList.remove('pre'); limpia(); P = crearPelea({ rival, practica: !cam && !lector }); P.tolerancia(cam ? 0.25 : 0.05); P.eventos(); G = crearGestos({ zurdo: zurdo() }); if (R) R.levanta(); lento = 1; dicho = 0; sonado = 0; dolor = 0;
+    el.classList.remove('pre'); limpia(); P = crearPelea({ rival, practica: !cam && !lector }); P.tolerancia(cam ? 0.25 : 0.05); P.eventos(); G = crearGestos({ zurdo: zurdo() }); LC = TR.crearLector(); if (R) R.levanta(); lento = 1; dicho = 0; sonado = 0; dolor = 0;
     $('#plPip').hidden = !cam; $('#plPipT').hidden = !cam; $('#plPrac').hidden = !P.E.practica; $('#plKo').hidden = true; pinta();
     if (cam) { modo = 'calibra'; muestra(`<h2>Ponete en guardia</h2><div class="aro" id="plAro"><span id="plAroT">Buscándote…</span></div><p style="text-align:center">Los dos puños a la altura de la cara, quieto un segundo.${RV.cuerpo ? ' Alejate hasta verte de pies a cabeza.' : ' Tenés que verte de la cadera para arriba.'}</p>`); capa.classList.add('clara'); }
     else cuentaAtras();
@@ -376,8 +376,8 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     if (!cam) return P.defensa({});
     if (!l || !g || !g.ok) return P.defensa({});
     const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, z = zurdo();
-    for (const m of P.abiertas()) { const r = TR.scoreFrame(l, M[m.id].hits[0].c, vw, vh, z); if (r) { q = r.s; P.punto(m.n, r.s, r.worst && r.worst.m); } }
-    let check = false; if (P.E.cola.some(m => m.k === 'defensa' && m.pide === 'check' && m.avisado)) { const r = TR.scoreFrame(l, CHK, vw, vh, z); check = !!r && r.s >= 0.6; }
+    for (const m of P.abiertas()) { const r = LC.puntua(m.id, M[m.id].hits[0].c, vw, vh, z); if (r) { q = r.s; P.punto(m.n, r.s, r.worst && r.worst.m); } }
+    let check = false; if (P.E.cola.some(m => m.k === 'defensa' && m.pide === 'check' && m.avisado)) { const r = LC.puntua(null, CHK, vw, vh, z); check = !!r && r.s >= 0.6; }
     P.defensa({ cubre: g.cubre, esquiva: g.esquiva, check });
   }
   function cuadro(now) {
@@ -385,7 +385,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     let g = null, l = null;
     if (cam && TR.camOn()) {
       const r = Math.min(2, devicePixelRatio || 1), cw = Math.round(cv.clientWidth * r), ch = Math.round(cv.clientHeight * r); if (cw && (cv.width !== cw || cv.height !== ch)) { cv.width = cw; cv.height = ch; }
-      const d = TR.detectAll(vid, now); l = d && d.l; g = G && modo !== 'puerta' ? G.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000) : null;
+      const d = TR.detectAll(vid, now); l = d && d.l; if (LC) LC.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000); g = G && modo !== 'puerta' ? G.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000) : null;
       TR.drawCam(ctx, vid, l, true, q != null ? q : g && g.ok ? (g.esquiva || g.cubre || g.guardia ? 0.9 : 0.5) : null);
       $('#plPipT').textContent = !g || !g.ok ? 'No te veo' : g.esquiva ? 'Esquivando' : g.cubre ? 'Cubierto' : g.guardia ? 'En guardia' : 'Guardia baja';
     }
