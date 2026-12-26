@@ -253,7 +253,10 @@ async function escena(el, rival) {
 
 let estilo = false, abierta = null;
 export const estadoPelea = () => abierta && abierta();
-export function estilos() { if (estilo) return; estilo = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
+export function estilos() {
+  if (estilo) return;
+  estilo = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
+}
 
 // ---------- la pelea ----------
 // lector: para probar sin cámara. Recibe lo que hay que hacer en este cuadro y devuelve lo que "vio": { puntos: [[n, nota, aviso]], def: { cubre, esquiva, check } }
@@ -444,8 +447,14 @@ export function pelea(view, sala = null) {
     <div class="pasos"><div><b>Tu turno</b><span>Perfecto saca 10 de vida, Bien 7, OK 4 y Fallo nada. Tres golpes seguidos bien hechos multiplican el daño, hasta por 3.</span></div><div><b>Turno del rival</b><span>Avisa el golpe con un color antes de tirarlo: azul es cubrirse, amarillo esquivar y violeta levantar la rodilla. Si lo frenás, tu próximo golpe pega más fuerte.</span></div><div><b>Tres rounds</b><span>De ${SEG} segundos. Gana quien deja al otro en cero; si se acaba el tiempo, quien conserva más vida.</span></div></div>
     <div class="ctas"><a class="btn alt" href="#tecnicas">Repasar las técnicas antes</a></div></section>`;
   const de = view.querySelector('.riv[data-rival]:not(.cerrado):not(.ganado)') || view.querySelector('.riv[data-rival]:not(.cerrado)');
-  const versus = codigo => { import('./versus.js').then(m => m.abrirVersus({ sala: codigo })).catch(() => { view.querySelector('#plAmigo span').textContent = 'No se pudo cargar. Revisá tu conexión y tocá otra vez.'; }); };
-  view.querySelector('#plAmigo').onclick = () => versus(sala); if (sala) versus(sala);
-  view.querySelectorAll('.riv[data-rival]').forEach(b => b.onclick = () => { if (b.classList.contains('cerrado')) return; abrirPelea({ rival: b.dataset.rival, alCerrar: () => { if (location.hash === '#pelea') pelea(view); } }); });
+  const versus = codigo => {
+    import('./versus.js').then(m => m.abrirVersus({ sala: codigo })).catch(() => { view.querySelector('#plAmigo span').textContent = 'No se pudo cargar. Revisá tu conexión y tocá otra vez.'; });
+  };
+  view.querySelector('#plAmigo').onclick = () => versus(sala);
+  if (sala) versus(sala);
+  view.querySelectorAll('.riv[data-rival]').forEach(b => b.onclick = () => {
+    if (b.classList.contains('cerrado')) return;
+    abrirPelea({ rival: b.dataset.rival, alCerrar: () => { if (location.hash === '#pelea') pelea(view); } });
+  });
   return de;
 }
