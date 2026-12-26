@@ -573,7 +573,7 @@ function play(cfg) {
   stopAnim(); stopMetro(); ensureAudio(); VO.init().then(() => VO.loadCallouts());
   cfg.items = cfg.items.map(it => it.rest || it.d ? it : { ...it, d: cfg.disc });
   const tl = timeline(cfg.items, DB.set.speed, cfg.shadow);
-  Object.assign(PL, { lastMod: null, cfg, tl, si: 0, ct: 0, run: false, paused: false, score: 0, combo: 0, mult: 1, res: [], cam: false, rec: null, recOn: false, q: null, announced: -1, t0: 0, pauseAt: 0, ready: false, overlay: '' });
+  Object.assign(PL, { lastMod: null, cfg, tl, si: 0, ct: 0, run: false, paused: false, score: 0, combo: 0, mult: 1, res: [], cam: false, rec: null, recOn: false, q: null, announced: -1, t0: 0, pauseAt: 0, ready: false, overlay: '', lector: TR.crearLector() });
   $('#play').hidden = false; document.body.style.overflow = 'hidden';
   $('#pName').firstChild.textContent = cfg.title; $('#pSub').textContent = cfg.sub;
   PL.g = initStage($('#pSvg'), cfg.disc); renderTrack(); $('#hScore').textContent = '0'; $('#hCombo').textContent = 'x1'; $('#fb').innerHTML = ''; $('#pBar').style.width = '0';
@@ -641,7 +641,7 @@ function tick(now) {
   if ($('#play').hidden) return;
   PL.raf = requestAnimationFrame(tick); resize();
   const live = TR.camOn(); let lms = null;
-  if (live && PL.cam !== null) lms = TR.detect(vid, now);
+  if (live && PL.cam !== null) { const d = TR.detectAll(vid, now); lms = d && d.l; PL.lector.lee(lms, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000); }
   if (PL.run && !PL.paused) PL.ct = (now - PL.t0) / 1000;
   const steps = PL.tl.steps, ct = PL.ct;
   if (PL.run) while (PL.si < steps.length - 1 && ct >= steps[PL.si + 1].t0) PL.si++;
@@ -686,11 +686,11 @@ function tick(now) {
         if (!h.beat && ct >= h.at) { h.beat = true; kick(); }
         if (h.hold) {
           const a = s.t0 + 0.6 * s.k, b = s.t0 + s.T - 0.3;
-          if (ct >= a && ct <= b) { if (lms) { const r = TR.scoreFrame(lms, h.c, vw, vh, south); if (r) { h.sum += r.s; h.cnt++; h.last = r; q = r.s; } } }
+          if (ct >= a && ct <= b) { if (lms) { const r = PL.lector.puntua(s.id, h.c, vw, vh, south); if (r) { h.sum += r.s; h.cnt++; h.last = r; q = r.s; } } }
           else if (ct > b) finalize(h, s);
         } else {
           const c0 = h.at + LAG, hw = (s.m.d.includes('ca') || s.m.d.includes('fu') ? 0.6 : 0.45) * Math.max(1, s.k);
-          if (Math.abs(ct - c0) <= hw) { if (lms) { const r = TR.scoreFrame(lms, h.c, vw, vh, south); if (r) { q = r.s; if (!h.best || r.s > h.best.s) h.best = r; } } }
+          if (Math.abs(ct - c0) <= hw) { if (lms) { const r = PL.lector.puntua(s.id, h.c, vw, vh, south); if (r) { q = r.s; if (!h.best || r.s > h.best.s) h.best = r; } } }
           else if (ct > c0 + hw) finalize(h, s);
         }
       }
