@@ -73,6 +73,8 @@ Las voces nuevas (`voz/`) sí están en el repositorio: el build las copia tal c
 
 Los videos de "Tu camino" (`ring/<id>.mp4`) los graba `herramientas/tutoriales/grabar.mjs` con el mismo coach 3D de la app. Para sumar un golpe: el movimiento va en `MOVES3D` (`coach3d.js`), el guion con textos y cámaras en `guiones.js`, la voz en `voz/<id>.mp3` con los tiempos de cada frase en `tiempos.json`, y la técnica en `moves2.js`.
 
+Las combinaciones de tres golpes (`combo4` a `combo9`) se arman en `combos.js` con golpes que ya existen: qué golpes, dónde pega cada uno, el error y las trece frases de la voz.
+
 ```
 node herramientas/tutoriales/grabar.mjs hook2,liver --obreros 8   # ring/<id>.mp4 y .jpg
 node herramientas/tutoriales/fotos.mjs hook2,liver                # fotos/<id>*.webp y su entrada en fotos.js
