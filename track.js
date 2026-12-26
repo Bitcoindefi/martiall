@@ -149,7 +149,7 @@ export function grade(s) { return s >= 0.85 ? ['¡Perfecto!', 100, 'p'] : s >= 0
 export function stars(avg) { return avg >= 0.9 ? 5 : avg >= 0.78 ? 4 : avg >= 0.62 ? 3 : avg >= 0.45 ? 2 : avg >= 0.25 ? 1 : 0; }
 
 // ---------- dibujo de cámara + esqueleto ----------
-const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]];
+export const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]];
 export function drawCam(ctx, video, lms, mirror, quality) {
   const cw = ctx.canvas.width, ch = ctx.canvas.height, vw = video.videoWidth || 4, vh = video.videoHeight || 3;
   const s = Math.max(cw / vw, ch / vh), dw = vw * s, dh = vh * s, ox = (cw - dw) / 2, oy = (ch - dh) / 2;

@@ -15,13 +15,14 @@ const guarda = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catc
 const ajuste = () => { try { return JSON.parse(localStorage.getItem('rdp') || '{}').set || {}; } catch (e) { return {}; } };
 const sonido = () => ajuste().snd !== false, zurdo = () => ajuste().stance === 's', conVoz = () => ajuste().voz !== false;
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const foto = id => `fotos/${id}.webp`;
+export const foto = id => `fotos/${id}.webp`;
 // el bloqueo de patada: rodilla arriba, con cualquiera de las dos piernas
 const CHK = M.check.hits[0].c.slice(0, 2).map(c => ({ ...c, p: c.p.map(k => k[0] === 'L' ? 'X' + k[1] : k) }));
 // cómo se ve cada rival: color del pantalón, tamaño y desde dónde se lo mira (al de Muay Thai hay que verle las piernas)
 const ASPECTO = { principiante: { short: [1, 1, 1], esc: 0.95, d: 3.7, y: 0.86 }, boxeador: { short: [0.05, 0.05, 0.07], esc: 1, d: 3.8, y: 0.88 }, muaythai: { short: [0.3, 2.6, 0.2], esc: 1.05, d: 4.5, y: 0.8 } };
 const COLOR = { cubre: '#2f5be0', esquiva: '#ffd23f', check: '#a05cff' }, ALTO = { cara: 24, cuerpo: 36, pierna: 50 };
-const CORTO = { cross: 'Directo', hook: 'Gancho', upper: 'Uppercut', elbow: 'Codo', knee: 'Rodilla', rkick: 'Patada', lowkick: 'Patada baja', teep: 'Teep' }, corto = id => CORTO[id] || M[id].n;
+const CORTO = { cross: 'Directo', hook: 'Gancho', upper: 'Uppercut', elbow: 'Codo', knee: 'Rodilla', rkick: 'Patada', lowkick: 'Patada baja', teep: 'Teep' };
+export const corto = id => CORTO[id] || M[id].n;
 const NOTA = { p: '¡Perfecto!', b: 'Bien', o: 'OK', f: 'Fallo' };
 
 const CSS = `
@@ -122,6 +123,7 @@ const CSS = `
 .pelea-in .riv em{grid-row:1/3;grid-column:3;font:700 14px/1.1 "Barlow Condensed",sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:7px 10px;border-radius:8px;background:var(--gold);color:#07040d;text-align:center}
 .pelea-in .riv.ganado em{background:#12a89d;color:#fff}.pelea-in .riv.cerrado{opacity:.6;cursor:default}.pelea-in .riv.cerrado i{background:#6d6678}.pelea-in .riv.cerrado em{background:transparent;color:var(--mute);border:1.5px solid currentColor}
 .pelea-in .riv:not(.cerrado):hover,.pelea-in .riv:focus-visible{border-color:#ff2a6d;outline:none}
+.pelea-in .riv.amigo{margin-top:18px;border-color:#19d3c5}.pelea-in .riv.amigo i{background:linear-gradient(90deg,#12a89d 50%,#ff2a6d 50%)}.pelea-in .riv.amigo+.rivs{margin-top:10px}
 .pelea-in .pasos{display:grid;gap:10px;margin:16px 0}.pelea-in .pasos div{background:var(--soft);border-radius:16px;padding:14px}.pelea-in .pasos b{display:block;font:700 20px/1.15 "Barlow Condensed",sans-serif}.pelea-in .pasos span{color:var(--mute);font-size:15px}
 .pelea-in .prueba{display:inline-block;font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#07040d;background:var(--gold);padding:7px 10px;border-radius:8px;margin:18px 0 10px}
 `;
@@ -145,7 +147,7 @@ const HTML = `
 // ---------- sonido ----------
 // Efectos generados con ElevenLabs (sfx/pelea, ver sfx/FUENTE.md). Si un archivo todavía no cargó o no hay red, suena la versión sintetizada.
 const SFX = ['campana', 'golpe-1', 'golpe-2', 'golpe-3', 'jab-1', 'jab-2', 'jab-3', 'bloqueo', 'aire', 'esquive', 'recibido', 'ovacion', 'publico', 'aviso', 'abre', 'tac'].map(n => 'pelea/' + n).concat(['ritmo', 'perfecto', 'bien', 'ok', 'fallo'].map(n => 'ui/' + n));
-function audio() {
+export function audio() {
   let AC = null; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
   const on = sonido(); let amb = null, quiere = false, turno = 0;
   const tono = (f, d, tipo = 'sine', v = 0.2, t0 = 0, f2) => { if (!AC || !on) return; try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0; o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.05); } catch (e) {} };
@@ -157,7 +159,7 @@ function audio() {
     else if (!v && amb) { const a = amb; amb = null; try { a.g.gain.cancelScheduledValues(AC.currentTime); a.g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); a.s.stop(AC.currentTime + 2); } catch (e) {} }
   }
   if (AC && on) FX.carga(AC, SFX).then(() => { if (quiere) ambiente(true); });
-  return { despierta() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); },   // en iPhone, para que suene con el interruptor de silencio
+  return { ctx: AC, despierta() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); },   // en iPhone, para que suene con el interruptor de silencio
     cierra() { try { AC && AC.close(); } catch (e) {} }, pausa(v) { if (!AC) return; try { v ? AC.suspend() : AC.resume(); } catch (e) {} },
     ambiente, get listos() { return SFX.filter(FX.listo).length; }, usos: FX.usos,
     // el público se levanta un momento con un buen golpe
@@ -251,7 +253,7 @@ async function escena(el, rival) {
 
 let estilo = false, abierta = null;
 export const estadoPelea = () => abierta && abierta();
-function estilos() { if (estilo) return; estilo = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
+export function estilos() { if (estilo) return; estilo = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
 
 // ---------- la pelea ----------
 // lector: para probar sin cámara. Recibe lo que hay que hacer en este cuadro y devuelve lo que "vio": { puntos: [[n, nota, aviso]], def: { cubre, esquiva, check } }
@@ -432,14 +434,18 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
 }
 
 // ---------- página de entrada (#pelea): los tres rivales ----------
-export function pelea(view) {
+// sala: el código de una invitación (#versus/<código>)
+export function pelea(view, sala = null) {
   estilos(); const D = lee();
   view.innerHTML = `<section class="sec pelea-in"><span class="prueba">Nuevo · en prueba</span><h1>Pelea</h1>
     <p class="lead2">Como un juego de baile, pero enfrente hay un rival con barra de vida. Hacé cada técnica cuando llega su dibujo: cuanto mejor te sale, más vida le sacás. Y cuando ataca él, defendete.</p>
+    <button class="riv amigo" id="plAmigo"><i>VS</i><b>Contra un amigo<small>Pantalla dividida</small></b><span>Cada uno con su teléfono. Les caen los mismos golpes al ritmo de la música, ves a tu amigo en tu pantalla, y gana quien suma más puntos.</span><em>Jugar</em></button>
     <div class="rivs">${ORDEN.map((k, i) => { const r = RIVALES[k], ok = abierto(k, D.ganados), g = D.ganados[k], m = D.marca[k]; return `<button class="riv${ok ? '' : ' cerrado'}${g ? ' ganado' : ''}" data-rival="${k}"${ok ? '' : ' aria-disabled="true"'}><i>${i + 1}</i><b>${r.nombre}<small>${r.n}</small></b><span>${r.vida} de vida · ritmo ${r.ritmo}. Pide ${r.pide}.${m ? ` Ganaste ${m.g} y perdiste ${m.p}.` : ''}</span><em>${g ? 'Ganado' : ok ? 'Pelear' : 'Ganale a ' + RIVALES[r.abre].nombre}</em></button>`; }).join('')}</div>
     <div class="pasos"><div><b>Tu turno</b><span>Perfecto saca 10 de vida, Bien 7, OK 4 y Fallo nada. Tres golpes seguidos bien hechos multiplican el daño, hasta por 3.</span></div><div><b>Turno del rival</b><span>Avisa el golpe con un color antes de tirarlo: azul es cubrirse, amarillo esquivar y violeta levantar la rodilla. Si lo frenás, tu próximo golpe pega más fuerte.</span></div><div><b>Tres rounds</b><span>De ${SEG} segundos. Gana quien deja al otro en cero; si se acaba el tiempo, quien conserva más vida.</span></div></div>
     <div class="ctas"><a class="btn alt" href="#tecnicas">Repasar las técnicas antes</a></div></section>`;
-  const de = view.querySelector('.riv:not(.cerrado):not(.ganado)') || view.querySelector('.riv:not(.cerrado)');
-  view.querySelectorAll('.riv').forEach(b => b.onclick = () => { if (b.classList.contains('cerrado')) return; abrirPelea({ rival: b.dataset.rival, alCerrar: () => { if (location.hash === '#pelea') pelea(view); } }); });
+  const de = view.querySelector('.riv[data-rival]:not(.cerrado):not(.ganado)') || view.querySelector('.riv[data-rival]:not(.cerrado)');
+  const versus = codigo => { import('./versus.js').then(m => m.abrirVersus({ sala: codigo })).catch(() => { view.querySelector('#plAmigo span').textContent = 'No se pudo cargar. Revisá tu conexión y tocá otra vez.'; }); };
+  view.querySelector('#plAmigo').onclick = () => versus(sala); if (sala) versus(sala);
+  view.querySelectorAll('.riv[data-rival]').forEach(b => b.onclick = () => { if (b.classList.contains('cerrado')) return; abrirPelea({ rival: b.dataset.rival, alCerrar: () => { if (location.hash === '#pelea') pelea(view); } }); });
   return de;
 }

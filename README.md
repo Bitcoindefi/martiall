@@ -34,6 +34,21 @@ corre las pruebas de reglas, de gestos y de lectura de golpes, sin cámara, con 
 
 Falta: probarlo personas en un teléfono real (demora de la cámara, notas de cada técnica, esquiva y bloqueo de patada), ajustar los números jugando, y la voz del coach para la pelea.
 
+## Modo Versus (en prueba)
+
+Botón **Contra un amigo** en Pelea. Dos personas, cada una con su teléfono y su cámara, y la pantalla dividida: de un lado vos, del otro tu amigo.
+
+- Quien invita elige el nivel y manda un link (`#versus/<código>`) o el código de 8 letras. Cuando los dos están en guardia, la canción arranca a la vez en los dos teléfonos.
+- A los dos les caen los mismos golpes por su pista, al ritmo de la música, y se tiran cuando llegan al círculo. La mano izquierda cae a la izquierda, la derecha a la derecha y la rodilla al medio.
+- Perfecto suma 100, Bien 70, OK 40 y Fallo 0, por el combo (x1,5, x2, x3). En el último cuarto todo vale doble. Gana quien suma más; la barra de arriba muestra quién va ganando.
+- Niveles: Fácil (jab y directo, 80 pulsos por minuto), Medio (gancho y uppercut, 100) y Difícil (codo y rodilla, 120). La canción dura unos 75 segundos y se arma al azar en cada partida.
+- Si alguien pausa, sale de la app o se va del cuadro, la canción frena en los dos teléfonos.
+- **Conexión** (`sala.js`): los datos van de teléfono a teléfono por WebRTC. El servidor público de PeerJS presenta a los dos y, si la red no deja conectarlos directo, el suyo hace de puente. Viajan el nombre, los puntos y la postura (13 puntos); el video de la cámara nunca. Es un servicio gratuito sin garantía: si Versus queda, conviene un servidor propio o Supabase Realtime.
+- Cada teléfono puntúa a su persona y le manda la nota al otro. La canción sale de una semilla compartida y los relojes se ponen en hora al conectarse.
+- El nombre, la guardia y el nivel quedan en el teléfono (`mt-versus`). La demo muestra una partida simulada, sin cámara.
+
+Falta: probarlo con dos teléfonos reales y en redes distintas.
+
 ## Estructura
 
 | Archivo | Qué hace |
@@ -47,6 +62,7 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, notas de ca
 | `duo.js` | Técnicas en pareja: agarres pegados al cuerpo del compañero en cada fase (derribos y proyecciones). |
 | `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. `crearLector()` se calibra con cada persona y exige que el brazo o la pierna del golpe se haya movido: quedarse en guardia no suma. |
 | `pelea.js`, `pelea-motor.js`, `pelea-gestos.js` | Modo Pelea: pantalla y rival 3D, reglas y rivales, y lectura de la esquiva y el bloqueo con la cámara. |
+| `versus.js`, `versus-motor.js`, `sala.js` | Modo Versus: pantalla dividida, pistas y música; reglas y canción (sin DOM); y conexión entre los dos teléfonos. |
 | `sfx.js`, `sfx/` | Efectos de sonido del juego y de la pelea, generados con ElevenLabs. De dónde sale cada uno: `sfx/FUENTE.md`. |
 | `instalar.js` | Instalar en la pantalla de inicio: cartel del navegador en Android, pasos con dibujos en iPhone y pase del progreso de Safari a la app (no comparten datos). |
 | `pantalla.js` | Mantiene la pantalla encendida mientras se entrena. Instalada en iPhone hace falta iOS 18.4. |
