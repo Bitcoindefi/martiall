@@ -11,6 +11,8 @@ import * as S3 from './stage3d.js';
 import { openStudio, fmtPace } from './studio.js';
 import { openRun, showRun, routeSVG } from './run.js';
 import { SB } from './config.js';
+import * as INST from './instalar.js';
+import { mantener, puede, instalada, iosViejo } from './pantalla.js';
 import { clase, stopClase, CLASES, TUTV, tutVideos, tutOfDay, tutTechs, claseFor } from './clase.js';
 
 const $ = s => document.querySelector(s);
@@ -86,9 +88,12 @@ function stopAnim() { if (anim) cancelAnimationFrame(anim); anim = null; }
 const avatar = ch => ch === 'kai' ? '<img src="icons/kai.jpg" alt="" width="40" height="40">' : portrait(ch);
 function paintCoachBtn() { $('#coachAv').innerHTML = avatar(DB.set.ch); $('#coachName').textContent = CHARS[DB.set.ch].n; }
 $('#coachBtn').onclick = () => { location.hash = '#progreso'; };   // el coach se elige en los ajustes: un toque sin querer ya no lo cambia
-let deferredInstall = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#install').hidden = false; });
-$('#install').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; $('#install').hidden = true; };
+const hayProgreso = () => DB.hist.length > 0 || DB.runs.length > 0 || (DB.plans || []).length > 0 || Object.keys(DB.vistos || {}).length > 0;
+const instalar = () => INST.instalar({ tieneProgreso: hayProgreso() }), traer = () => INST.traer({ tieneProgreso: hayProgreso() });
+INST.alCambiar(() => { $('#install').hidden = !INST.ofrece(); });
+$('#install').onclick = instalar;
+// entrenando la pantalla no se apaga nunca; mirando una técnica o una clase, media hora sin tocarla; en el resto, cinco minutos
+mantener(() => !$('#play').hidden || document.querySelector('.pl, #runv') ? Infinity : /^#(t|clase)\//.test(location.hash) ? 30 * 60e3 : 5 * 60e3);
 
 // ---------- rutas ----------
 function route() {
@@ -201,6 +206,7 @@ function home() {
     <div class="ctas"><button class="btn big" id="goClase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Empezar</button><a class="btn ghost" href="#tecnicas">Ver los golpes</a><a class="btn pelea" href="#pelea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8a4 4 0 0 1 4 4v5a5 5 0 0 1-5 5H9a4 4 0 0 1-4-4V9h3V5a2 2 0 0 0-1-2zm2 15h6v3H9z" fill="currentColor"/></svg>Pelea<small>contra un rival con barra de vida</small></a></div></div>
     <div id="hoy">${claseHTML()}</div>
   </div></section>
+  ${INST.esIOS && instalada() && !hayProgreso() ? '<section class="sec"><h2>¿Ya entrenabas en Safari?</h2><p class="lead2">Tu progreso quedó ahí. Traelo a la app en un minuto.</p><button class="btn alt" id="hTraer" style="margin-top:14px">Traer mi progreso</button></section>' : ''}
   <section class="sec"><h2>¿Qué querés entrenar?</h2>
   <div class="dtiles pocas">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Con clase</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas</span></div></a>`; }).join('')}</div>
   <button class="btn alt masD" id="masD">Ver las ${ks.length} disciplinas</button></section>
@@ -213,7 +219,7 @@ function home() {
     <a class="btn alt" href="#armar" style="margin-top:14px">Armar el mío</a></section>
   <section class="sec camOn"><div><h2>Que Kai te corrija</h2><p>Apoyá el teléfono a dos o tres metros y entrená frente a la cámara: te dice qué ajustar en cada golpe. El video no sale de tu teléfono.</p><button class="btn" id="goNow">Probar con la cámara</button></div></section>`;
   setTimeout(news, 1200);
-  $('#goNow').onclick = () => playPlan(SAMPLER);
+  $('#goNow').onclick = () => playPlan(SAMPLER); const ht = $('#hTraer'); if (ht) ht.onclick = traer;
   $('#goClase').onclick = () => { const c = $('#hoy .clase'); c.classList.add('on'); c.querySelector('[data-clase-ir]').click(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   $('#masD').onclick = e => { view.querySelector('.dtiles').classList.remove('pocas'); e.target.hidden = true; };
   view.querySelectorAll('.clase').forEach(claseBoton);
@@ -557,10 +563,13 @@ function prog() {
       <div class="row"><span>Ritmo</span>${opt('speed', 1.35, 'Lento')}${opt('speed', 1, 'Normal')}${opt('speed', 0.8, 'Rápido')}</div>
       <div class="row"><span>Sonido</span>${opt('snd', true, 'Sí')}${opt('snd', false, 'No')}</div>
       <div class="row"><span>Voz del coach</span>${opt('voz', true, 'Sí')}${opt('voz', false, 'No')}</div>
-      <div class="row"><span>Instalar</span><span style="width:auto;font-weight:400;color:var(--mute)">En iPhone: Compartir y luego "Añadir a pantalla de inicio". En Android: menú del navegador, "Instalar app".</span></div>
+      <div class="row"><span>App</span>${instalada() ? '<span class="nota">Instalada en este teléfono</span>' : INST.ofrece() ? '<button id="sInst">Instalar en este teléfono</button>' : '<span class="nota">Para instalarla, abrí esta página en tu teléfono.</span>'}</div>
+      <div class="row"><span>Pantalla</span><span class="nota">${puede() ? 'No se bloquea mientras entrenás' : instalada() && iosViejo() ? 'Se puede bloquear: actualizá tu iPhone a iOS 18.4 o más nuevo' : 'Este navegador no deja mantenerla encendida'}</span></div>
+      ${INST.esIOS ? `<div class="row"><span>Pasar progreso</span>${instalada() ? '<button id="sTraer">Traer mi progreso</button>' : '<button id="sCopia">Copiar mi progreso</button>'}</div>` : ''}
       <div class="row"><span>Datos</span><button id="wipe">Borrar mi progreso</button></div>
     </div><p class="cred"><a href="creditos.html">Créditos y licencias</a></p></section>`;
   view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; DB.set[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; save(); if (k === 'ch' || k === 'c3d') paintCoachBtn(); prog(); });
+  [['#sInst', instalar], ['#sTraer', traer], ['#sCopia', e => INST.copiarProgreso(e.currentTarget)]].forEach(([s, f]) => { const b = $(s); if (b) b.onclick = f; });
   $('#wipe').onclick = e => { if (e.target.dataset.sure) { DB.hist = []; DB.best = {}; DB.mast = {}; DB.vistos = {}; save(); prog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tocá otra vez para confirmar'; e.target.style.borderColor = 'var(--red)'; } };
 }
 
