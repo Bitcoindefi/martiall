@@ -39,31 +39,55 @@ export function crearCertificador({ secret, horizonUrl = HORIZON, server, ahora 
       } catch (e) {
         ultimo = e;
         // dos pedidos a la vez pueden pisarse el número de secuencia: se prueba una vez más con la cuenta recién leída
-        const cod = e && e.response && e.response.data && e.response.data.extras && e.response.data.extras.result_codes;
-        if (!(cod && cod.transaction === 'tx_bad_seq')) break;
+        if (e?.response?.data?.extras?.result_codes?.transaction !== 'tx_bad_seq') break;
       }
     }
-    throw new Rechazo(502, ultimo && ultimo.response && ultimo.response.status === 404 ? 'emisor-sin-fondos' : 'stellar');
+    throw new Rechazo(502, ultimo?.response?.status === 404 ? 'emisor-sin-fondos' : 'stellar');
   }
   return { info, certificar };
 }
 
 // ---------- la función web: GET dice si está prendida y quién firma; POST certifica ----------
 let propio = null;
-const delEntorno = () => propio || (propio = crearCertificador({ secret: process.env.STELLAR_ISSUER_SECRET, horizonUrl: process.env.HORIZON_URL || HORIZON }));
-export async function atender(req, res, cert = delEntorno()) {
-  const manda = (st, o) => { res.statusCode = st; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(o)); };
+function delEntorno() {
+  propio = propio || crearCertificador({ secret: process.env.STELLAR_ISSUER_SECRET, horizonUrl: process.env.HORIZON_URL || HORIZON });
+  return propio;
+}
+// el pedido: Vercel ya lo entrega leído (req.body); el servidor local lo lee acá, con un tope de tamaño
+async function cuerpo(req) {
+  let b = req.body;
+  if (b === undefined) {
+    b = '';
+    for await (const ch of req) {
+      b += ch;
+      if (b.length > 2000) throw new Rechazo(413, 'grande');
+    }
+  }
+  if (typeof b !== 'string') return b;
   try {
-    if (req.method === 'GET') return manda(200, cert.info());
-    if (req.method !== 'POST') return manda(405, { ok: false, por: 'metodo' });
-    let b = req.body;
-    if (b === undefined) { let t = ''; for await (const ch of req) { t += ch; if (t.length > 2000) throw new Rechazo(413, 'grande'); } b = t; }
-    if (typeof b === 'string') { try { b = JSON.parse(b || '{}'); } catch (e) { throw new Rechazo(400, 'json'); } }
-    const quien = String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || (req.socket && req.socket.remoteAddress) || 'x').split(',')[0].trim();
-    return manda(200, await cert.certificar(b && b.cert, quien));
+    return JSON.parse(b || '{}');
+  } catch {
+    throw new Rechazo(400, 'json');
+  }
+}
+const quienEs = req => String(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
+function manda(res, st, o) {
+  res.statusCode = st;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(o));
+}
+export async function atender(req, res, cert = delEntorno()) {
+  try {
+    if (req.method === 'GET') manda(res, 200, cert.info());
+    else if (req.method === 'POST') manda(res, 200, await cert.certificar((await cuerpo(req))?.cert, quienEs(req)));
+    else manda(res, 405, { ok: false, por: 'metodo' });
   } catch (e) {
-    if (e instanceof Rechazo) return manda(e.status, { ok: false, por: e.por });
-    console.error('[cinturon]', e && e.message);
-    return manda(500, { ok: false, por: 'error' });
+    if (e instanceof Rechazo) {
+      manda(res, e.status, { ok: false, por: e.por });
+      return;
+    }
+    console.error('[cinturon] no se pudo atender el pedido:', e instanceof Error ? e.name : 'error');
+    manda(res, 500, { ok: false, por: 'error' });
   }
 }

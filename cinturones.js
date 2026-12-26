@@ -48,7 +48,8 @@ export function estado(k, cint) {
 export function nota({ cam, avg, medidos, total }) {
   if (!cam) return { ok: false, por: 'sin-camara' };
   if (!total || medidos < Math.max(3, Math.ceil(total * 0.6))) return { ok: false, por: 'pocos' };
-  if (!(avg >= UMBRAL)) return { ok: false, por: 'precision' };
+  const a = Number(avg);
+  if (Number.isNaN(a) || a < UMBRAL) return { ok: false, por: 'precision' };
   return { ok: true };
 }
 
@@ -79,7 +80,7 @@ export const cuentaValida = g => typeof g === 'string' && /^G[A-Z2-7]{55}$/.test
 
 // ---------- el link del certificado ----------
 // Lleva el certificado entero y la transacción: quien lo abre recalcula la huella y la compara con la de Stellar, sin depender de Martiall
-const b64u = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64u = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 const ub64 = s => atob(String(s).replace(/-/g, '+').replace(/_/g, '/'));
 export const aLink = (cert, tx) => b64u(JSON.stringify([cert.v, cert.cinturon, cert.tramo, cert.precision, cert.fecha, cert.id, tx || '']));
 export function deLink(s) {

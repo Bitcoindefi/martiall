@@ -6,8 +6,8 @@ const cabeza = []; let pedidos = [], responde = () => ({ ok: false, status: 503,
 globalThis.document = { getElementById: id => cabeza.find(x => x.id === id) || null, createElement: () => ({}), head: { appendChild: x => cabeza.push(x) } };
 globalThis.location = { origin: 'https://martiall.test', pathname: '/' };
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
-globalThis.fetch = async (u, o) => { pedidos.push([u, o]); return responde(u, o); };
-const CINT = await import('../cinturon.js'), { deLink, certValido } = await import('../cinturones.js');
+globalThis.fetch = async (u, o) => { pedidos.push([u, o]); return responde(); };
+const CINT = await import('../cinturon.js'), { deLink, aLink, huella, certValido } = await import('../cinturones.js');
 
 const T1 = ['calor', 'gmt', 'jab', 'cross', 'combo'], T2 = ['hook', 'upper', 'elbow', 'knee'], TX = 'cd'.repeat(32);
 const base = () => { let n = 0; const DB = { vistos: {} }; return { DB, save: () => { n++; }, guardadas: () => n }; };
@@ -77,4 +77,41 @@ test('al abrir la app se reintenta lo pendiente, y nada más', async () => {
 test('un progreso traído de otro lado con datos raros no se dibuja ni rompe', () => {
   const DB = { vistos: {}, cint: { blanco: { cert: { v: 1, cinturon: 'blanco', tramo: 1, precision: 80, fecha: '2026-12-27', id: 'img src=x onerror' }, tx: 'x' }, rosa: { cert: {} }, amarillo: 'hola' } };
   assert.match(CINT.nodoHTML(0, DB, T1), /data-examen="0"/); assert.doesNotMatch(CINT.progHTML(DB) + CINT.tiraHTML(DB) + CINT.nodoHTML(1, DB, T2), /onerror|rosa|hola/);
+});
+
+test('la página del certificado escribe los datos del link como texto y los comprueba contra Stellar', async () => {
+  // una vista de mentira: guarda el HTML y entrega un elemento por selector, para ver qué se escribió en cada uno
+  const vista = () => {
+    const el = {};
+    return { el, innerHTML: '', querySelector: sel => { el[sel] = el[sel] || { isConnected: true, attr: {}, setAttribute(k, v) { this.attr[k] = v; } }; return el[sel]; } };
+  };
+  const cert = { v: 1, cinturon: 'blanco', tramo: 1, precision: 81, fecha: '2026-12-26', id: 'e2ded1d2b343ad48' }, emisor = 'G' + 'B'.repeat(55);
+  const memo = Buffer.from(await huella(cert), 'hex').toString('base64');
+  const enHorizon = { successful: true, source_account: emisor, memo_type: 'hash', memo, created_at: '2026-12-26T18:00:00Z' };
+  let sitio = { ok: true, activo: true, emisor }, tx = enHorizon;
+  responde = () => (pedidos.at(-1)[0] === 'api/cinturon' ? { ok: true, json: async () => sitio } : { ok: !!tx, json: async () => tx });
+
+  // sin transacción: muestra el certificado y no consulta nada
+  let v = vista(); pedidos = [];
+  await CINT.pagina(v, aLink(cert, ''));
+  assert.equal(v.el['[data-pr]'].textContent, '81 %'); assert.equal(v.el['[data-tr]'].textContent, '1 de 6'); assert.equal(v.el['[data-id]'].textContent, cert.id);
+  assert.match(v.el['[data-fe]'].textContent, /2026/); assert.match(v.innerHTML, /Cinturón blanco/); assert.match(v.innerHTML, /todavía no se anotó en Stellar/);
+  assert.doesNotMatch(v.innerHTML, /e2ded1d2b343ad48/); assert.equal(pedidos.length, 0);
+
+  // con transacción: la busca en Horizon testnet y compara huella y firmante
+  v = vista(); await CINT.pagina(v, aLink(cert, TX));
+  assert.equal(v.el['[data-tx]'].textContent, TX); assert.equal(v.el['[data-ver]'].attr.href, 'https://stellar.expert/explorer/testnet/tx/' + TX);
+  assert.equal(pedidos.at(-1)[0], 'https://horizon-testnet.stellar.org/transactions/' + TX);
+  assert.equal(v.el['[data-est]'].className, 'est si'); assert.match(v.el['[data-est]'].textContent, /la huella coincide y la firmó Martiall/);
+
+  // otra cuenta, otra huella, transacción que no existe, sitio sin cuenta emisora, sin conexión
+  const dice = async (link = aLink(cert, TX)) => { const w = vista(); await CINT.pagina(w, link); return w.el['[data-est]']; };
+  tx = { ...enHorizon, source_account: 'G' + 'C'.repeat(55) }; assert.match((await dice()).textContent, /no la firmó la cuenta de Martiall/);
+  tx = enHorizon; assert.match((await dice(aLink({ ...cert, precision: 99 }, TX))).textContent, /su huella no es la de este certificado/);
+  tx = null; let e = await dice(); assert.equal(e.className, 'est no'); assert.match(e.textContent, /no está en Stellar testnet/);
+  tx = enHorizon; sitio = { ok: true, activo: false, emisor: null }; e = await dice(); assert.equal(e.className, 'est'); assert.match(e.textContent, /no tiene prendida la cuenta/);
+  responde = () => { throw new Error('sin red'); }; assert.match((await dice()).textContent, /No se pudo consultar Stellar/);
+
+  // un link roto o inventado no muestra nada suyo
+  v = vista(); await CINT.pagina(v, 'PGltZyBzcmM9eD4'); assert.match(v.innerHTML, /no es un certificado de Martiall/); assert.deepEqual(v.el, {});
 });

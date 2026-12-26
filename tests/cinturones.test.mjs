@@ -10,8 +10,16 @@ const HOY = Date.parse('2026-12-27T15:00:00Z'), cert0 = () => certificado(0, 0.7
 const hex = b => Buffer.from(b).toString('hex');
 // un Horizon de mentira: entrega la cuenta y se queda con lo que le mandan
 function horizon({ falla = [] } = {}) {
-  const h = { enviadas: [], seq: 100, async loadAccount(pk) { return new Account(pk, String(h.seq)); },
-    async submitTransaction(tx) { const f = falla.shift(); if (f) throw f; h.seq++; h.enviadas.push(tx); return { hash: hex(tx.hash()) }; } };
+  const h = {
+    enviadas: [], seq: 100,
+    async loadAccount(pk) { return new Account(pk, String(h.seq)); },
+    async submitTransaction(tx) {
+      const f = falla.shift();
+      if (f) throw f;
+      h.seq++; h.enviadas.push(tx);
+      return { hash: hex(tx.hash()) };
+    }
+  };
   return h;
 }
 const malSeq = () => Object.assign(new Error('bad seq'), { response: { status: 400, data: { extras: { result_codes: { transaction: 'tx_bad_seq' } } } } });
@@ -78,7 +86,7 @@ test('el link lleva el certificado y la transacción, y uno tocado se rechaza', 
 test('el servidor firma una transacción de testnet con la huella en el memo y sin mover fondos', async () => {
   const par = Keypair.random(), hz = horizon(), s = crearCertificador({ secret: par.secret(), server: hz, ahora: () => HOY });
   assert.deepEqual(s.info(), { ok: true, red: 'testnet', activo: true, emisor: par.publicKey() });
-  const c = cert0(), r = await s.certificar(c, '1.1.1.1'), tx = hz.enviadas[0];
+  const c = cert0(), r = await s.certificar(c, 'ana'), tx = hz.enviadas[0];
   assert.equal(r.tx, hex(tx.hash())); assert.equal(r.emisor, par.publicKey()); assert.equal(r.activo, 'MTBLANCO');
   assert.equal(tx.networkPassphrase, Networks.TESTNET); assert.equal(tx.source, par.publicKey());
   assert.equal(tx.memo.type, 'hash'); assert.equal(hex(tx.memo.value), await huella(c));
@@ -103,11 +111,11 @@ test('el servidor rechaza lo que no corresponde', async () => {
   await falla(crearCertificador({ secret: 'no-es-una-clave' }).certificar(cert0()), 503, 'sin-emisor');
   assert.equal(hz.enviadas.length, 0);
   // tope por conexión
-  await s.certificar(cert0(), '2.2.2.2'); await s.certificar(cert0(), '2.2.2.2');
-  await falla(s.certificar(cert0(), '2.2.2.2'), 429, 'muchos');
-  await s.certificar(cert0(), '3.3.3.3'); assert.equal(hz.enviadas.length, 3);
+  await s.certificar(cert0(), 'beto'); await s.certificar(cert0(), 'beto');
+  await falla(s.certificar(cert0(), 'beto'), 429, 'muchos');
+  await s.certificar(cert0(), 'caro'); assert.equal(hz.enviadas.length, 3);
   // uno ganado sin conexión hace dos semanas todavía se anota
-  assert.ok((await s.certificar({ ...cert0(), fecha: '2026-12-13' }, '4.4.4.4')).tx);
+  assert.ok((await s.certificar({ ...cert0(), fecha: '2026-12-13' }, 'dani')).tx);
 });
 
 test('si dos pedidos se pisan la secuencia, prueba una vez más; si Stellar no responde, avisa', async () => {
