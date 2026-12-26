@@ -4,6 +4,45 @@ App web (PWA) para aprender y entrenar artes marciales y preparación física co
 
 Publicada en https://martiall.vercel.app
 
+## English summary
+
+**Martiall** is a web app (PWA) that teaches martial arts and fitness with an animated coach. The phone camera tracks your body and scores every technique. It is for people who train at home, and the interface is in Spanish.
+
+**Verifiable belts on Stellar.** Each stage of the learning path ends in a belt. You earn it by passing a one-minute camera exam, and the app then anchors a certificate of that result on Stellar testnet. Anyone with the certificate link can check it against the chain. The certificate holds the belt, the score and the date, and no personal data.
+
+**Live:** https://martiall.vercel.app
+
+### How to run
+
+Requires Node 22.
+
+```
+npm install
+npm run stellar:testnet   # creates and funds a testnet issuer account and writes its key to .env
+npm run dev               # http://localhost:8000
+```
+
+Without the second step the app still runs: belts are earned, but they are not anchored on Stellar. The camera needs `localhost` or HTTPS. Tests: `npm test`.
+
+### Try it
+
+1. On the home screen, scroll to **Tu camino** and press **Rendir** on the white belt.
+2. Allow the camera, stand two or three metres back and follow the coach for one minute.
+3. With 62 % average accuracy or more you get the belt, the transaction hash and a link to the certificate page, which re-checks it on Stellar.
+
+### On Stellar (testnet)
+
+- One transaction per belt, signed by Martiall's issuer account, with the SHA-256 of the certificate as its hash memo. The operation is a `bumpSequence` that changes nothing, so no funds move.
+- The certificate page (`#certificado/...`) recomputes the hash in the browser and compares it with the memo and the source account that Horizon returns.
+- Issuer account and sample transaction hashes: to be added once the issuer key is set on the live site.
+
+### Unfinished, and limits
+
+- Testnet only. There is no Soroban contract; these are classic Stellar transactions.
+- Sending the belt to the learner's own wallet as a non-transferable token is planned and not built yet.
+- The exam is scored on the device, so the server cannot prove a person really did it. A determined user could forge a result.
+- There are no accounts: a certificate belongs to whoever holds its link. The per-connection limit on the server is best effort.
+
 ## Qué incluye
 
 - 17 disciplinas: yoga, kung fu, boxeo, Muay Thai, kickboxing, MMA, wrestling, lucha grecorromana, sambo, karate, judo, Jiu-Jitsu, Krav Maga, Systema, calistenia, funcional y correr y caminar.
@@ -34,6 +73,25 @@ corre las pruebas de reglas, de gestos y de lectura de golpes, sin cámara, con 
 
 Falta: probarlo personas en un teléfono real (demora de la cámara, notas de cada técnica, esquiva y bloqueo de patada), ajustar los números jugando, y la voz del coach para la pelea.
 
+## Cinturones certificados en Stellar
+
+Cada tramo de "Tu camino" termina en un cinturón: blanco, amarillo, naranja, verde, azul y negro. La idea es poder certificar lo que alguien aprendió con el cuerpo: la cámara mide la técnica y en Stellar queda una prueba que cualquiera puede comprobar.
+
+- **Cómo se gana:** con el botón **Rendir** del tramo se hace un examen de un minuto con la cámara, con las técnicas de ese tramo. Se aprueba con 62 % de precisión media (3 estrellas) y con la mayoría de los golpes medidos. Van en orden, y se puede rendir sin haber visto todos los videos.
+- **El certificado:** qué cinturón, con qué precisión, qué día y un número al azar. No lleva nombre ni mail. Se guarda en el teléfono junto con el progreso.
+- **En Stellar:** `/api/cinturon` firma con la cuenta emisora de Martiall una transacción de testnet que lleva la huella del certificado (SHA-256) en el memo. No mueve fondos.
+- **Comprobarlo:** el link `#certificado/...` lleva el certificado y la transacción. La página recalcula la huella y la compara con lo que devuelve Horizon, y mira que la haya firmado la cuenta de Martiall.
+- **Sin conexión o sin cuenta emisora:** el cinturón se gana igual y queda "falta anotarlo en Stellar". Se vuelve a intentar al abrir la app, hasta un mes después.
+
+| Variable | Para qué |
+| --- | --- |
+| `STELLAR_ISSUER_SECRET` | Clave de la cuenta emisora en testnet (`S...`). La crea `npm run stellar:testnet` y la deja en `.env`, que no se sube. En Vercel va como variable sensible. Sin ella los cinturones no se anotan. |
+| `HORIZON_URL` | Opcional, para usar otro Horizon de testnet. |
+
+- `cinturones.js` tiene las reglas, el certificado y la comprobación, sin tocar el DOM. `cinturon.js` es lo que se ve. `servidor/certificar.js` arma y firma la transacción, y `api/cinturon.js` es la función de Vercel.
+- Lo que falta y los límites están en el resumen en inglés de arriba: es testnet, la nota la pone el teléfono y todavía no se manda el cinturón a una wallet.
+- Pruebas: `tests/cinturones.test.mjs` (reglas y servidor, con un Horizon de mentira) y `tests/cinturon-pantalla.test.mjs`.
+
 ## Estructura
 
 | Archivo | Qué hace |
@@ -47,6 +105,7 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, notas de ca
 | `duo.js` | Técnicas en pareja: agarres pegados al cuerpo del compañero en cada fase (derribos y proyecciones). |
 | `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. `crearLector()` se calibra con cada persona y exige que el brazo o la pierna del golpe se haya movido: quedarse en guardia no suma. |
 | `pelea.js`, `pelea-motor.js`, `pelea-gestos.js` | Modo Pelea: pantalla y rival 3D, reglas y rivales, y lectura de la esquiva y el bloqueo con la cámara. |
+| `cinturones.js`, `cinturon.js`, `servidor/`, `api/` | Cinturones: reglas y certificado, pantallas, y la función que anota la huella en Stellar testnet. |
 | `sfx.js`, `sfx/` | Efectos de sonido del juego y de la pelea, generados con ElevenLabs. De dónde sale cada uno: `sfx/FUENTE.md`. |
 | `instalar.js` | Instalar en la pantalla de inicio: cartel del navegador en Android, pasos con dibujos en iPhone y pase del progreso de Safari a la app (no comparten datos). |
 | `pantalla.js` | Mantiene la pantalla encendida mientras se entrena. Instalada en iPhone hace falta iOS 18.4. |
@@ -55,13 +114,15 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, notas de ca
 
 ## Desarrollo local
 
-Es una app estática sin dependencias. Sirve la carpeta con cualquier servidor:
+La app es estática. Para verla alcanza con servir la carpeta con cualquier servidor:
 
 ```
 python3 -m http.server 8000
 ```
 
 y abre http://localhost:8000. La cámara necesita `localhost` o HTTPS.
+
+Para probar también los cinturones en Stellar hace falta el servidor propio, que además atiende `/api/cinturon`: `npm install`, `npm run stellar:testnet` y `npm run dev`.
 
 ## Voces
 
