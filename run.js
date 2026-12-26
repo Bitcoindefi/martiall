@@ -61,7 +61,12 @@ function finish() {
   if (run.sec >= 10) hooks.save?.(run);
   showRun(run, hooks);
 }
-function shut() { if (!R) return; if (R.watch != null) navigator.geolocation.clearWatch(R.watch); clearInterval(R.tick); R = null; $('#runv')?.remove(); document.body.style.overflow = ''; }
+function shut() {
+  if (!R) return;
+  if (R.watch != null) navigator.geolocation.clearWatch(R.watch);
+  clearInterval(R.tick); R = null;
+  $('#runv')?.remove(); document.body.style.overflow = '';
+}
 
 export function showRun(run, hooks) {
   const el = document.createElement('div'); el.id = 'runv'; el.className = 'runv';

@@ -5,7 +5,13 @@ const UA = navigator.userAgent || '';
 const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/i.test(UA), ENAPP = /Instagram|FBAN|FBAV|TikTok|musical_ly/.test(UA);
 let cartel = null, aviso = () => {};
-export const modo = () => instalada() ? 'lista' : ENAPP ? 'enapp' : cartel ? 'cartel' : IOS ? 'ios' : ANDROID ? 'android' : 'no';
+export function modo() {
+  if (instalada()) return 'lista';
+  if (ENAPP) return 'enapp';
+  if (cartel) return 'cartel';
+  if (IOS) return 'ios';
+  return ANDROID ? 'android' : 'no';
+}
 export const ofrece = () => !['lista', 'no'].includes(modo());
 export const esIOS = IOS;
 export function alCambiar(f) { aviso = f; f(); }
@@ -19,7 +25,8 @@ const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // lo pegado no es de fiar: solo las claves conocidas, con la forma esperada y sin nada que pueda ser HTML
 export function lee(txt) {
   const t = String(txt || '').trim(); if (!t.startsWith(MARCA)) return null;
-  let o; try { o = JSON.parse(t.slice(MARCA.length), (k, v) => k === '__proto__' ? undefined : typeof v === 'string' ? v.replace(/[<>"]/g, '') : v); } catch (e) { return null; }
+  const limpia = (k, v) => { if (k === '__proto__') return undefined; return typeof v === 'string' ? v.replace(/[<>"]/g, '') : v; };
+  let o; try { o = JSON.parse(t.slice(MARCA.length), limpia); } catch (e) { return null; }
   if (!obj(o) || !obj(o.rdp)) return null;
   const d = o.rdp;
   if (['hist', 'runs', 'plans'].some(k => k in d && !(Array.isArray(d[k]) && d[k].every(obj))) || ['best', 'mast', 'set', 'vistos'].some(k => k in d && !obj(d[k]))) return null;
@@ -40,12 +47,16 @@ function ventana(titulo) {
   const el = document.createElement('div'), antes = document.activeElement, ov = document.body.style.overflow;
   el.className = 'inst'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', titulo);
   el.innerHTML = `<div class="instIn"><header><h2>${titulo}</h2><button data-x>Cerrar</button></header><div data-c style="display:grid;gap:12px"></div></div>`;
-  const tecla = e => { if (e.key === 'Escape') cierra(); }, cierra = () => { el.remove(); document.removeEventListener('keydown', tecla); document.body.style.overflow = ov; if (antes && antes.isConnected) antes.focus({ preventScroll: true }); };
+  const tecla = e => { if (e.key === 'Escape') cierra(); }, cierra = () => { el.remove(); document.removeEventListener('keydown', tecla); document.body.style.overflow = ov; if (antes?.isConnected) antes.focus({ preventScroll: true }); };
   el.querySelector('[data-x]').onclick = cierra; el.onclick = e => { if (e.target === el) cierra(); }; document.addEventListener('keydown', tecla);
   document.body.append(el); document.body.style.overflow = 'hidden'; el.querySelector('[data-x]').focus({ preventScroll: true });
   return { c: el.querySelector('[data-c]'), cierra };
 }
-async function copia(b, txt) { const l = b.textContent; try { await navigator.clipboard.writeText(txt); b.textContent = 'Copiado'; return true; } catch (e) { b.textContent = 'No se pudo copiar'; return false; } finally { setTimeout(() => { b.textContent = l; }, 2500); } }
+async function copia(b, txt) {
+  const antes = b.textContent, ok = await navigator.clipboard.writeText(txt).then(() => true, () => false);
+  b.textContent = ok ? 'Copiado' : 'No se pudo copiar';
+  setTimeout(() => { b.textContent = antes; }, 2500);
+}
 
 // ---------- dibujos de los pasos en iPhone ----------
 const T = (x, y, s, t, a = 'start', c = '#17151c', w = 600) => `<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" text-anchor="${a}" fill="${c}" font-family="Barlow,system-ui,sans-serif">${t}</text>`;
@@ -84,7 +95,11 @@ function pasosIOS(tieneProgreso) {
 }
 export async function instalar({ tieneProgreso = false } = {}) {
   const m = modo();
-  if (m === 'cartel') { const e = cartel; cartel = null; try { await e.prompt(); await e.userChoice; } catch (x) {} aviso(); return; }
+  if (m === 'cartel') {
+    const e = cartel; cartel = null;
+    try { await e.prompt(); await e.userChoice; } catch (error_) { console.warn('instalar:', error_.message); }
+    aviso(); return;
+  }
   if (m === 'ios') return pasosIOS(tieneProgreso);
   const { c } = ventana('Instalar Martiall');
   if (m === 'enapp') {
