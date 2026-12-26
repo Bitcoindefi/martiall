@@ -9,7 +9,7 @@ const FUENTES = op('fuentes', path.join(RAIZ, 'node_modules/@fontsource/barlow-c
 const { srv, base } = await servir({ '/_fuentes/': FUENTES }), URLB = base + '/herramientas/tutoriales/';
 async function abrir(id) { const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 720, height: 1280 } }); p.on('pageerror', e => console.log('error', e.message)); await p.goto(URLB + 'grabar.html');
   await p.evaluate(async ([id, voz]) => { window.E = await import('./escena.js'); await E.iniciar(id, voz); }, [id, TIEMPOS[id]]); return { b, p }; }
-const ff = a => execFileSync('ffmpeg', ['-y', '-v', 'error', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
+const FFMPEG = op('ffmpeg', '/usr/bin/ffmpeg'), ff = a => execFileSync(FFMPEG, ['-y', '-v', 'error', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
 
 function sonido(id, plan, salida) { const S = f => path.join(RAIZ, 'sfx/pelea', f + '.mp3'), voz = path.join(AQUI, 'voz', id + '.mp3'), IN = [], F = [], pon = (f, t, v, extra = '') => { IN.push('-i', f); const n = IN.length / 2 - 1; F.push(`[${n}:a]aformat=sample_rates=44100:channel_layouts=stereo,${extra}volume=${v},adelay=${Math.max(0, Math.round(t * 1000))}:all=1[s${n}]`); return `[s${n}]`; }, V = [], E = [];
   for (const s of plan.sec) { const a = Math.max(0, s.a - 0.04), b = s.b + 0.10; V.push(pon(voz, s.voz, 1, `atrim=${a}:${b},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${(b - a - 0.06).toFixed(3)}:d=0.06,`)); }

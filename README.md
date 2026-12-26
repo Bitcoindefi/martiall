@@ -78,7 +78,7 @@ node herramientas/tutoriales/grabar.mjs hook2,liver --obreros 8   # ring/<id>.mp
 node herramientas/tutoriales/fotos.mjs hook2,liver                # fotos/<id>*.webp y su entrada en fotos.js
 ```
 
-Hacen falta Playwright y ffmpeg. Cada video de un minuto tarda unos cinco minutos en grabarse.
+Hacen falta Playwright y ffmpeg (si no está en `/usr/bin/ffmpeg`, se pasa con `--ffmpeg <ruta>`). Cada video de un minuto tarda unos cinco minutos en grabarse.
 
 ## Compartir en redes
 
