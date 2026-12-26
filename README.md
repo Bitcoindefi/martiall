@@ -48,6 +48,8 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, notas de ca
 | `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. `crearLector()` se calibra con cada persona y exige que el brazo o la pierna del golpe se haya movido: quedarse en guardia no suma. |
 | `pelea.js`, `pelea-motor.js`, `pelea-gestos.js` | Modo Pelea: pantalla y rival 3D, reglas y rivales, y lectura de la esquiva y el bloqueo con la cámara. |
 | `sfx.js`, `sfx/` | Efectos de sonido del juego y de la pelea, generados con ElevenLabs. De dónde sale cada uno: `sfx/FUENTE.md`. |
+| `instalar.js` | Instalar en la pantalla de inicio: cartel del navegador en Android, pasos con dibujos en iPhone y pase del progreso de Safari a la app (no comparten datos). |
+| `pantalla.js` | Mantiene la pantalla encendida mientras se entrena. Instalada en iPhone hace falta iOS 18.4. |
 | `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
 | `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
 

@@ -6,7 +6,6 @@ const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math
 let R = null;
 
 function say(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'es-AR'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
-async function wake() { try { R.lock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
 
 export function routeSVG(route, col = '#e11d48') {
   if (!route || route.length < 2) return '';
@@ -25,7 +24,7 @@ export function openRun(hooks) {
     <div class="rbig"><small>Distancia</small><b id="rKm">0,00</b><small>km</small></div>
     <div class="rrow"><div><small>Tiempo</small><b id="rT">00:00</b></div><div><small>Ritmo</small><b id="rP">–</b></div></div>
     <div class="rmap" id="rMap"></div>
-    <p class="rhint">Dejá la pantalla encendida mientras corrés: el teléfono no registra el recorrido con la pantalla bloqueada. Si querés video, filmá con la cámara del teléfono y después lo editás con tus datos en el Estudio.</p>
+    <p class="rhint">La pantalla queda encendida mientras corrés. No la bloquees: el teléfono no registra el recorrido con la pantalla bloqueada. Si querés video, filmá con la cámara del teléfono y después lo editás con tus datos en el Estudio.</p>
     <div class="rctl"><button class="btn" id="rGo">Empezar</button><button class="btn alt" id="rEnd" hidden>Terminar</button></div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
   if (!navigator.geolocation) { $('#rGps').textContent = 'Sin GPS en este navegador'; }
@@ -38,7 +37,7 @@ export function openRun(hooks) {
 function confirmEnd() { const b = $('#rEnd'); if (b.dataset.sure === '1') return true; b.dataset.sure = '1'; b.hidden = false; b.textContent = 'Terminar y guardar'; $('#rX').textContent = 'Descartar'; return false; }
 function toggle() {
   const b = $('#rGo');
-  if (R.st === 'ready' || R.st === 'pause') { R.st = 'run'; R.t0 = Date.now(); R.last = null; b.textContent = 'Pausa'; $('#rEnd').hidden = false; wake(); if (R.sec === 0) say('Empezamos'); }
+  if (R.st === 'ready' || R.st === 'pause') { R.st = 'run'; R.t0 = Date.now(); R.last = null; b.textContent = 'Pausa'; $('#rEnd').hidden = false; if (R.sec === 0) say('Empezamos'); }
   else { R.acc = R.sec; R.st = 'pause'; b.textContent = 'Seguir'; }
 }
 function onPos(p) {
@@ -62,7 +61,12 @@ function finish() {
   if (run.sec >= 10) hooks.save?.(run);
   showRun(run, hooks);
 }
-function shut() { if (!R) return; if (R.watch != null) navigator.geolocation.clearWatch(R.watch); clearInterval(R.tick); try { R.lock?.release(); } catch (e) {} R = null; $('#runv')?.remove(); document.body.style.overflow = ''; }
+function shut() {
+  if (!R) return;
+  if (R.watch != null) navigator.geolocation.clearWatch(R.watch);
+  clearInterval(R.tick); R = null;
+  $('#runv')?.remove(); document.body.style.overflow = '';
+}
 
 export function showRun(run, hooks) {
   const el = document.createElement('div'); el.id = 'runv'; el.className = 'runv';
