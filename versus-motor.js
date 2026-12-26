@@ -134,9 +134,29 @@ export function crearVersus({ nivel = 'facil', rng = Math.random, remoto = false
     P.puntos += pts;
     manda('nota', { j, n: m.n, id: m.id, g: k, txt, pts, combo: P.combo, mult: P.mult, s, visto: h.s != null, msg: k === 'p' ? '' : h.msg });
   }
+  function adelante() {
+    const [a, b] = E.J.map(x => x.puntos);
+    if (a === b) return 'empate';
+    return a > b ? 0 : 1;
+  }
+  // las notas que ya pasaron sin respuesta quedan como Fallo. Las del amigo las cierra su teléfono
+  const propias = remoto ? [0] : [0, 1];
+  function vencidas() {
+    for (const m of E.notas) {
+      if (E.t <= m.at + LAG + hw) break;
+      for (const j of propias) if (!lee(j, m.n).lista) cierra(j, m);
+    }
+  }
+  function termina() {
+    const falta = remoto && E.t < E.dur + GRACIA && E.J[1].st.notas < E.notas.length;
+    if (E.t < E.dur || falta) return;
+    E.fase = 'fin';
+    E.gana = adelante();
+    manda('fin', { quien: E.gana });
+  }
   function mideLider() {
-    const [a, b] = E.J.map(x => x.puntos),
-      quien = a === b ? E.lider : a > b ? 0 : 1;
+    const g = adelante(),
+      quien = g === 'empate' ? E.lider : g;
     if (quien !== E.lider) {
       const primero = E.lider == null;
       E.lider = quien;
@@ -183,22 +203,13 @@ export function crearVersus({ nivel = 'facil', rng = Math.random, remoto = false
     tick(dt) {
       if (E.fase !== 'juega') return;
       E.t += dt;
-      for (const m of E.notas) {
-        if (m.at > E.t) break;
-        if (E.t > m.at + LAG + hw) for (const j of remoto ? [0] : [0, 1]) if (!lee(j, m.n).lista) cierra(j, m);
-      }
+      vencidas();
       mideLider();
       if (!E.enFinal && E.t >= E.final - 2 * E.beat) {
         E.enFinal = true;
         manda('final');
       }
-      const falta = remoto && E.t < E.dur + GRACIA && E.J[1].st.notas < E.notas.length;
-      if (E.t >= E.dur && !falta) {
-        const [a, b] = E.J.map(x => x.puntos);
-        E.fase = 'fin';
-        E.gana = a === b ? 'empate' : a > b ? 0 : 1;
-        manda('fin', { quien: E.gana });
-      }
+      termina();
     },
     eventos() {
       return ev.splice(0);

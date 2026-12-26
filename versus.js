@@ -21,7 +21,7 @@ const CARRIL = { izq: '#ffd23f', der: '#ff7a2f', medio: '#a05cff' },
 const ESPERA = 1.5; // segundos sin verte antes de frenar la canción
 const MIO = 0.6; // tu mitad es un poco más ancha: es la que mirás de lejos
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.codePointAt(0)};`);
 const ajuste = () => {
   try {
     return JSON.parse(localStorage.getItem('rdp') || '{}').set || {};
@@ -230,7 +230,7 @@ function disco(c, x, y, r, relleno, borde, grueso) {
   c.strokeStyle = borde;
   c.stroke();
 }
-function ficha(c, x, y, r, id, color, al, doble) {
+function ficha(c, [x, y, r], { id, doble }, color, al) {
   if (al <= 0.01) return;
   c.save();
   c.globalAlpha = al;
@@ -322,7 +322,7 @@ function dibujaNotas(c, G, D) {
     const k = carrilDe(m.id, zurdo),
       pasada = z < 0,
       e = pasada ? 1 : G.esc(z);
-    ficha(c, G.x(k, pasada ? 0 : z), pasada ? G.yG : G.y(z), G.r * e, m.id, CARRIL[k], pasada ? cl(1 + z * 5, 0.25) : cl((1 - z) * 5), m.doble);
+    ficha(c, [G.x(k, pasada ? 0 : z), pasada ? G.yG : G.y(z), G.r * e], m, CARRIL[k], pasada ? cl(1 + z * 5, 0.25) : cl((1 - z) * 5));
   }
 }
 // el golpe estalla en rayos de historieta
@@ -359,8 +359,19 @@ function dibujaEfectos(c, G, lista) {
     c.restore();
   }
 }
+// parte un texto en renglones que entran en ese ancho
+function parte(c, t, max, px) {
+  c.font = `700 ${Math.round(px)}px "Barlow Condensed",sans-serif`;
+  const r = [''];
+  for (const p of t.split(' ')) {
+    const n = (r.at(-1) + ' ' + p).trim();
+    if (c.measureText(n).width > max && r.at(-1)) r.push(p);
+    else r[r.length - 1] = n;
+  }
+  return r;
+}
 // tu cámara, recortada alrededor tuyo y en espejo
-function dibujaCamara(c, vid, X, w, h, cx, l, color) {
+function dibujaCamara(c, vid, [X, w, h], cx, l, color) {
   const vw = vid.videoWidth,
     vh = vid.videoHeight;
   if (!vw || !vh) return;
@@ -573,7 +584,7 @@ export function abrirVersus({ alCerrar, sala: invitado = null } = {}) {
     };
     cableaNiveles();
     $('#vsX').onclick = cierra;
-    $('#vsIr').onclick = () => entra(invitado || nuevoCodigo());
+    $('#vsIr').onclick = () => void entra(invitado || nuevoCodigo());
     $('#vsVer').onclick = () => {
       despierta();
       demo = true;
@@ -589,7 +600,7 @@ export function abrirVersus({ alCerrar, sala: invitado = null } = {}) {
         if (!c) return dice('Ese código no es válido: son 8 letras y números.');
         jefe = false;
         invitado = c;
-        entra(c);
+        void entra(c);
       };
   }
   function despierta() {
@@ -638,7 +649,8 @@ export function abrirVersus({ alCerrar, sala: invitado = null } = {}) {
       try {
         await navigator.clipboard.writeText(enlace());
         dice('Link copiado. Esperando a tu amigo…');
-      } catch (e) {
+      } catch {
+        // sin permiso para copiar: se muestra el link para copiarlo a mano
         dice(enlace());
       }
     };
@@ -995,7 +1007,10 @@ export function abrirVersus({ alCerrar, sala: invitado = null } = {}) {
       const J = E.J[j],
         T = J.st,
         peor = peorTecnica(T);
-      return `<div class="${g === j ? 'gano' : ''}" style="--c:${COLOR[j]}"><b class="n">${esc(nombre(j))}</b><b class="t">${J.puntos}</b><dl><dt>Perfecto</dt><dd>${T.p}</dd><dt>Bien</dt><dd>${T.b}</dd><dt>OK</dt><dd>${T.o}</dd><dt>Fallo</dt><dd>${T.f}</dd><dt>Mejor combo</dt><dd>${T.mejor}</dd></dl>${j ? '' : peor ? `<p>Para practicar: <b>${M[peor.id].n}</b></p>` : '<p>Técnica limpia en todo.</p>'}</div>`;
+      let nota = '<p>Técnica limpia en todo.</p>';
+      if (peor) nota = '<p>Para practicar: <b>' + M[peor.id].n + '</b></p>';
+      if (j) nota = '';
+      return `<div class="${g === j ? 'gano' : ''}" style="--c:${COLOR[j]}"><b class="n">${esc(nombre(j))}</b><b class="t">${J.puntos}</b><dl><dt>Perfecto</dt><dd>${T.p}</dd><dt>Bien</dt><dd>${T.b}</dd><dt>OK</dt><dd>${T.o}</dd><dt>Fallo</dt><dd>${T.f}</dd><dt>Mejor combo</dt><dd>${T.mejor}</dd></dl>${nota}</div>`;
     };
     let titulo = g ? 'Ganó ' + esc(nombre(1)) : '¡Ganaste!';
     if (g === 'empate') titulo = '¡Empate!';
@@ -1054,31 +1069,31 @@ export function abrirVersus({ alCerrar, sala: invitado = null } = {}) {
       c.beginPath();
       c.rect(X, 0, w, H);
       c.clip();
-      if (demo) fondoDemo(c, X, w, H, j);
-      else if (j) fondoAmigo(c, X, w, H, dt);
-      else if (cam) dibujaCamara(c, vid, X, w, H, yo.x, yo.l, COLOR[0]);
+      fondo(c, X, w, H, j, dt);
       const s = c.createLinearGradient(0, H * 0.35, 0, H);
       s.addColorStop(0, COLOR[j] + '10');
       s.addColorStop(1, VIOLETA + 'cc');
       c.fillStyle = s;
       c.fillRect(X, 0, w, H);
       if (V) mitad(c, X, w, H, q, j, dt);
-      else if (modo === 'calibra')
-        avisoCalibra(
-          c,
-          X,
-          w,
-          H,
-          j
-            ? { listo: q.listo, p: q.listo ? 1 : 0, dice: q.listo ? '¡Listo!' : 'Preparándose…' }
-            : { listo: q.listo, p: q.listo ? 1 : q.g?.listo || 0, dice: q.dice || 'Buscándote…' }
-        );
+      else if (modo === 'calibra') avisoCalibra(c, X, w, H, comoVa(j));
       c.restore();
     });
     c.fillStyle = TINTA;
     c.fillRect(w0 - 5, 0, 10, H);
     c.fillStyle = '#fff';
     c.fillRect(w0 - 1.5, 0, 3, H);
+  }
+  // cómo viene cada uno antes de arrancar
+  function comoVa(j) {
+    const { listo, g, dice: d } = quien(j);
+    if (listo) return { listo, p: 1, dice: '¡Listo!' };
+    return j ? { listo, p: 0, dice: 'Preparándose…' } : { listo, p: g?.listo || 0, dice: d || 'Buscándote…' };
+  }
+  function fondo(c, X, w, H, j, dt) {
+    if (demo) fondoDemo(c, X, w, H, j);
+    else if (j) fondoAmigo(c, X, w, H, dt);
+    else if (cam) dibujaCamara(c, vid, [X, w, H], yo.x, yo.l, COLOR[0]);
   }
   function mitad(c, X, w, H, q, j, dt) {
     const G = pista(X, w, H, carriles),
@@ -1120,16 +1135,6 @@ export function abrirVersus({ alCerrar, sala: invitado = null } = {}) {
     c.arc(x, y, R, -TAU / 4, -TAU / 4 + TAU * q.p);
     c.stroke();
     parte(c, q.dice, w * 0.88, px).forEach((t, i) => texto(c, t, x, y + R + px * (1.4 + i * 1.15), px, '#fff', 'BC'));
-  }
-  function parte(c, t, max, px) {
-    c.font = `700 ${Math.round(px)}px "Barlow Condensed",sans-serif`;
-    const r = [''];
-    for (const p of t.split(' ')) {
-      const n = (r.at(-1) + ' ' + p).trim();
-      if (c.measureText(n).width > max && r.at(-1)) r.push(p);
-      else r[r.length - 1] = n;
-    }
-    return r;
   }
   function fondoAmigo(c, X, w, H, dt) {
     c.fillStyle = '#5a1440';

@@ -159,7 +159,7 @@ export function audio() {
     else if (!v && amb) { const a = amb; amb = null; try { a.g.gain.cancelScheduledValues(AC.currentTime); a.g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); a.s.stop(AC.currentTime + 2); } catch (e) {} }
   }
   if (AC && on) FX.carga(AC, SFX).then(() => { if (quiere) ambiente(true); });
-  return { ctx: AC, despierta() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); },   // en iPhone, para que suene con el interruptor de silencio
+  return { ctx: AC, despierta() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (AC?.state === 'suspended') AC.resume().catch(() => {}); },   // en iPhone, para que suene con el interruptor de silencio
     cierra() { try { AC && AC.close(); } catch (e) {} }, pausa(v) { if (!AC) return; try { v ? AC.suspend() : AC.resume(); } catch (e) {} },
     ambiente, get listos() { return SFX.filter(FX.listo).length; }, usos: FX.usos,
     // el público se levanta un momento con un buen golpe
