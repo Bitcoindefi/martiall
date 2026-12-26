@@ -5,7 +5,7 @@ import { mkdir, cp, writeFile, readFile } from 'node:fs/promises';
 const OUT = 'dist', SITES = ['https://martiall.vercel.app', 'https://ring-de-papel.vercel.app'];
 const WS = '9e191b463b0044fb9eb80b0d874558f5', EXP = process.env.VOICE_EXP || '1796486400';
 await mkdir(`${OUT}/voice`, { recursive: true });
-for (const f of ['index.html', 'app.js', 'coach.js', 'moves.js', 'track.js', 'fx.js', 'voice.js', 'scenes.js', 'moves2.js', 'duo.js', 'social.js', 'studio.js', 'run.js', 'clase.js', 'coach3d.js', 'arena3d.js', 'stage3d.js', 'fotos.js', 'bolsa3d.js', 'impacto3d.js', 'pelea.js', 'pelea-motor.js', 'pelea-gestos.js', 'comic3d.js', 'sfx.js', 'instalar.js', 'pantalla.js', 'sw.js', 'manifest.webmanifest']) await cp(f, `${OUT}/${f}`);
+for (const f of ['index.html', 'app.js', 'coach.js', 'moves.js', 'track.js', 'fx.js', 'voice.js', 'scenes.js', 'moves2.js', 'duo.js', 'social.js', 'studio.js', 'run.js', 'clase.js', 'coach3d.js', 'arena3d.js', 'stage3d.js', 'fotos.js', 'bolsa3d.js', 'impacto3d.js', 'pelea.js', 'pelea-motor.js', 'pelea-gestos.js', 'comic3d.js', 'gallos.js', 'sfx.js', 'instalar.js', 'pantalla.js', 'sw.js', 'manifest.webmanifest']) await cp(f, `${OUT}/${f}`);
 await cp('icons', `${OUT}/icons`, { recursive: true }); await cp('fotos', `${OUT}/fotos`, { recursive: true });
 // Coach 3D: cuerpo MakeHuman (CC0), animaciones CC0 (Mesh2Motion) y three.js; muestra3d.html es la página de prueba
 await cp('creditos.html', `${OUT}/creditos.html`); await cp('3d', `${OUT}/3d`, { recursive: true }); await cp('ring', `${OUT}/ring`, { recursive: true }); await cp('sfx', `${OUT}/sfx`, { recursive: true });
