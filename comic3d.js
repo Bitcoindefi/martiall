@@ -25,12 +25,14 @@ const TONO = `
     float borde = 1.0 - max(n.z, 0.0);
     c = mix(c, vec3(0.0, 0.9, 1.0), step(0.7, borde) * step(0.25, n.x) * 0.9 * uComicBorde);
     c = mix(c, vec3(1.0, 0.16, 0.43), step(0.76, borde) * step(0.3, -n.x) * 0.85 * uComicBorde);
+    // el golpe que entra enciende al personaje un instante
+    c = mix(c, vec3(1.0, 0.96, 0.62), uComicGolpe * 0.75);
     outgoingLight = c;
   }
   #include <opaque_fragment>`;
 
 export function createComic(T, { punto = 5, tinta = '#07040d' } = {}) {
-  const U = { uComicL: { value: new T.Vector3(0, 0, 1) }, uComicDot: { value: punto } };
+  const U = { uComicL: { value: new T.Vector3(0, 0, 1) }, uComicDot: { value: punto }, uComicGolpe: { value: 0 } };
   const LUZ = new T.Vector3(-0.55, 0.65, 0.5).normalize();
 
   // el color: mismo mapa y mismo tinte que traía el material del modelo
@@ -38,11 +40,16 @@ export function createComic(T, { punto = 5, tinta = '#07040d' } = {}) {
     const m = new T.MeshLambertMaterial({ map: viejo.map || null, color: viejo.color ? viejo.color.clone() : 0xffffff, side: viejo.side });
     m.name = (viejo.name || '') + ' comic';
     m.toneMapped = false;   // el cómic va a todo color: sin la curva de cine del resto de la escena
-    m.onBeforeCompile = sh => {
-      sh.uniforms.uComicL = U.uComicL; sh.uniforms.uComicDot = U.uComicDot; sh.uniforms.uComicBorde = { value: borde };
-      sh.fragmentShader = 'uniform vec3 uComicL; uniform float uComicDot, uComicBorde;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', TONO);
+    if (viejo.alphaTest) m.alphaTest = viejo.alphaTest;
+    if (viejo.vertexColors) m.vertexColors = true;
+    // los retoques que ya traía el material (el color de la tela, el revés del pantalón) se conservan
+    const previo = viejo.onBeforeCompile, clave = viejo.customProgramCacheKey ? viejo.customProgramCacheKey() : '';
+    m.onBeforeCompile = (sh, r) => {
+      if (previo) try { previo.call(viejo, sh, r); } catch (e) { /* un retoque pensado para otro material no frena el cómic */ }
+      sh.uniforms.uComicL = U.uComicL; sh.uniforms.uComicDot = U.uComicDot; sh.uniforms.uComicGolpe = U.uComicGolpe; sh.uniforms.uComicBorde = { value: borde };
+      sh.fragmentShader = 'uniform vec3 uComicL; uniform float uComicDot, uComicBorde, uComicGolpe;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', TONO);
     };
-    m.customProgramCacheKey = () => 'comic' + borde;
+    m.customProgramCacheKey = () => 'comic' + borde + clave;
     return m;
   }
 
@@ -68,7 +75,7 @@ export function createComic(T, { punto = 5, tinta = '#07040d' } = {}) {
     for (const o of mallas) {
       antes.push([o, o.material]); o.userData.comic = true;
       o.material = Array.isArray(o.material) ? o.material.map(cambia) : cambia(o.material);
-      if (!ancho || !o.geometry.attributes.normal || o.geometry.attributes.position.count < 12) continue;   // las partes vacías del modelo no llevan tinta
+      if (!ancho || o.visible === false || !o.geometry.attributes.normal || o.geometry.attributes.position.count < 12) continue;   // las partes vacías del modelo no llevan tinta
       const k = o.isSkinnedMesh ? new T.SkinnedMesh(o.geometry, trazo(ancho)) : new T.Mesh(o.geometry, trazo(ancho));
       if (o.isSkinnedMesh) k.bind(o.skeleton, o.bindMatrix);
       k.userData.comicTinta = true; k.frustumCulled = false; k.castShadow = false; k.receiveShadow = false;
@@ -89,7 +96,10 @@ export function createComic(T, { punto = 5, tinta = '#07040d' } = {}) {
     U.uComicDot.value = punto * pr;
   }
 
-  return { viste, luz };
+  // k de 0 a 1: cuánto se enciende el personaje con el golpe. Quien lo usa lo va bajando.
+  function destello(k) { U.uComicGolpe.value = Math.max(0, Math.min(1, k)); }
+
+  return { viste, luz, destello };
 }
 
 // Cuida el ritmo: si los cuadros vienen lentos, primero se saca la tinta y, si sigue lento, se vuelve al material de siempre.

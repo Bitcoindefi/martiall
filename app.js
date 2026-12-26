@@ -11,6 +11,8 @@ import * as S3 from './stage3d.js';
 import { openStudio, fmtPace } from './studio.js';
 import { openRun, showRun, routeSVG } from './run.js';
 import { SB } from './config.js';
+import * as INST from './instalar.js';
+import { mantener, estado, instalada } from './pantalla.js';
 import { clase, stopClase, CLASES, TUTV, tutVideos, tutOfDay, tutTechs, claseFor } from './clase.js';
 
 const $ = s => document.querySelector(s);
@@ -86,9 +88,30 @@ function stopAnim() { if (anim) cancelAnimationFrame(anim); anim = null; }
 const avatar = ch => ch === 'kai' ? '<img src="icons/kai.jpg" alt="" width="40" height="40">' : portrait(ch);
 function paintCoachBtn() { $('#coachAv').innerHTML = avatar(DB.set.ch); $('#coachName').textContent = CHARS[DB.set.ch].n; }
 $('#coachBtn').onclick = () => { location.hash = '#progreso'; };   // el coach se elige en los ajustes: un toque sin querer ya no lo cambia
-let deferredInstall = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#install').hidden = false; });
-$('#install').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; $('#install').hidden = true; };
+const hayProgreso = () => DB.hist.length > 0 || DB.runs.length > 0 || (DB.plans || []).length > 0 || Object.keys(DB.vistos || {}).length > 0;
+const instalar = () => INST.instalar({ tieneProgreso: hayProgreso() }), traer = () => INST.traer({ tieneProgreso: hayProgreso() });
+INST.alCambiar(() => { $('#install').hidden = !INST.ofrece(); });
+$('#install').onclick = instalar;
+// entrenando la pantalla no se apaga nunca; mirando una técnica o una clase, media hora sin tocarla; en el resto, cinco minutos
+mantener(() => {
+  if (!$('#play').hidden || document.querySelector('.pl, #runv')) return Infinity;
+  return (/^#(t|clase)\//.test(location.hash) ? 30 : 5) * 60e3;
+});
+// lo de instalar en Ajustes y en Inicio
+function filasApp() {
+  const lista = instalada(), nota = t => `<span class="nota">${t}</span>`;
+  let app = nota('Para instalarla, abrí esta página en tu teléfono.');
+  if (lista) app = nota('Instalada en este teléfono'); else if (INST.ofrece()) app = '<button id="sInst">Instalar en este teléfono</button>';
+  const pase = lista ? '<button id="sTraer">Traer mi progreso</button>' : '<button id="sCopia">Copiar mi progreso</button>';
+  return `<div class="row"><span>App</span>${app}</div><div class="row"><span>Pantalla</span>${nota(estado())}</div>${INST.esIOS ? `<div class="row"><span>Pasar progreso</span>${pase}</div>` : ''}`;
+}
+function traerHTML() {
+  if (!INST.esIOS || !instalada() || hayProgreso()) return '';
+  return '<section class="sec"><h2>¿Ya entrenabas en Safari?</h2><p class="lead2">Tu progreso quedó ahí. Traelo a la app en un minuto.</p><button class="btn alt" id="hTraer" style="margin-top:14px">Traer mi progreso</button></section>';
+}
+function botonesApp() {
+  [['#sInst', instalar], ['#sTraer', traer], ['#hTraer', traer], ['#sCopia', e => INST.copiarProgreso(e.currentTarget)]].forEach(([q, f]) => { const b = $(q); if (b) b.onclick = f; });
+}
 
 // ---------- rutas ----------
 function route() {
@@ -201,6 +224,7 @@ function home() {
     <div class="ctas"><button class="btn big" id="goClase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Empezar</button><a class="btn ghost" href="#tecnicas">Ver los golpes</a><a class="btn pelea" href="#pelea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8a4 4 0 0 1 4 4v5a5 5 0 0 1-5 5H9a4 4 0 0 1-4-4V9h3V5a2 2 0 0 0-1-2zm2 15h6v3H9z" fill="currentColor"/></svg>Pelea<small>contra un rival con barra de vida</small></a></div></div>
     <div id="hoy">${claseHTML()}</div>
   </div></section>
+  ${traerHTML()}
   <section class="sec"><h2>¿Qué querés entrenar?</h2>
   <div class="dtiles pocas">${ks.map(k => { const n = MOVES.filter(m => m.d.includes(k)).length; return `<a class="dt" data-k="${k}" href="#d/${k}" style="--c:${DISC[k].c}"><div class="stage"><svg viewBox="-160 -40 320 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="mv" data-mv></span>${TD.has(k) ? '<span class="dnew">Con clase</span>' : ''}</div><div class="ft"><b>${DISC[k].n}</b><span>${n} técnicas</span></div></a>`; }).join('')}</div>
   <button class="btn alt masD" id="masD">Ver las ${ks.length} disciplinas</button></section>
@@ -213,7 +237,7 @@ function home() {
     <a class="btn alt" href="#armar" style="margin-top:14px">Armar el mío</a></section>
   <section class="sec camOn"><div><h2>Que Kai te corrija</h2><p>Apoyá el teléfono a dos o tres metros y entrená frente a la cámara: te dice qué ajustar en cada golpe. El video no sale de tu teléfono.</p><button class="btn" id="goNow">Probar con la cámara</button></div></section>`;
   setTimeout(news, 1200);
-  $('#goNow').onclick = () => playPlan(SAMPLER);
+  $('#goNow').onclick = () => playPlan(SAMPLER); botonesApp();
   $('#goClase').onclick = () => { const c = $('#hoy .clase'); c.classList.add('on'); c.querySelector('[data-clase-ir]').click(); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   $('#masD').onclick = e => { view.querySelector('.dtiles').classList.remove('pocas'); e.target.hidden = true; };
   view.querySelectorAll('.clase').forEach(claseBoton);
@@ -557,10 +581,11 @@ function prog() {
       <div class="row"><span>Ritmo</span>${opt('speed', 1.35, 'Lento')}${opt('speed', 1, 'Normal')}${opt('speed', 0.8, 'Rápido')}</div>
       <div class="row"><span>Sonido</span>${opt('snd', true, 'Sí')}${opt('snd', false, 'No')}</div>
       <div class="row"><span>Voz del coach</span>${opt('voz', true, 'Sí')}${opt('voz', false, 'No')}</div>
-      <div class="row"><span>Instalar</span><span style="width:auto;font-weight:400;color:var(--mute)">En iPhone: Compartir y luego "Añadir a pantalla de inicio". En Android: menú del navegador, "Instalar app".</span></div>
+      ${filasApp()}
       <div class="row"><span>Datos</span><button id="wipe">Borrar mi progreso</button></div>
     </div><p class="cred"><a href="creditos.html">Créditos y licencias</a></p></section>`;
   view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; DB.set[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v; save(); if (k === 'ch' || k === 'c3d') paintCoachBtn(); prog(); });
+  botonesApp();
   $('#wipe').onclick = e => { if (e.target.dataset.sure) { DB.hist = []; DB.best = {}; DB.mast = {}; DB.vistos = {}; save(); prog(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Tocá otra vez para confirmar'; e.target.style.borderColor = 'var(--red)'; } };
 }
 
@@ -573,7 +598,7 @@ function play(cfg) {
   stopAnim(); stopMetro(); ensureAudio(); VO.init().then(() => VO.loadCallouts());
   cfg.items = cfg.items.map(it => it.rest || it.d ? it : { ...it, d: cfg.disc });
   const tl = timeline(cfg.items, DB.set.speed, cfg.shadow);
-  Object.assign(PL, { lastMod: null, cfg, tl, si: 0, ct: 0, run: false, paused: false, score: 0, combo: 0, mult: 1, res: [], cam: false, rec: null, recOn: false, q: null, announced: -1, t0: 0, pauseAt: 0, ready: false, overlay: '' });
+  Object.assign(PL, { lastMod: null, cfg, tl, si: 0, ct: 0, run: false, paused: false, score: 0, combo: 0, mult: 1, res: [], cam: false, rec: null, recOn: false, q: null, announced: -1, t0: 0, pauseAt: 0, ready: false, overlay: '', lector: TR.crearLector() });
   $('#play').hidden = false; document.body.style.overflow = 'hidden';
   $('#pName').firstChild.textContent = cfg.title; $('#pSub').textContent = cfg.sub;
   PL.g = initStage($('#pSvg'), cfg.disc); renderTrack(); $('#hScore').textContent = '0'; $('#hCombo').textContent = 'x1'; $('#fb').innerHTML = ''; $('#pBar').style.width = '0';
@@ -641,7 +666,7 @@ function tick(now) {
   if ($('#play').hidden) return;
   PL.raf = requestAnimationFrame(tick); resize();
   const live = TR.camOn(); let lms = null;
-  if (live && PL.cam !== null) lms = TR.detect(vid, now);
+  if (live && PL.cam !== null) { const d = TR.detectAll(vid, now); lms = d && d.l; PL.lector.lee(lms, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000); }
   if (PL.run && !PL.paused) PL.ct = (now - PL.t0) / 1000;
   const steps = PL.tl.steps, ct = PL.ct;
   if (PL.run) while (PL.si < steps.length - 1 && ct >= steps[PL.si + 1].t0) PL.si++;
@@ -686,11 +711,11 @@ function tick(now) {
         if (!h.beat && ct >= h.at) { h.beat = true; kick(); }
         if (h.hold) {
           const a = s.t0 + 0.6 * s.k, b = s.t0 + s.T - 0.3;
-          if (ct >= a && ct <= b) { if (lms) { const r = TR.scoreFrame(lms, h.c, vw, vh, south); if (r) { h.sum += r.s; h.cnt++; h.last = r; q = r.s; } } }
+          if (ct >= a && ct <= b) { if (lms) { const r = PL.lector.puntua(s.id, h.c, vw, vh, south); if (r) { h.sum += r.s; h.cnt++; h.last = r; q = r.s; } } }
           else if (ct > b) finalize(h, s);
         } else {
           const c0 = h.at + LAG, hw = (s.m.d.includes('ca') || s.m.d.includes('fu') ? 0.6 : 0.45) * Math.max(1, s.k);
-          if (Math.abs(ct - c0) <= hw) { if (lms) { const r = TR.scoreFrame(lms, h.c, vw, vh, south); if (r) { q = r.s; if (!h.best || r.s > h.best.s) h.best = r; } } }
+          if (Math.abs(ct - c0) <= hw) { if (lms) { const r = PL.lector.puntua(s.id, h.c, vw, vh, south); if (r) { q = r.s; if (!h.best || r.s > h.best.s) h.best = r; } } }
           else if (ct > c0 + hw) finalize(h, s);
         }
       }

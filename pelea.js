@@ -181,8 +181,8 @@ function audio() {
 // Un rival con modelo propio: si 3d/rivales/manifest.json trae { "<rival>": { "dir": "rivales/beto" } } se carga esa carpeta (mismo formato que 3d/coach, con los guantes en la malla).
 // Si no está o falla, pelea el personaje que la app ya tiene, con el pantalón de otro color.
 // Con "escenario": "escenarios/barrio/escenario.glb" el rival pelea en su lugar: piso en y=0, centrado, pared del fondo hacia Z negativo. Si no carga, queda el ring.
-// para apagar el material cómic a mano en un teléfono: localStorage 'mt-comic' = '0'
-const sinComic = () => { try { return localStorage.getItem('mt-comic') === '0'; } catch (e) { return false; } };
+// el material cómic a mano en un teléfono: localStorage 'mt-comic' = '0' lo apaga y '1' lo deja fijo aunque los cuadros vengan lentos
+const comicFijo = () => { try { return localStorage.getItem('mt-comic'); } catch (e) { return null; } }, sinComic = () => comicFijo() === '0';
 async function lugar(T, S, ruta) {
   S.lugares = S.lugares || {};
   if (!S.lugares[ruta]) S.lugares[ruta] = new Promise((ok, ko) => new T.GLTFLoader().load(S.base + ruta, g => ok(g.scene), undefined, ko)).catch(e => { console.warn('escenario:', e && e.message); delete S.lugares[ruta]; return null; });
@@ -200,24 +200,25 @@ async function escena(el, rival) {
     S3.unmount(); const T = S.T, par = await propio(T, S, rival) || S.par || (S.par = await S3.pareja(T, S.base, S.sc)), c = par.c, A = ASPECTO[rival] || ASPECTO.principiante;
     await c.prepare([...new Set(RIVALES[rival].ataques.map(a => ATAQUE[a[0]].mov)), 'esquiva']);
     const { createImpacto } = await import('./impacto3d.js'), imp = createImpacto(T); S.sc.add(imp.g);
-    // el rival con modelo propio va con el material cómic; si falla o el teléfono no da, queda con el material con que vino
+    // el rival va con el material cómic; si falla o el teléfono no da, queda con el material con que vino
     let comic = null, traje = null, ritmo = null;
     // el escenario del rival reemplaza al ring mientras dura la pelea
     const esc = par.esc ? await lugar(T, S, par.esc) : null, fondo = S.sc.background; let trajeEsc = null;
     if (esc) { esc.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } }); S.sc.add(esc); S.arena.root.visible = false; S.sc.background = new T.Color('#ffd23f'); }
-    if (par.propio && sinComic() !== true) try { const K = await import('./comic3d.js'); comic = K.createComic(T); traje = comic.viste(c.root); ritmo = K.cuidaRitmo(traje); if (esc) trajeEsc = comic.viste(esc, { ancho: 0, borde: 0 }); } catch (e) { console.warn('material cómic:', e && e.message); comic = null; }
     const cam = new T.PerspectiveCamera(36, 1, 0.1, 40), EX = new T.Vector3(1, 0, 0), Q = new T.Quaternion(), mira = new T.Vector3(0, A.y, 0), st = c.state;
     const fuera = [S.mir, S.bag && S.bag.g, S.el && S.el.g, S.imp && S.imp.g].filter(Boolean).map(o => [o, o.visible]);
     fuera.forEach(([o]) => { o.visible = false; }); par.g.visible = true; par.g.position.set(0, 0, 0); par.g.scale.setScalar(A.esc); par.g.rotation.set(0, 0, 0); if (!par.propio) { c.setGear('box'); c.setHand('fist'); }   // el modelo propio ya trae los guantes puestos
     // el pantalón de cada rival: se tiñe el material y al salir vuelve a como estaba
     const tela = []; if (S.par && par !== S.par) S.par.g.visible = false; if (!par.propio) par.g.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (/short/i.test(o.name + ' ' + (m.name || '')) && m.color) { tela.push([m, m.color.clone()]); m.color.setRGB(...A.short); } });
+    // el efecto cómic va sobre el luchador ya vestido: guantes puestos y pantalón teñido
+    if (sinComic() !== true) try { const K = await import('./comic3d.js'); comic = K.createComic(T); traje = comic.viste(c.root); ritmo = comicFijo() === '1' ? null : K.cuidaRitmo(traje); if (esc) trajeEsc = comic.viste(esc, { ancho: 0, borde: 0 }); } catch (e) { console.warn('material cómic:', e && e.message); comic = null; }
     c.mix.stopAllAction(); st.idle.reset(); st.idle.play(); st.act = st.idle; st.cur = null; st.cap = null;
-    el.insertBefore(S.cv, el.firstChild); let w = 0, h = 0, rec = 0, dobla = 0, cojea = 0, cae = 0, cayendo = false, tiembla = 0, cerca = 0, viene = 0, t = 0;
+    el.insertBefore(S.cv, el.firstChild); let w = 0, h = 0, luzG = 0, rec = 0, dobla = 0, cojea = 0, cae = 0, cayendo = false, tiembla = 0, cerca = 0, viene = 0, t = 0;
     const HUESO = { cara: 'head', cuerpo: 'spine_02', pierna: 'calf_l' };
     return {
       juega(n) { c.play(n); }, golpeado(k) { tiembla = Math.max(tiembla, k); }, cae() { cayendo = true; }, levanta() { cayendo = false; cae = 0; }, amaga(v) { viene = v ? 1 : 0; },
       // recibe el golpe donde corresponde: la cabeza se va atrás, el cuerpo se dobla, la pierna cede
-      recibe(zona, k) { if (zona === 'cara') rec = Math.max(rec, k); else if (zona === 'cuerpo') dobla = Math.max(dobla, k); else cojea = Math.max(cojea, k); },
+      recibe(zona, k) { luzG = Math.max(luzG, 0.55 + 0.45 * k); if (zona === 'cara') rec = Math.max(rec, k); else if (zona === 'cuerpo') dobla = Math.max(dobla, k); else cojea = Math.max(cojea, k); },
       impacto(zona, k = 1) { const p = c.wpos(c.bone(HUESO[zona] || 'spine_02')); p.z += 0.14; if (zona === 'cara') p.y -= 0.05; imp.golpe(t, p, new T.Vector3(0, 0, -1), k); },
       zona(z) { const p = c.wpos(c.bone(HUESO[z] || 'spine_02')).project(cam); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; },
       // dónde queda en pantalla la mano o el pie que va a pegar
@@ -231,7 +232,7 @@ async function escena(el, rival) {
         if (dobla > 0.01) gira([['spine_01', 0.2], ['spine_02', 0.22], ['head', -0.12]], dobla);
         cae = cl(cae + (cayendo ? dt / 0.45 : -dt * 3)); const e = cae * cae * (3 - 2 * cae); par.g.rotation.x = -1.48 * e; par.g.rotation.z = 0.1 * cojea; par.g.position.set(0, 0.16 * e - 0.05 * cojea, -0.5 * e - 0.1 * dobla); par.g.updateMatrixWorld(true);
         const d = (w > h ? A.d - 0.3 : A.d) * (1 - 0.07 * cerca); cam.position.set(Math.sin(t * 31) * 0.035 * tiembla, 1.42 + Math.cos(t * 37) * 0.03 * tiembla, d); cam.lookAt(mira); cam.updateMatrixWorld(true);
-        if (comic) { cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); comic.luz(cam, S.R.getPixelRatio()); if (ritmo && ritmo(dt) > 1) { ritmo = null; traje = null; } }
+        if (comic) { cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); comic.luz(cam, S.R.getPixelRatio()); luzG *= Math.exp(-dt * 14); comic.destello(luzG > 0.02 ? luzG : 0); if (ritmo && ritmo(dt) > 1) { ritmo = null; traje = null; } }
         S.R.setViewport(0, 0, w, h); S.R.setScissor(0, 0, w, h); S.arena.update(cam, c); imp.update(t, cam); S.R.shadowMap.autoUpdate = true; S.R.clear(); S.R.render(S.sc, cam);
       },
       get comic() { return !comic || !traje ? 'no' : traje.tinta ? 'completo' : 'sin tinta'; },
@@ -251,7 +252,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   estilos(); if (!RIVALES[rival]) rival = 'principiante';
   const RV = RIVALES[rival], el = document.createElement('div'); el.className = 'pl'; el.innerHTML = HTML; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Pelea contra ' + RV.nombre); document.body.appendChild(el); document.body.style.overflow = 'hidden';
   const $ = s => el.querySelector(s), vid = $('#plVid'), cv = $('#plCv'), ctx = cv.getContext('2d'), capa = $('#plCapa'), caja = $('#plCaja'), sign = $('#plSign'), carril = $('#plCarril'), ahora = $('#plAhora'), A = audio();
-  let rotulo = 0, modo = 'puerta', cam = false, P = null, G = null, R = null, raf = 0, last = 0, pausa = false, sinVerte = 0, cuenta = 0, cerrado = false, signT = 0, signD = 0, miraL = null, dolor = 0, tic = 9, finT = 0, lento = 1, dicho = 0, sonado = 0, q = null;
+  let rotulo = 0, modo = 'puerta', cam = false, P = null, G = null, LC = null, R = null, raf = 0, last = 0, pausa = false, sinVerte = 0, cuenta = 0, cerrado = false, signT = 0, signD = 0, miraL = null, dolor = 0, tic = 9, finT = 0, lento = 1, dicho = 0, sonado = 0, q = null;
   const marcas = new Map();
   $('#plNom').textContent = RV.nombre;
   escena(el, rival).then(r => { if (cerrado) { r && r.cierra(); return; } R = r; if (!r) $('.sin3d').hidden = false; });
@@ -286,7 +287,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   }
   function voz() { if (!conVoz()) return; try { VO.unlock(); VO.init().then(() => VO.loadCallouts()).catch(() => {}); } catch (e) {} }
   function arranca() {
-    el.classList.remove('pre'); limpia(); P = crearPelea({ rival, practica: !cam && !lector }); P.tolerancia(cam ? 0.25 : 0.05); P.eventos(); G = crearGestos({ zurdo: zurdo() }); if (R) R.levanta(); lento = 1; dicho = 0; sonado = 0; dolor = 0;
+    el.classList.remove('pre'); limpia(); P = crearPelea({ rival, practica: !cam && !lector }); P.tolerancia(cam ? 0.25 : 0.05); P.eventos(); G = crearGestos({ zurdo: zurdo() }); LC = TR.crearLector(); if (R) R.levanta(); lento = 1; dicho = 0; sonado = 0; dolor = 0;
     $('#plPip').hidden = !cam; $('#plPipT').hidden = !cam; $('#plPrac').hidden = !P.E.practica; $('#plKo').hidden = true; pinta();
     if (cam) { modo = 'calibra'; muestra(`<h2>Ponete en guardia</h2><div class="aro" id="plAro"><span id="plAroT">Buscándote…</span></div><p style="text-align:center">Los dos puños a la altura de la cara, quieto un segundo.${RV.cuerpo ? ' Alejate hasta verte de pies a cabeza.' : ' Tenés que verte de la cadera para arriba.'}</p>`); capa.classList.add('clara'); }
     else cuentaAtras();
@@ -376,8 +377,8 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     if (!cam) return P.defensa({});
     if (!l || !g || !g.ok) return P.defensa({});
     const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, z = zurdo();
-    for (const m of P.abiertas()) { const r = TR.scoreFrame(l, M[m.id].hits[0].c, vw, vh, z); if (r) { q = r.s; P.punto(m.n, r.s, r.worst && r.worst.m); } }
-    let check = false; if (P.E.cola.some(m => m.k === 'defensa' && m.pide === 'check' && m.avisado)) { const r = TR.scoreFrame(l, CHK, vw, vh, z); check = !!r && r.s >= 0.6; }
+    for (const m of P.abiertas()) { const r = LC.puntua(m.id, M[m.id].hits[0].c, vw, vh, z); if (r) { q = r.s; P.punto(m.n, r.s, r.worst && r.worst.m); } }
+    let check = false; if (P.E.cola.some(m => m.k === 'defensa' && m.pide === 'check' && m.avisado)) { const r = LC.puntua(null, CHK, vw, vh, z); check = !!r && r.s >= 0.6; }
     P.defensa({ cubre: g.cubre, esquiva: g.esquiva, check });
   }
   function cuadro(now) {
@@ -385,7 +386,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     let g = null, l = null;
     if (cam && TR.camOn()) {
       const r = Math.min(2, devicePixelRatio || 1), cw = Math.round(cv.clientWidth * r), ch = Math.round(cv.clientHeight * r); if (cw && (cv.width !== cw || cv.height !== ch)) { cv.width = cw; cv.height = ch; }
-      const d = TR.detectAll(vid, now); l = d && d.l; g = G && modo !== 'puerta' ? G.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000) : null;
+      const d = TR.detectAll(vid, now); l = d && d.l; if (LC) LC.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000); g = G && modo !== 'puerta' ? G.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000) : null;
       TR.drawCam(ctx, vid, l, true, q != null ? q : g && g.ok ? (g.esquiva || g.cubre || g.guardia ? 0.9 : 0.5) : null);
       $('#plPipT').textContent = !g || !g.ok ? 'No te veo' : g.esquiva ? 'Esquivando' : g.cubre ? 'Cubierto' : g.guardia ? 'En guardia' : 'Guardia baja';
     }

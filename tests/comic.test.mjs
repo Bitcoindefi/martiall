@@ -64,3 +64,21 @@ test('cuidaRitmo: una pausa larga no cuenta como cuadro lento', () => {
   r(3); r(1 / 60);
   assert.equal(v.tinta, true);
 });
+
+test('viste: una malla oculta (las manos bajo los guantes) no lleva tinta', () => {
+  const M = modelo(); M.cuerpo.visible = false; const v = createComic(T).viste(M.root);
+  assert.equal(v.tinta, false); assert.notEqual(M.cuerpo.material, M.piel);
+});
+
+test('viste: conserva el retoque que ya traía el material y lo distingue en la clave del programa', () => {
+  const M = modelo(); let llamado = 0; M.piel.onBeforeCompile = () => { llamado++; }; M.piel.customProgramCacheKey = () => 'rojo';
+  createComic(T).viste(M.root); const m = M.cuerpo.material, sh = { uniforms: {}, fragmentShader: 'a\n#include <opaque_fragment>\nb' };
+  m.onBeforeCompile(sh);
+  assert.equal(llamado, 1); assert.match(m.customProgramCacheKey(), /rojo$/); assert.match(sh.fragmentShader, /uComicGolpe/); assert.ok(sh.uniforms.uComicGolpe);
+});
+
+test('destello: queda entre 0 y 1 y llega al material', () => {
+  const M = modelo(), K = createComic(T); K.viste(M.root); const sh = { uniforms: {}, fragmentShader: '#include <opaque_fragment>' };
+  M.cuerpo.material.onBeforeCompile(sh);
+  K.destello(3); assert.equal(sh.uniforms.uComicGolpe.value, 1); K.destello(-1); assert.equal(sh.uniforms.uComicGolpe.value, 0);
+});

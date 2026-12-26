@@ -30,7 +30,7 @@ Publicada en https://martiall.vercel.app
 npm test
 ```
 
-corre las 24 pruebas de reglas y de gestos, sin cámara, con peleas simuladas por rival y por habilidad. `tests/gestos-video.html` pasa un video por el detector de postura real; no se publica.
+corre las pruebas de reglas, de gestos y de lectura de golpes, sin cámara, con peleas simuladas por rival y por habilidad y con posturas que devolvió MediaPipe mirando al coach 3D (`tests/datos/posturas.json`). `tests/gestos-video.html` pasa un video por el detector de postura real; no se publica.
 
 Falta: probarlo personas en un teléfono real (demora de la cámara, notas de cada técnica, esquiva y bloqueo de patada), ajustar los números jugando, y la voz del coach para la pelea.
 
@@ -45,9 +45,11 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, notas de ca
 | `moves.js`, `moves2.js` | Biblioteca de técnicas: poses, tiempos, criterios de la cámara, rutinas y combos. |
 | `scenes.js` | Fondos por disciplina (ring, dojo, parque, pista, ruinas, bosque, jaula, colchoneta, Daguestán, templo Shaolin) y logo. |
 | `duo.js` | Técnicas en pareja: agarres pegados al cuerpo del compañero en cada fase (derribos y proyecciones). |
-| `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. |
+| `track.js` | Cámara, detector de postura (MediaPipe) y puntuación. `crearLector()` se calibra con cada persona y exige que el brazo o la pierna del golpe se haya movido: quedarse en guardia no suma. |
 | `pelea.js`, `pelea-motor.js`, `pelea-gestos.js` | Modo Pelea: pantalla y rival 3D, reglas y rivales, y lectura de la esquiva y el bloqueo con la cámara. |
 | `sfx.js`, `sfx/` | Efectos de sonido del juego y de la pelea, generados con ElevenLabs. De dónde sale cada uno: `sfx/FUENTE.md`. |
+| `instalar.js` | Instalar en la pantalla de inicio: cartel del navegador en Android, pasos con dibujos en iPhone y pase del progreso de Safari a la app (no comparten datos). |
+| `pantalla.js` | Mantiene la pantalla encendida mientras se entrena. Instalada en iPhone hace falta iOS 18.4. |
 | `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
 | `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
 

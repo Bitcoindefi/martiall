@@ -3,7 +3,7 @@
 const D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), D3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), cl = x => Math.max(0, Math.min(1, x));
 export function crearGestos({ zurdo = false, suave = false } = {}) {
   const A = { l: { on: false, e: 0, lista: 0, b: null }, r: { on: false, e: 0, lista: 0, b: null } }, I = { l: [11, 13, 15], r: [12, 14, 16] };
-  let B = null, tPrev = 0, desvio = 0, listo = 0, ult = { t: -9, mano: '' };
+  let B = null, G = null, tPrev = 0, desvio = 0, listo = 0, ult = { t: -9, mano: '' };
   const U = suave ? { lat: 0.18, baja: 0.18, sube: 0.08 } : { lat: 0.26, baja: 0.27, sube: 0.1 };
   return {
     get base() { return B; },
@@ -13,9 +13,12 @@ export function crearGestos({ zurdo = false, suave = false } = {}) {
       if (Math.min(v(0), v(11), v(12)) < 0.5 || Math.max(v(23), v(24)) < 0.35) { tPrev = t; return no; }
       const n = P(0), s = m(P(11), P(12)), h = m(P(23), P(24)), T0 = Math.max(20, D2(s, h)), dt = Math.max(1e-3, Math.min(0.25, t - tPrev)); tPrev = t;
       const T = B ? B.T : T0, mano = k => { const p = P(I[k][2]), d = D2(p, n) / T; return { d, y: (p[1] - n[1]) / T, vis: v(I[k][2]) }; }, L = mano('l'), R = mano('r');
-      const arriba = q => q.y < 0.62 && q.d < 0.95, tapa = q => q.y < 0.2 && q.d < 0.55, guardia = arriba(L) && arriba(R), cubre = tapa(L) && tapa(R);
+      // cada persona tiene su guardia: la que mostró al calibrar mueve los límites de 'manos arriba' y de 'cubierto' (los guantes suben desde ahí hasta la cara)
+      const gy = B ? Math.max(0.62, B.gy + 0.2) : 0.85, gd = B ? Math.max(0.95, B.gd + 0.2) : 1.1, gt = B ? Math.max(0.2, Math.min(0.3, B.gy * 0.65)) : 0.2;
+      const arriba = q => q.y < gy && q.d < gd, tapa = q => q.y < gt && q.d < 0.55, guardia = arriba(L) && arriba(R), cubre = tapa(L) && tapa(R);
       // calibración: un segundo quieto en guardia fija dónde está tu cabeza y tu tamaño en el cuadro
-      if (!B) { listo = guardia ? listo + dt : Math.max(0, listo - dt); if (listo >= 1.1) B = { T: T0, x: n[0], y: n[1], q: (n[0] - h[0]) / T0 }; return { ...no, ok: true, guardia, cubre, listo: cl(listo / 1.1) }; }
+      if (!B) { listo = guardia ? listo + dt : Math.max(0, listo - dt); if (guardia) { const y = (L.y + R.y) / 2, d = Math.max(L.d, R.d), k = G ? 1 - Math.exp(-dt / 0.3) : 1; G = G || { y, d }; G.y += (y - G.y) * k; G.d += (d - G.d) * k; }
+        if (listo >= 1.1) B = { T: T0, x: n[0], y: n[1], q: (n[0] - h[0]) / T0, gy: G.y, gd: G.d }; return { ...no, ok: true, guardia, cubre, listo: cl(listo / 1.1) }; }
       const dx = (n[0] - B.x) / B.T, dy = (n[1] - B.y) / B.T, incl = (n[0] - h[0]) / B.T - B.q, esquiva = Math.abs(incl) > U.lat || Math.abs(dx) > U.lat * 1.7 || dy > U.baja;
       desvio = esquiva ? desvio + dt : 0; const k = 1 - Math.exp(-dt / (!esquiva ? 1.6 : desvio > 1.3 ? 0.35 : 1e9));   // el centro te sigue despacio si te movés por el cuarto
       B.x += (n[0] - B.x) * k; B.y += (n[1] - B.y) * k; B.q += ((n[0] - h[0]) / B.T - B.q) * k; if (!esquiva) B.T += (T0 - B.T) * k * 0.5;
