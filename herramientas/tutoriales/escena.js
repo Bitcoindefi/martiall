@@ -6,26 +6,38 @@ import { createBolsa } from '../../bolsa3d.js';
 import { createImpacto } from '../../impacto3d.js';
 import { pareja } from '../../stage3d.js';
 import { GUIONES, armar } from './guiones.js';
+import { COMBOS, GOLPE, JUNTO, SERIE, VER, VER2, armarCombo } from './combos.js';
 
 const W = 720, H = 1280, ORO = '#f8b83a', V = (x, y, z) => new T.Vector3(x, y, z), cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a || 1e-6)); return x * x * (3 - 2 * x); }, UP = V(0, 1, 0);
 const out = document.getElementById('v'), X = out.getContext('2d'), chico = Object.assign(document.createElement('canvas'), { width: W / 4, height: H / 4 }), C4 = chico.getContext('2d');
 let R, S, cam, coach, arena, bolsa, imp, riv, G, PL, id, bagP, bagD, secAnt = -1, tAnt = -1, dRiv = [0.8, 1.0];
+let C = null, piso;   // C: la combinación, si es una. G es siempre el golpe que se está mostrando. piso: grupo que lleva al coach adelante o atrás
 
 export async function iniciar(cual, voz) {
-  id = cual; G = GUIONES[id]; PL = armar(G, voz);
+  id = cual; C = COMBOS[id] || null;
+  if (C) { C.partes = C.golpes.map(([k]) => ({ ...C, ...GOLPE[k] })); G = C.partes[C.cruce]; PL = armarCombo(C, voz); } else { G = GUIONES[id]; PL = armar(G, voz); }
   await Promise.all(['italic 700 60px BC', '600 40px BC', '700 40px BC'].map(f => document.fonts.load(f)));
   const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H, false); R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
   S = new T.Scene(); S.background = new T.Color('#0d0b12'); cam = new T.PerspectiveCamera(30, W / H, 0.1, 40); arena = await createArena(T, S, { base: '/3d/', renderer: R }); arena.clock = 0;
-  coach = await createCoach(T, { base: '/3d/', gear: 'wraps' }); S.add(coach.root); await coach.prepare();
+  coach = await createCoach(T, { base: '/3d/', gear: 'wraps' }); piso = new T.Group(); piso.add(coach.root); S.add(piso); await coach.prepare();
   riv = await pareja(T, '/3d/', S); await riv.c.prepare(); riv.g.visible = false;
   bolsa = createBolsa(T, '/3d/'); S.add(bolsa.g); imp = createImpacto(T, { max: 3 }); S.add(imp.g);
-  // dónde llega el golpe: ahí se cuelga la bolsa y a esa distancia se para el rival
-  const pt = t => { coach.poseAt(G.mov, t); return coach.wpos(coach.bone(G.punto)); }, a = pt(G.imp - 0.05), p = pt(G.imp), v = p.clone().sub(a).setY(0); bagD = V(0, 0, 1).lerp(v.normalize(), G.curva).setY(0).normalize(); bagP = p.clone().addScaledVector(bagD, G.punto === 'lowerarm_r' ? 0.05 : 0.09);
-  bolsa.ubicar(bagP, bagD); if (Math.hypot(bolsa.g.position.x, bolsa.g.position.z) < 0.5) throw new Error('la bolsa queda encima del coach: ' + bagP.toArray());
-  coach.poseAt('jab', 0.32); const jab = coach.wpos(coach.bone('hand_l')).z + 0.10, cab = 0.20; dRiv = [p.z + 0.12 + (G.cuerpo ? 0.16 : 0.22), jab + cab]; dRiv[0] = Math.min(dRiv[0], dRiv[1]);
+  if (C) midoCombo(); else { const p = llega(G), v = p.clone().sub(llega(G, G.imp - 0.05)).setY(0); bagD = V(0, 0, 1).lerp(v.normalize(), G.curva).setY(0).normalize(); bagP = p.clone().addScaledVector(bagD, G.punto === 'lowerarm_r' ? 0.05 : 0.09); }
+  if (!bolsa.ubicar(bagP, bagD)) throw new Error('la bolsa queda encima del coach: ' + bagP.toArray());
+  coach.poseAt('jab', 0.32); const jab = coach.wpos(coach.bone('hand_l')).z + 0.10, cab = 0.20; dRiv = [hastaRival(G), jab + cab]; dRiv[0] = Math.min(dRiv[0], dRiv[1]);
   cuadro(0); await new Promise(o => setTimeout(o, 1500)); cuadro(0);   // la primera pasada compila los materiales y termina de cargar la textura de la bolsa
   secAnt = tAnt = -1;
   return { dur: PL.dur, sec: PL.sec, golpes: PL.golpes, bolsa: bolsa.g.position.toArray(), rival: dRiv };
+}
+
+// dónde llega un golpe: ahí se cuelga la bolsa y a esa distancia se para el rival
+function llega(g, t = g.imp) { coach.poseAt(g.mov, t); return coach.wpos(coach.bone(g.punto)); }
+const hastaRival = g => llega(g).z + 0.12 + (g.cuerpo ? 0.16 : 0.22);
+// En una combinación la bolsa queda quieta y cada golpe llega a distinta distancia: el coach se acerca lo que falta (avB contra la bolsa, avR contra el rival)
+function midoCombo() {
+  const R0 = 0.17, P = C.partes.map(g => llega(g)), xb = P.reduce((a, p) => a + p.x, 0) / 3, z = P.map((p, n) => p.z + ({ lowerarm_r: 0.05, calf_r: 0.07 }[C.partes[n].punto] ?? 0.09) - (R0 - Math.sqrt(Math.max(0, R0 * R0 - (p.x - xb) ** 2)))), lejos = Math.max(...z), dr = C.partes.map(hastaRival);
+  C.dr = Math.max(...dr); C.partes.forEach((g, n) => { g.avB = lejos - z[n]; g.avR = C.dr - dr[n]; g.toca = P[n].clone().add(V(0, 0, 0.09 + g.avB)); });
+  bagD = V(0, 0, 1); bagP = V(xb, P.reduce((a, p) => a + p.y, 0) / 3, lejos);
 }
 
 // ---------- movimiento ----------
@@ -48,6 +60,7 @@ function vuelta(u, t, s) {
   return peso(x < G.imp ? x : G.imp + (x - G.imp) * 0.6, G.dur);
 }
 function golpeDe(s, u, t) {
+  if (enCadena(s)) return null;
   if (s.i === 0) return real(t, s.t + 1.35);
   if (s.i === 1) return u < 2.6 ? real(t, s.t + 1.5) : lento(u - 2.9, G.imp + 0.03, 1.5, 0.7);
   if (s.i < 7) {
@@ -58,10 +71,59 @@ function golpeDe(s, u, t) {
   if (s.i < 9) return real(t, s.t + 1.0);
   return s.i > 9 && s.i < 15 ? real(t, s.t + 0.62) : null;
 }
+// ---------- combinaciones ----------
+// los tres golpes de una serie: instante del impacto de cada uno (en segundos del tramo) y cuál de los tres es
+function serieDe(s, u) {
+  if (s.i === 0) return [[1.35, 2]];
+  if (s.i === 1) return [...VER, ...VER2].map((x, k) => [x, k % 3]);
+  if (s.i < 5) return u < 2.3 ? [[0.9, s.i - 2]] : [];
+  return s.i > 9 && s.i < 15 ? SERIE.map((x, n) => [x, n]) : [];
+}
+const enLento = (g, u, va, queda) => { const antes = G; G = g; const r = lento(u, g.imp, va, queda); G = antes; return r; };
+// golpes en curso: [parte, instante del golpe, peso]
+function enCurso(s, u) {
+  if (s.i === 6) return C.partes.map((g, n) => [g, ...(enLento(g, u - JUNTO.ini - n * JUNTO.paso, JUNTO.va, JUNTO.queda) || [0, 0])]);
+  if (s.i > 1 && s.i < 5 && u >= 2.3) { const g = C.partes[s.i - 2]; return [[g, ...(enLento(g, u - 2.4, 1.0, 1.3) || [0, 0])]]; }
+  return serieDe(s, u).map(([at, n]) => { const g = C.partes[n], x = u - at + g.imp; return x < 0 || x > g.dur ? [g, 0, 0] : [g, x, ss(0, 0.15, x) * (1 - ss(g.dur - 0.2, g.dur, x))]; });
+}
+// cuánto se adelantó el coach para que cada golpe llegue: da el paso justo antes de pegar. Devuelve [avance, parte del paso en curso]
+function avance(s, u) {
+  if (s.i > 1 && s.i < 5) return [C.partes[s.i - 2].avB, 0];
+  const lento6 = s.i === 6, k = lento6 ? 'avR' : 'avB', L = lento6 ? C.partes.map((g, n) => [JUNTO.ini + n * JUNTO.paso + JUNTO.va, n]) : serieDe(s, u); if (!L.length) return [C.partes[0][k], 0];
+  const dura = lento6 ? 0.55 : 0.34; let z = C.partes[L[0][1]][k], medio = 0;
+  const va = (hasta, a, b) => { const w = cl((u - a) / (b - a)); if (w > 0 && w < 1 && Math.abs(hasta - z) > 0.03) medio = w; z += (hasta - z) * ss(0, 1, w); };
+  L.forEach(([at, n], j) => { if (j && n === 0) va(C.partes[0][k], at - 1.5, at - 1.0); else va(C.partes[n][k], at - dura - 0.05, at - 0.05); });
+  const fin = L[L.length - 1][0]; if (L.length > 1) va(C.partes[0][k], fin + 0.45, fin + 0.85);
+  return [z, medio];
+}
+function encadena(s, u, t) {
+  coach.poseAt('idle', t); const pv = coach.bone('pelvis');
+  for (const [g, x, w] of enCurso(s, u)) {
+    if (w <= 0.001) continue;
+    const q = coach.skel.bones.map(b => b.quaternion.clone()), p = pv.position.clone(); coach.poseAt(g.mov, x);
+    coach.skel.bones.forEach((b, i) => b.quaternion.copy(q[i].slerp(b.quaternion, w))); pv.position.copy(p.lerp(pv.position, w)); coach.ground();
+  }
+  const [z, medio] = avance(s, u); if (medio) coach.pisada(medio < 0.5 ? 'l' : 'r', 0, 0.04 * Math.sin(Math.PI * ((medio * 2) % 1)), 0);
+  coach.handPose(); return z;
+}
+// "todo junto": el rival recibe los tres, en lento
+function recibe(u, t) {
+  const r = riv.c; riv.g.visible = true; riv.g.position.set(0, 0, 0); riv.g.rotation.y = 0; riv.g.updateMatrixWorld(true);
+  r.setHand('fist'); r.poseAt('idle', t + 1.3); r.handPose();
+  C.partes.forEach((g, n) => { const x = u - JUNTO.ini - n * JUNTO.paso - JUNTO.va + 0.02, k = x < 0 ? 0 : ss(0, 0.12, x) * Math.exp(-Math.max(0, x - 0.3) * 3); if (g.cuerpo) dobla(r, k * 0.8); else sacude(r, k * 0.7); });
+  r.contact(); riv.g.position.z = C.dr; riv.g.rotation.y = Math.PI; riv.g.updateMatrixWorld(true);
+}
+
+const enCadena = s => C && s.i !== 7 && s.i !== 8 && s.i !== 15;
 const otra = () => G.mano === 'r' ? 'l' : 'r';
 function posar(s, u, t) {
   const cierre = s.i === 15, g = cierre ? real(t, s.t + 1.7, 0.32, 0.93) : golpeDe(s, u, t);
-  coach.setHand('fist');
+  coach.setHand('fist'); piso.position.z = 0; piso.updateMatrixWorld(true);
+  if (enCadena(s)) {
+    const z = encadena(s, u, t); riv.g.visible = false;
+    if (s.i === 6) recibe(u, t);
+    piso.position.z = z; piso.updateMatrixWorld(true); return;
+  }
   if (g) coach.combina(cierre ? 'jab' : G.mov, g[0], t, g[1]); else coach.poseAt('idle', t);
   coach.handPose();
   riv.g.visible = false;
@@ -114,9 +176,11 @@ function camaraRival(u) {
   return [G.mano === 'r' ? 180 - a : a, cerca ? [0, 1.28, 2.75, 1.32] : [0, 1.02, 4.35, 1.15], cerca ? 0.32 : dRiv[1] * 0.5];
 }
 function tomaDe(s, u) {
-  const L = G.lado, bz = bolsa.g.position.z, cb = 0.5 * bz, lejos = Math.max(0, bz - 0.7) * 1.4, z = L > 90 ? 1 : -1, k = u / s.d;
+  const L = G.lado, bz = bolsa.g.position.z, cb = (C ? 0.56 : 0.5) * bz, lejos = Math.max(0, bz - 0.7) * 1.4, z = L > 90 ? 1 : -1, k = u / s.d;
   if (s.i === 0) { const w = ss(1.9, 3.2, u); return [L, [0, 1.18 - 0.14 * w, 3.7 + w + lejos, 1.15], cb + 0.06 * (1 - w)]; }
   if (s.i === 1) return [L + z * 10 * (k - 0.5), [0, 1.02, 4.3 + lejos, 1.15], cb];
+  if (C && s.i < 5) return [L + z * 8 * (k - 0.5), [0, 1.02, 4.15 + lejos, 1.12], cb];
+  if (C && s.i === 6) return [(L < 90 ? 22 : 158) + z * 6 * (k - 0.5), [0, 1.02, 4.7, 1.15], C.dr * 0.6];
   if (s.i < 7) return camaraPaso(s, k, z, cb, lejos);
   if (s.i < 9) return camaraRival(u);
   if (s.i < 15) return [L + z * 5, [0, 1.02, 4.3 + lejos, 1.12], cb];
@@ -137,7 +201,7 @@ function rotulo(ico, a, b, u, d) { const k = ss(0.05, 0.3, u) * (1 - ss(d - 0.18
   if (ico) { X.save(); X.globalAlpha = k; X.fillStyle = { x: '#d9262e', v: '#2fb865' }[ico] || ORO; X.beginPath(); X.arc(103, 1130, 49, 0, 7); X.fill(); X.strokeStyle = '#fff'; X.lineWidth = 9; X.lineCap = X.lineJoin = 'round'; X.beginPath();
     if (ico === 'x') { X.moveTo(85, 1112); X.lineTo(121, 1148); X.moveTo(121, 1112); X.lineTo(85, 1148); X.stroke(); } else if (ico === 'v') { X.moveTo(81, 1132); X.lineTo(97, 1148); X.lineTo(126, 1114); X.stroke(); } else { X.fillStyle = '#17120a'; X.textAlign = 'center'; fuente(66); X.fillText(ico, 99, 1153); X.textAlign = 'left'; } X.restore(); x = 172; }
   entra(a, 58, 't', W - x - 30); texto(a, x + dx, 1144, '#fff', k); entra(b, 42, 's', W - x - 30); texto(b, x, 1200, ORO, k2); }
-function barras(i, k, al) { const w = 116, gap = 9, x0 = 54; X.save(); X.globalAlpha = al; for (let j = 0; j < 5; j++) { const x = x0 + j * (w + gap); X.fillStyle = 'rgba(255,255,255,.26)'; X.beginPath(); X.roundRect(x, 80, w, 8, 4); X.fill(); const f = cl(i + k - j); if (f > 0.02) { X.fillStyle = ORO; X.beginPath(); X.roundRect(x, 80, w * f, 8, 4); X.fill(); } } X.restore(); }
+function barras(i, k, al) { const n = C ? 3 : 5, gap = 9, w = (616 - gap * (n - 1)) / n, x0 = 54; X.save(); X.globalAlpha = al; for (let j = 0; j < n; j++) { const x = x0 + j * (w + gap); X.fillStyle = 'rgba(255,255,255,.26)'; X.beginPath(); X.roundRect(x, 80, w, 8, 4); X.fill(); const f = cl(i + k - j); if (f > 0.02) { X.fillStyle = ORO; X.beginPath(); X.roundRect(x, 80, w * f, 8, 4); X.fill(); } } X.restore(); }
 function etiqueta(hueso, txt, al) {
   if (al < 0.01) return;
   const p = px(coach.wpos(coach.bone(hueso))), izq = p[0] > W * 0.5, ex = cl(p[0] + (izq ? -120 : 120), 120, W - 120), ey = p[1] < 250 ? p[1] + 110 : p[1] - 96; fuente(30, 'b'); const w = X.measureText(txt).width + 30, bx = cl(ex - w / 2, 14, W - w - 14); X.save(); X.globalAlpha = al; X.strokeStyle = '#fff'; X.lineWidth = 3; X.beginPath(); X.moveTo(...p); X.lineTo(bx + w / 2, ey + 20); X.stroke(); X.beginPath(); X.arc(...p, 13, 0, 7); X.strokeStyle = ORO; X.lineWidth = 5; X.stroke(); X.fillStyle = '#fff'; X.beginPath(); X.arc(...p, 5, 0, 7); X.fill();
@@ -156,7 +220,7 @@ function angulo(l, al) {
 function aro(p, col, al) {
   if (al < 0.01) return;
   X.save(); X.globalAlpha = al; X.strokeStyle = col; X.lineWidth = 7; X.shadowColor = 'rgba(0,0,0,.5)'; X.shadowBlur = 6; X.beginPath(); X.arc(...p, 58, 0, 7); X.stroke(); X.restore(); }
-function numero(n, col, u, d) { const k = ss(0, 0.08, u) * (1 - ss(d - 0.2, d, u)), e = 1 + 0.5 * (1 - ss(0, 0.16, u)); X.save(); X.globalAlpha = k; X.translate(G.lado < 90 ? 118 : W - 118, 330); X.scale(e, e); X.textAlign = 'center'; fuente(170); X.textBaseline = 'middle'; texto(n, 0, 0, col, 1, 16); X.restore(); }
+function numero(n, col, u, d) { const k = ss(0, 0.08, u) * (1 - ss(d - 0.2, d, u)), e = 1 + 0.5 * (1 - ss(0, 0.16, u)); X.save(); X.globalAlpha = k; X.translate(G.lado < 90 ? 118 : W - 118, C ? 215 : 330); X.scale(e, e); X.textAlign = 'center'; fuente(170); X.textBaseline = 'middle'; texto(n, 0, 0, col, 1, 16); X.restore(); }
 
 const alinea = a => { X.textAlign = a; X.textBaseline = 'alphabetic'; };
 function dibTitulo(s, u) {
@@ -164,7 +228,11 @@ function dibTitulo(s, u) {
   X.save(); X.globalAlpha = k; X.fillStyle = '#e0242f'; X.fillRect(54, 1046, 96 * ss(0.2, 0.7, u), 7); X.restore(); alinea('left');
   entra(G.titulo, 118, 't', W - 100); texto(G.titulo, 52 - 40 * (1 - ss(0.15, 0.5, u)), 1152, '#fff', k, 16); entra(G.baja, 44, 's', W - 100); texto(G.baja, 54, 1208, ORO, k * ss(0.7, 1.1, u));
 }
-function dibVer(s, u) { franja(); if (u < 2.75) rotulo('', 'Así se ve', G.ve, u, 2.75); else rotulo('', 'En cámara lenta', G.lenta, u - 2.75, s.d - 2.75); }
+function dibVer(s, u) {
+  franja();
+  if (C) { rotulo('', 'Así se ve', C.ve, u, s.d); [...VER, ...VER2].forEach((x, k) => { if (u >= x - 0.08 && u < x + 0.5) numero(String(k % 3 + 1), ORO, u - x + 0.08, 0.58); }); return; }
+  if (u < 2.75) rotulo('', 'Así se ve', G.ve, u, 2.75); else rotulo('', 'En cámara lenta', G.lenta, u - 2.75, s.d - 2.75);
+}
 function marca(m, quieto, s, u) {
   const al = ss(1.2, 1.55, u) * (1 - ss(Math.min(s.d - 0.15, 3.0), Math.min(s.d, 3.25), u));
   if (m[0] === 'etiqueta') etiqueta(m[1], m[2], quieto ? ss(0.7, 1, u) * (1 - ss(s.d - 0.35, s.d - 0.1, u)) : al);
@@ -177,42 +245,67 @@ function dibPaso(s, u) {
   if (n === 0) al = ss(0, 0.3, u); else if (n === 4) al = 1 - ss(s.d - 0.2, s.d, u);
   franja(); rotulo(String(n + 1), p[0], p[1], u, s.d); barras(n, cl(u / s.d), al);
 }
+function dibGolpe(s, u) {
+  const n = s.i - 2, [, a, b, marca] = C.golpes[n], g = C.partes[n]; let al = 1;
+  etiqueta(g.punto, marca, ss(3.2, 3.5, u) * (1 - ss(4.5, 4.75, u)));
+  if (n === 0) al = ss(0, 0.3, u); else if (n === 2) al = 1 - ss(s.d - 0.2, s.d, u);
+  franja(); rotulo(String(n + 1), a, b, u, s.d); barras(n, cl(u / s.d), al);
+}
+// cartel arriba del rival con el lugar donde pega
+function blanco(p, txt, al) {
+  if (al < 0.01) return;
+  const y = 250, x = cl(p[0], 130, W - 130); X.save(); X.globalAlpha = al; X.strokeStyle = ORO; X.lineWidth = 3; X.beginPath(); X.moveTo(x, y + 26); X.lineTo(p[0], p[1] - 30); X.stroke();
+  X.lineWidth = 6; X.beginPath(); X.arc(...p, 30, 0, 7); X.stroke(); X.beginPath(); X.arc(...p, 13, 0, 7); X.stroke(); X.restore();
+  X.save(); X.globalAlpha = al; fuente(44); const w = X.measureText(txt).width + 56; X.fillStyle = ORO; X.beginPath(); X.roundRect(x - w / 2, y - 34, w, 62, 31); X.fill(); X.fillStyle = '#17120a'; alinea('center'); X.fillText(txt, x, y + 12); X.restore();
+}
+function dibJunto(s, u) {
+  C.partes.forEach((g, n) => { const x = u - JUNTO.ini - n * JUNTO.paso, al = ss(0.4, 0.65, x) * (1 - ss(1.35, 1.6, x)); if (al > 0.01) blanco(px(coach.wpos(coach.bone(g.punto)).add(V(0, 0, 0.08))), C.golpes[n][4], al); });
+  franja(); rotulo('', 'Todo junto, lento', C.ve, u, s.d);
+}
 function dibRival(s, u) {
   const mal = s.i === 7, tx = mal ? G.error : G.bien, k = ss(3.2, 3.5, u) * (1 - ss(s.d - 0.3, s.d - 0.05, u));
   aro(px(coach.wpos(coach.bone('hand_' + otra()))), mal ? '#e0242f' : '#2fd070', k); franja(); rotulo(mal ? 'x' : 'v', tx[0], tx[1], u, s.d);
 }
 function punto(j, hecho, ultimo, u, k) {
-  const r = 21 * (ultimo ? 1 + 0.35 * (1 - ss(0.62, 0.9, u)) : 1); X.save(); X.globalAlpha = k; X.beginPath(); X.arc(W / 2 + (j - 2) * 78, 1206, r, 0, 7);
+  const r = 21 * (ultimo ? 1 + 0.35 * (1 - ss(ULTIMO(), ULTIMO() + 0.28, u)) : 1); X.save(); X.globalAlpha = k; X.beginPath(); X.arc(W / 2 + (j - (C ? 1 : 2)) * 78, 1206, r, 0, 7);
   if (hecho) { X.fillStyle = ORO; X.fill(); } else { X.strokeStyle = '#fff'; X.lineWidth = 4; X.stroke(); }
   X.restore();
 }
+const ULTIMO = () => C ? SERIE[2] : 0.62;
 function dibCuenta(s, u) {
-  const previa = s.i === 9, pego = u >= 0.62, hechos = previa ? 0 : s.i - 10 + (pego ? 1 : 0), k = ss(0.05, 0.3, previa ? u : 9) * (s.i === 14 ? 1 - ss(s.d - 0.2, s.d, u) : 1), tx = 'Ahora vos: ' + G.cinco;
+  const previa = s.i === 9, N = C ? 3 : 5, h = ULTIMO(), pego = u >= h, hechos = previa ? 0 : s.i - 10 + (pego ? 1 : 0), k = ss(0.05, 0.3, previa ? u : 9) * (s.i === 9 + N ? 1 - ss(s.d - 0.2, s.d, u) : 1), tx = 'Ahora vos: ' + (C ? '3 series' : G.cinco);
   franja(); alinea('center'); entra(tx, 60, 't', W - 80); texto(tx, W / 2, 1146, '#fff', k);
-  for (let j = 0; j < 5; j++) punto(j, j < hechos, j === hechos - 1, u, k);
+  for (let j = 0; j < N; j++) punto(j, j < hechos, j === hechos - 1, u, k);
   const c = u - (s.d - 2.25), q = Math.floor(c / 0.75), v = pego ? u - 0.62 : u + s.d - 0.62;
-  if (previa) { if (c > 0 && q < 3) numero(String(3 - q), '#fff', c - q * 0.75, 0.75); } else if (hechos > 0 && v < 1.05) numero(String(hechos), ORO, v, 1.05);
+  if (previa) { if (c > 0 && q < 3) numero(String(3 - q), '#fff', c - q * 0.75, 0.75); } else if (C) { if (u < 1.05) numero(String(s.i - 9), ORO, u, 1.05); } else if (hechos > 0 && v < 1.05) numero(String(hechos), ORO, v, 1.05);
 }
 function dibCierre(u) {
   const k = ss(0.5, 0.95, u), a = ss(0.8, 1.3, u); franja(1.1); alinea('center'); fuente(112); texto('MARTIALL', W / 2, 1140 + 20 * (1 - k), '#fff', k, 18);
   X.fillStyle = '#e0242f'; X.globalAlpha = k; X.fillRect(W / 2 - 85 * a, 1160, 170 * a, 7); X.globalAlpha = 1; fuente(40, 's'); texto('Entrená con tu coach', W / 2, 1212, ORO, ss(1.0, 1.4, u));
 }
 function dibujo(s, u) {
-  if (s.i === 0) dibTitulo(s, u); else if (s.i === 1) dibVer(s, u); else if (s.i < 7) dibPaso(s, u); else if (s.i < 9) dibRival(s, u); else if (s.i < 15) dibCuenta(s, u); else dibCierre(u);
+  if (s.i === 0) dibTitulo(s, u); else if (s.i === 1) dibVer(s, u); else if (C && s.i === 6) dibJunto(s, u); else if (C && s.i < 5) dibGolpe(s, u); else if (s.i < 7) dibPaso(s, u); else if (s.i < 9) dibRival(s, u); else if (s.i < 15) dibCuenta(s, u); else dibCierre(u);
 }
 
+// en las combinaciones la bolsa va sujeta: cede un poco y vuelve antes del golpe siguiente
+function sujeta(t) {
+  const cede = PL.golpes.reduce((a, [h, q]) => a + (q !== 'bolsa' || t < h ? 0 : ss(0, 0.09, t - h) * (1 - ss(0.09, 0.5, t - h))), 0);
+  bolsa.g.children[0].rotation.set(-0.045 * cede, 0, 0);
+}
 // chispas y bolsa: q dice a qué le pegó (la bolsa, el rival, el guante o la cara)
-function impacto(h, q, k) {
+function impacto(h, q, k, n) {
+  if (q === 'bolsa' && C) { bolsa.golpe(h, k * 0.45); imp.golpe(h, C.partes[n].toca, bagD, k); return; }
   if (q === 'bolsa') { bolsa.golpe(h, k); imp.golpe(h, bagP.clone().addScaledVector(bagD, 0.02), bagD, k); return; }
-  if (q === 'rival') imp.golpe(h, coach.wpos(coach.bone(G.punto)).add(V(0, 0, 0.09)), V(0, 0, 1), k); else imp.golpe(h, riv.c.wpos(riv.c.bone('hand_l')).add(V(0, 0, -0.10)), V(0, 0, -1), k);
+  if (q === 'rival') imp.golpe(h, coach.wpos(coach.bone((C ? C.partes[n] : G).punto)).add(V(0, 0, 0.09)), V(0, 0, 1), k); else imp.golpe(h, riv.c.wpos(riv.c.bone('hand_l')).add(V(0, 0, -0.10)), V(0, 0, -1), k);
 }
 export function cuadro(t) {
   const s = PL.sec.findLast(q => t >= q.t - 1e-6), u = t - s.t; arena.clock = 12 + t; if (s.i !== secAnt && !(s.i > 10 && s.i < 15)) { bolsa.ubicar(bagP, bagD); imp.limpiar(); tAnt = t - 0.034; } secAnt = s.i;
   posar(s, u, t); coach.root.updateMatrixWorld(true);
-  const conBolsa = s.i < 2 || s.i === 2 || s.i === 6 || (s.i > 8 && s.i < 15); bolsa.g.visible = conBolsa;
-  for (const [h, q, k] of PL.golpes) if (h > tAnt && h <= t) impacto(h, q, k);
+  const conBolsa = s.i < 3 || (C ? s.i < 5 : s.i === 6) || (s.i > 8 && s.i < 15); bolsa.g.visible = conBolsa;
+  for (const [h, q, k, n] of PL.golpes) if (h > tAnt && h <= t) impacto(h, q, k, n);
   tAnt = t;
   if (conBolsa) bolsa.update(t);
+  if (conBolsa && C) sujeta(t);
   camara(s, u); imp.update(t, cam); arena.update(cam, coach); R.render(S, cam);
   X.globalAlpha = 1; X.globalCompositeOperation = 'source-over'; X.drawImage(R.domElement, 0, 0);
   // resplandor: las luces fuertes, borrosas y a un cuarto de tamaño, se suman encima
