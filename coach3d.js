@@ -275,7 +275,7 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
       mueve((g.dx || 0) * Math.max(load, hit), -baja, (g.av || 0) * hit); yaw('pelvis', a * 0.5); giro('spine_01', inc * 0.4, a * 0.17); giro('spine_02', inc * 0.4, a * 0.17); giro('spine_03', inc * 0.2, a * 0.16);
       if (lad) for (const n of ['spine_01', 'spine_02', 'spine_03']) { setWorld(bone(n), ROT(F, lad / 3).multiply(wq(bone(n)))); root.updateMatrixWorld(true); }
       root.updateMatrixWorld(true); mirar(0.9);
-      const w = Math.max(load, hit), pl = g.s === 'l' ? hit : 0, pr = g.s === 'r' ? hit : 0, A = i.A.clone(), D = d.A.clone(); A.y += 0.05 * g.pie * pl; D.y += 0.075 * g.pie * pr;
+      const pl = g.s === 'l' ? hit : 0, pr = g.s === 'r' ? hit : 0, A = i.A.clone(), D = d.A.clone(); A.y += 0.05 * g.pie * pl; D.y += 0.075 * g.pie * pr;
       pata('l', i, A, i.P, 0.35, -0.55, pl * g.pie); pata('r', d, D, d.P.clone().add(v3(0.10, 0, 0.12)), 0.55, -0.25, pr * g.pie);
       const S = wpos(bone('upperarm_' + g.s)), h = wpos(bone('hand_' + g.s)), c = wpos(bone('head')), H = g.mano(S, c, k, load, hit, h, t < g.golpe[1] && t > g.golpe[0] ? 1 - hit : 0); reach(g.s, H, v3(x * 0.45, -1, 0).lerp(v3(x * g.codo[0], g.codo[1], g.codo[2]), Math.max(hit, load * (g.codoL || 0))), v3(-x * 0.3, 0.25, -1).lerp(v3(x * g.pulgar[0], g.pulgar[1], g.pulgar[2]), hit), 1);
       if (cubre) { const z = o === 'l' ? 1 : -1; reach(o, wpos(bone('hand_' + o)).lerp(v3(c.x + z * 0.10, c.y - 0.13, c.z + 0.17), Math.max(hit, load * 0.7)), v3(z * 0.6, -1, 0), v3(-z * 0.3, 0.2, -1), 1); } } }; };

@@ -1,13 +1,11 @@
 // Fotos de una técnica para las listas y los teléfonos sin 3D: node fotos.mjs <id,id,...>
 // Deja fotos/<id>.webp, <id>-a.webp y <id>-b.webp, y escribe la entrada de cada una en HOJA (fotos.js). Necesita playwright.
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
-const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), { chromium } = createRequire('/')('playwright'), SALIDA = path.join(RAIZ, 'fotos');
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { RAIZ, servir } from './servidor.mjs';
+const { chromium } = createRequire('/')('playwright'), SALIDA = path.join(RAIZ, 'fotos');
 const { MOVES } = (await import('../../moves2.js'), await import('../../moves.js')), pedidas = new Set(process.argv[2].split(',')), ids = MOVES.map(m => m.id).filter(id => pedidas.has(id));   // solo técnicas que existen
-const TIPO = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json' };
-const srv = http.createServer((q, r) => { const f = path.join(RAIZ, path.normalize(decodeURIComponent(q.url.split('?')[0]))); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TIPO[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : b); }); });
-await new Promise(o => srv.listen(0, '127.0.0.1', o));
+const { srv, base } = await servir();
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', e => console.log('error', e.message));
-await p.goto(`http://127.0.0.1:${srv.address().port}/creditos.html`);
+await p.goto(base + '/creditos.html');
 const hojas = await p.evaluate(async ids => {
   const T = await import('./3d/three-lite.js'), { createCoach } = await import('./coach3d.js'), { createArena } = await import('./arena3d.js'), S3 = await import('./stage3d.js'), { M } = (await import('./moves2.js'), await import('./moves.js')), { prep } = await import('./coach.js');
   const W = 280, H = 333, COL = 6, cv = document.createElement('canvas'), R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });

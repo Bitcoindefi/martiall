@@ -1,14 +1,12 @@
 // Graba los tutoriales del ring: node grabar.mjs <id,id,...|todos> [--fuentes carpeta] [--musica tambor.mp3] [--obreros 4]
 // Necesita playwright, ffmpeg y las fuentes: npm i --no-save @fontsource/barlow-condensed (no quedan en package.json).
 // Deja ring/<id>.mp4 y ring/<id>.jpg. El dibujo está en escena.js, los textos en guiones.js, la voz en voz/<id>.mp3 y sus tiempos en tiempos.json.
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
-import { GUIONES, armar } from './guiones.js';
-const AQUI = path.dirname(fileURLToPath(import.meta.url)), RAIZ = path.resolve(AQUI, '../..'), op = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
-const { chromium } = createRequire('/')('playwright'), FPS = 30, ids = process.argv[2] === 'todos' ? Object.keys(GUIONES) : process.argv[2].split(','), OBR = +op('obreros', 4);
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import { RAIZ, servir } from './servidor.mjs'; import { GUIONES, armar } from './guiones.js';
+const AQUI = path.dirname(fileURLToPath(import.meta.url)), op = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
+const { chromium } = createRequire('/')('playwright'), FPS = 30, pedidos = new Set(process.argv[2].split(',')), ids = Object.keys(GUIONES).filter(id => pedidos.has('todos') || pedidos.has(id)), OBR = +op('obreros', 4);
 const FUENTES = op('fuentes', path.join(RAIZ, 'node_modules/@fontsource/barlow-condensed/files')), MUSICA = op('musica', ''), TIEMPOS = JSON.parse(fs.readFileSync(path.join(AQUI, 'tiempos.json')));
-const TIPO = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json' };
-const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u.startsWith('/_fuentes/') ? path.join(FUENTES, path.basename(u)) : path.join(RAIZ, path.normalize(u)); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TIPO[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : b); }); });
-await new Promise(o => srv.listen(0, '127.0.0.1', o)); const URLB = `http://127.0.0.1:${srv.address().port}/herramientas/tutoriales/`;
+const { srv, base } = await servir({ '/_fuentes/': FUENTES }), URLB = base + '/herramientas/tutoriales/';
 async function abrir(id) { const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 720, height: 1280 } }); p.on('pageerror', e => console.log('error', e.message)); await p.goto(URLB + 'grabar.html');
   await p.evaluate(async ([id, voz]) => { window.E = await import('./escena.js'); await E.iniciar(id, voz); }, [id, TIEMPOS[id]]); return { b, p }; }
 const ff = a => execFileSync('ffmpeg', ['-y', '-v', 'error', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
