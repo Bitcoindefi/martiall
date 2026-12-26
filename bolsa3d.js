@@ -1,5 +1,5 @@
 // Bolsa de boxeo del tutorial: cuelga donde llega el golpe, se hamaca y se hunde un instante con cada impacto. Diseño propio.
-export const conBolsa = { jab: 'hand_l', cross: 'hand_r', hook: 'hand_l', teep: 'ball', frontkick: 'ball', sidekick: 'ball', rkick: 'tibia', highkick: 'tibia', knee: 'calf', elbow: 'lowerarm' };
+export const conBolsa = { jab: 'hand_l', cross: 'hand_r', hook: 'hand_l', teep: 'ball', frontkick: 'ball', sidekick: 'ball', rkick: 'tibia', highkick: 'tibia', knee: 'calf', elbow: 'lowerarm', hook2: 'hand_r', upper2: 'hand_l', liver: 'hand_l', overhand: 'hand_r', body: 'hand_r', elbow2: 'lowerarm' };
 export function createBolsa(T, base = './3d/') {
   const r = 0.17, h = 1.08, top = 3.3, cy = 1.24, map = new T.TextureLoader().load(base + 'bolsa.jpg'); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
   const g = new T.Group(), sw = new T.Group(); g.position.y = top; g.add(sw); g.visible = false;

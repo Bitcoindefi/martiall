@@ -1,0 +1,124 @@
+// Dibuja un tutorial del ring cuadro por cuadro: el coach 3D de la app, la bolsa o el rival, la cámara y los textos. Lo maneja grabar.mjs.
+import * as T from '/3d/three-lite.js';
+import { createCoach } from '/coach3d.js';
+import { createArena } from '/arena3d.js';
+import { createBolsa } from '/bolsa3d.js';
+import { createImpacto } from '/impacto3d.js';
+import { pareja } from '/stage3d.js';
+import { GUIONES, armar } from './guiones.js';
+
+const W = 720, H = 1280, ORO = '#f8b83a', V = (x, y, z) => new T.Vector3(x, y, z), cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a || 1e-6)); return x * x * (3 - 2 * x); }, UP = V(0, 1, 0);
+const out = document.getElementById('v'), X = out.getContext('2d'), chico = Object.assign(document.createElement('canvas'), { width: W / 4, height: H / 4 }), C4 = chico.getContext('2d');
+let R, S, cam, coach, arena, bolsa, imp, riv, G, PL, id, bagP, bagD, secAnt = -1, tAnt = -1, dRiv = [0.8, 1.0];
+
+export async function iniciar(cual, voz) {
+  id = cual; G = GUIONES[id]; PL = armar(G, voz);
+  await Promise.all(['italic 700 60px BC', '600 40px BC', '700 40px BC'].map(f => document.fonts.load(f)));
+  const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H, false); R.outputColorSpace = T.SRGBColorSpace; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  S = new T.Scene(); S.background = new T.Color('#0d0b12'); cam = new T.PerspectiveCamera(30, W / H, 0.1, 40); arena = await createArena(T, S, { base: '/3d/', renderer: R }); arena.clock = 0;
+  coach = await createCoach(T, { base: '/3d/', gear: 'wraps' }); S.add(coach.root); await coach.prepare();
+  riv = await pareja(T, '/3d/', S); await riv.c.prepare(); riv.g.visible = false;
+  bolsa = createBolsa(T, '/3d/'); S.add(bolsa.g); imp = createImpacto(T, { max: 3 }); S.add(imp.g);
+  // dónde llega el golpe: ahí se cuelga la bolsa y a esa distancia se para el rival
+  const pt = t => { coach.poseAt(G.mov, t); return coach.wpos(coach.bone(G.punto)); }, a = pt(G.imp - 0.05), p = pt(G.imp), v = p.clone().sub(a).setY(0); bagD = V(0, 0, 1).lerp(v.normalize(), G.curva).setY(0).normalize(); bagP = p.clone().addScaledVector(bagD, G.punto === 'lowerarm_r' ? 0.05 : 0.09);
+  bolsa.ubicar(bagP, bagD); if (Math.hypot(bolsa.g.position.x, bolsa.g.position.z) < 0.5) throw new Error('la bolsa queda encima del coach: ' + bagP.toArray());
+  coach.poseAt('jab', 0.32); const jab = coach.wpos(coach.bone('hand_l')).z + 0.10, cab = 0.20; dRiv = [p.z + 0.12 + (G.cuerpo ? 0.16 : 0.22), jab + cab]; dRiv[0] = Math.min(dRiv[0], dRiv[1]);
+  cuadro(0); await new Promise(o => setTimeout(o, 1500)); cuadro(0);   // la primera pasada compila los materiales y termina de cargar la textura de la bolsa
+  secAnt = tAnt = -1;
+  return { dur: PL.dur, sec: PL.sec, golpes: PL.golpes, bolsa: bolsa.g.position.toArray(), rival: dRiv };
+}
+
+// ---------- movimiento ----------
+// golpe a velocidad real que impacta en 'at'; peso que entra y sale de la guardia
+const real = (t, at, imp = G.imp, dur = G.dur) => { const x = t - at + imp; return x < 0 || x > dur ? null : [x, ss(0, 0.07, x) * (1 - ss(dur - 0.2, dur, x))]; };
+// sostenido: va hasta 'hasta' en lento, se queda y termina el golpe
+function lento(u, hasta, va = 1.1, queda = 1.5) { const cola = (G.dur - hasta) / 0.75; if (u < 0 || u > va + queda + cola) return null; const x = u < va ? hasta * ss(0, va, u) : u < va + queda ? hasta : hasta + (u - va - queda) * 0.75; return [x, ss(0, 0.15, u) * (1 - ss(va + queda + cola - 0.3, va + queda + cola, u))]; }
+const ciclo = (u, hasta, d) => { const L = 1.1 + 1.5 + (G.dur - hasta) / 0.75 + 0.15; return u < L || d - u < 1.2 && u < L ? lento(u, hasta) : lento(u - L, hasta, 0.9, 9); };
+function golpeDe(s, u, t) {
+  if (s.i === 0) return real(t, s.t + 1.35); if (s.i === 1) return u < 2.6 ? real(t, s.t + 1.5) : u < 2.9 ? null : lento(u - 2.9, G.imp + 0.03, 1.5, 0.7);
+  if (s.i > 1 && s.i < 7) { const p = G.pasos[s.i - 2]; if (p[2] === 0) return null; if (p[2] > 0) return ciclo(u - 0.35, p[2], s.d - 0.35);
+    return u < 2.2 ? real(t, s.t + 0.9) : (() => { const x = u - 2.7 + G.imp; if (x < 0) return null; const y = x < G.imp ? x : G.imp + (x - G.imp) * 0.6; return y > G.dur ? null : [y, ss(0, 0.07, y) * (1 - ss(G.dur - 0.2, G.dur, y))]; })(); }
+  if (s.i === 7 || s.i === 8) return real(t, s.t + 1.0) ;
+  if (s.i > 9 && s.i < 15) return real(t, s.t + 0.62); if (s.i === 15) return null; return null;
+}
+const otra = () => G.mano === 'r' ? 'l' : 'r';
+function posar(s, u, t) {
+  const g = s.i === 15 ? real(t, s.t + 1.7, 0.32, 0.93) : golpeDe(s, u, t); coach.setHand('fist'); if (s.i === 15 && g) coach.combina('jab', g[0], t, g[1]); else if (g) coach.combina(G.mov, g[0], t, g[1]); else coach.poseAt('idle', t); coach.handPose();
+  riv.g.visible = false; if (s.i !== 7 && s.i !== 8) return;
+  // intercambio con el rival: recibe el golpe, da un paso atrás y contesta con un jab
+  const mal = s.i === 7, seg = mal ? 4.3 : 3.7, h1 = 1.0, h2 = 1.75, x = otra() === 'l' ? 1 : -1, sg = u > 3.0 ? 1 : 0;
+  if (mal) { const w = sg ? 1 : ss(0.35, 0.75, u), h = coach.wpos(coach.bone('head')), hd = coach.wpos(coach.bone('hand_' + otra())); coach.reach(otra(), hd.lerp(V(h.x + x * 0.27, h.y - 0.66, h.z + 0.10), w), V(x * 0.7, -0.3, -1), V(-x * 0.2, 0.2, 1), 1); }
+  else { const w = ss(h1 + 0.2, h1 + 0.5, u) * (1 - ss(2.4, 2.8, u)) + sg, h = coach.wpos(coach.bone('head')), hd = coach.wpos(coach.bone('hand_' + otra())); if (w > 0) coach.reach(otra(), hd.lerp(V(h.x + x * 0.03, h.y - 0.13, h.z + 0.225), Math.min(1, w)), V(x * 0.6, -1, 0), V(-x * 0.3, 0.2, -1), 1); }
+  const golpeado = [h2, seg].reduce((a, q) => a + (u > q - 0.01 ? Math.exp(-(u - q) * 3.2) * ss(q - 0.01, q + 0.07, u) : 0), 0) * (mal ? 1 : 0.18);
+  sacude(coach, golpeado);
+  const r = riv.c, atras = sg ? 1 : ss(h1, h1 + 0.35, u), d = dRiv[0] + (dRiv[1] - dRiv[0]) * atras, q = u < 3 ? h2 : seg, xj = u - q + 0.32; riv.g.visible = true; riv.g.position.set(0, 0, 0); riv.g.rotation.y = 0; riv.g.updateMatrixWorld(true);   // se posa en el origen, mirando al frente, y recién después se lo lleva a su lugar
+  r.setHand('fist'); if (xj > 0 && xj < 0.93) r.combina('jab', xj, t + 1.3, ss(0, 0.07, xj) * (1 - ss(0.7, 0.93, xj))); else r.poseAt('idle', t + 1.3); r.handPose();
+  if (!sg && atras > 0 && atras < 1) r.pisada(atras < 0.5 ? 'r' : 'l', 0, 0.05 * Math.sin(Math.PI * ((atras * 2) % 1)), 0);
+  if (!sg && u > h1 - 0.01) { const k = Math.exp(-(u - h1) * 5) * ss(h1 - 0.01, h1 + 0.05, u); G.cuerpo ? dobla(r, k) : sacude(r, k * 0.9); }
+  r.contact(); riv.g.position.z = d; riv.g.rotation.y = Math.PI; riv.g.updateMatrixWorld(true);
+}
+const gira = (c, n, ax, a) => { c.setWorld(c.bone(n), new T.Quaternion().setFromAxisAngle(ax, a).multiply(c.wq(c.bone(n)))); };
+function sacude(c, k) { if (k < 0.01) return; const ej = V(-1, 0, 0); gira(c, 'spine_02', ej, 0.10 * k); gira(c, 'spine_03', ej, 0.12 * k); gira(c, 'neck_01', ej, 0.30 * k); gira(c, 'head', ej, 0.28 * k); c.root.updateMatrixWorld(true); }
+function dobla(c, k) { if (k < 0.01) return; for (const n of ['spine_01', 'spine_02', 'spine_03']) gira(c, n, V(1, 0, 0), 0.16 * k); c.root.updateMatrixWorld(true); }
+
+// ---------- cámara ----------
+const MITAD = Math.tan(15 * Math.PI / 180);
+const ENC = { cuerpo: [0, 1.02, 4.15, 1.12], medio: [0, 1.10, 3.1, 1.2], torso: [0, 1.28, 2.35, 1.38], pies: [0, 0.40, 2.7, 0.70], arriba: [0, 1.22, 2.5, 2.55], frente: [0, 1.12, 3.0, 1.25] };   // [corrimiento, alto de la mira, distancia, alto de la cámara]
+function camara(s, u) {
+  const L = G.lado, bz = bolsa.g.position.z, cb = 0.5 * bz, lejos = Math.max(0, bz - 0.7) * 1.4, z = L > 90 ? 1 : -1, k = u / s.d; let yaw, e, cz = 0.12;
+  if (s.i === 0) { const w = ss(1.9, 3.2, u); yaw = L; e = [0, 1.18 - 0.14 * w, 3.7 + 1.0 * w + lejos, 1.15]; cz = cb + 0.06 * (1 - w); }
+  else if (s.i === 1) { yaw = L + z * 10 * (k - 0.5); e = [0, 1.02, 4.3 + lejos, 1.15]; cz = cb; }
+  else if (s.i < 7) { const enc = G.pasos[s.i - 2][3]; e = ENC[enc]; yaw = enc === 'frente' ? 84 + (L < 90 ? -10 : 10) * (1 - k) : enc === 'pies' ? (L < 90 ? 12 + 26 * k : 168 - 26 * k) : enc === 'arriba' ? 78 - z * 14 * (1 - k) : enc === 'torso' ? (L < 90 ? 34 + 24 * k : 146 - 24 * k) : L + (90 - L) * 0.12 * k - z * 4; cz = enc === 'cuerpo' && (s.i === 2 || s.i === 6) ? cb : enc === 'pies' ? -0.10 : 0.15; if (s.i === 2) e = [0, 1.02, 4.3 - 0.4 * k + lejos, 1.12]; if (s.i === 6) e = [0, 1.02, 4.2 + lejos, 1.12]; }
+  else if (s.i < 9) { const cerca = u > 3.0; yaw = (G.mano === 'r' ? 180 - 24 : 24); if (cerca) yaw = G.mano === 'r' ? 180 - 34 : 34; e = cerca ? [0, 1.28, 2.75, 1.32] : [0, 1.02, 4.35, 1.15]; cz = cerca ? 0.32 : dRiv[1] * 0.5; }
+  else if (s.i < 15) { yaw = L + z * 5; e = [0, 1.02, 4.3 + lejos, 1.12]; cz = cb; }
+  else { yaw = 90 - 4 + 8 * k; e = [0, 1.34 - 0.0 * k, 2.35 + 0.25 * k, 1.12]; cz = 0.1; }
+  const r = yaw * Math.PI / 180, d = e[2]; cam.fov = 30; cam.position.set(-Math.cos(r) * d, e[3], cz + Math.sin(r) * d); cam.lookAt(0, e[1] - 0.10 * d / 4, cz); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+}
+const px = p => { const q = p.clone().project(cam); return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; };
+
+// ---------- textos y marcas ----------
+const fuente = (n, tipo = 't') => { X.font = tipo === 't' ? `italic 700 ${n}px BC` : tipo === 's' ? `600 ${n}px BC` : `700 ${n}px BC`; };
+const entra = (txt, n, tipo, max) => { fuente(n, tipo); const w = X.measureText(txt).width; if (w > max) fuente(Math.floor(n * max / w), tipo); };
+function texto(txt, x, y, color, al = 1, sombra = 10) { X.save(); X.globalAlpha *= al; X.shadowColor = 'rgba(0,0,0,.75)'; X.shadowBlur = sombra; X.shadowOffsetY = 2; X.fillStyle = color; X.fillText(txt, x, y); X.restore(); }
+function franja(k = 1) { const g = X.createLinearGradient(0, H * 0.72, 0, H); g.addColorStop(0, 'rgba(10,8,18,0)'); g.addColorStop(0.55, `rgba(10,8,18,${0.62 * k})`); g.addColorStop(1, `rgba(10,8,18,${0.9 * k})`); X.fillStyle = g; X.fillRect(0, H * 0.72, W, H * 0.28); }
+function rotulo(ico, a, b, u, d) { const k = ss(0.05, 0.3, u) * (1 - ss(d - 0.18, d, u)), k2 = ss(0.4, 0.75, u) * (1 - ss(d - 0.18, d, u)), dx = (1 - ss(0.05, 0.35, u)) * -26; X.textAlign = 'left'; X.textBaseline = 'alphabetic'; let x = 54;
+  if (ico) { X.save(); X.globalAlpha = k; X.fillStyle = ico === 'x' ? '#d9262e' : ico === 'v' ? '#2fb865' : ORO; X.beginPath(); X.arc(103, 1130, 49, 0, 7); X.fill(); X.strokeStyle = '#fff'; X.lineWidth = 9; X.lineCap = X.lineJoin = 'round'; X.beginPath();
+    if (ico === 'x') { X.moveTo(85, 1112); X.lineTo(121, 1148); X.moveTo(121, 1112); X.lineTo(85, 1148); X.stroke(); } else if (ico === 'v') { X.moveTo(81, 1132); X.lineTo(97, 1148); X.lineTo(126, 1114); X.stroke(); } else { X.fillStyle = '#17120a'; X.textAlign = 'center'; fuente(66); X.fillText(ico, 99, 1153); X.textAlign = 'left'; } X.restore(); x = 172; }
+  entra(a, 58, 't', W - x - 30); texto(a, x + dx, 1144, '#fff', k); entra(b, 42, 's', W - x - 30); texto(b, x, 1200, ORO, k2); }
+function barras(i, k, al) { const w = 116, gap = 9, x0 = 54; X.save(); X.globalAlpha = al; for (let j = 0; j < 5; j++) { const x = x0 + j * (w + gap); X.fillStyle = 'rgba(255,255,255,.26)'; X.beginPath(); X.roundRect(x, 80, w, 8, 4); X.fill(); const f = j < i ? 1 : j === i ? k : 0; if (f > 0.02) { X.fillStyle = ORO; X.beginPath(); X.roundRect(x, 80, w * f, 8, 4); X.fill(); } } X.restore(); }
+function etiqueta(hueso, txt, al) { if (al < 0.01) return; const p = px(coach.wpos(coach.bone(hueso))), izq = p[0] > W * 0.5, ex = cl(p[0] + (izq ? -120 : 120), 120, W - 120), ey = p[1] < 250 ? p[1] + 110 : p[1] - 96; fuente(30, 'b'); const w = X.measureText(txt).width + 30, bx = cl(ex - w / 2, 14, W - w - 14); X.save(); X.globalAlpha = al; X.strokeStyle = '#fff'; X.lineWidth = 3; X.beginPath(); X.moveTo(...p); X.lineTo(bx + w / 2, ey + 20); X.stroke(); X.beginPath(); X.arc(...p, 13, 0, 7); X.strokeStyle = ORO; X.lineWidth = 5; X.stroke(); X.fillStyle = '#fff'; X.beginPath(); X.arc(...p, 5, 0, 7); X.fill();
+  X.fillStyle = 'rgba(14,11,20,.92)'; X.strokeStyle = 'rgba(255,255,255,.35)'; X.lineWidth = 2; X.beginPath(); X.roundRect(bx, ey - 24, w, 46, 9); X.fill(); X.stroke(); X.fillStyle = '#fff'; X.textAlign = 'center'; X.textBaseline = 'alphabetic'; X.fillText(txt, bx + w / 2, ey + 9); X.restore(); }
+// flechas que muestran el giro, alrededor de la cadera y del pecho; la mitad de atrás queda tapada por el cuerpo
+function giro(dir, al, av) { if (al < 0.01) return; for (const [h, r, col] of [['pelvis', 0.25, ORO], ['spine_03', 0.29, '#fff']]) { const c = coach.wpos(coach.bone(h)); if (h === 'spine_03') c.y += 0.04; const N = 40, a0 = Math.atan2(cam.position.x - c.x, cam.position.z - c.z) - dir * 1.75, P = [];
+    for (let i = 0; i <= N; i++) { const a = a0 + dir * 3.5 * av * i / N; P.push(px(V(c.x + Math.sin(a) * r, c.y, c.z + Math.cos(a) * r))); } X.save(); X.globalAlpha = al; X.shadowColor = 'rgba(0,0,0,.6)'; X.shadowBlur = 8; X.strokeStyle = X.fillStyle = col; X.lineWidth = 8; X.lineCap = 'round'; X.lineJoin = 'round'; X.beginPath(); P.forEach((p, i) => i ? X.lineTo(...p) : X.moveTo(...p)); X.stroke();
+    if (av > 0.15) { const b = P[N], q = P[N - 4], g = Math.atan2(b[1] - q[1], b[0] - q[0]); X.translate(...b); X.rotate(g); X.beginPath(); X.moveTo(20, 0); X.lineTo(-10, -16); X.lineTo(-10, 16); X.closePath(); X.fill(); } X.restore(); } }
+function angulo(l, al) { if (al < 0.01) return; const [a, b, c] = ['upperarm_', 'lowerarm_', 'hand_'].map(n => px(coach.wpos(coach.bone(n + l)))); X.save(); X.globalAlpha = al; X.strokeStyle = ORO; X.lineWidth = 6; X.lineCap = X.lineJoin = 'round'; X.shadowColor = 'rgba(0,0,0,.5)'; X.shadowBlur = 6; X.beginPath(); X.moveTo(...a); X.lineTo(...b); X.lineTo(...c); X.stroke(); X.fillStyle = '#fff'; X.beginPath(); X.arc(...b, 11, 0, 7); X.fill(); X.restore(); }
+function aro(p, col, al) { if (al < 0.01) return; X.save(); X.globalAlpha = al; X.strokeStyle = col; X.lineWidth = 7; X.shadowColor = 'rgba(0,0,0,.5)'; X.shadowBlur = 6; X.beginPath(); X.arc(...p, 58, 0, 7); X.stroke(); X.restore(); }
+function numero(n, col, u, d) { const k = ss(0, 0.08, u) * (1 - ss(d - 0.2, d, u)), e = 1 + 0.5 * (1 - ss(0, 0.16, u)); X.save(); X.globalAlpha = k; X.translate(G.lado < 90 ? 118 : W - 118, 330); X.scale(e, e); X.textAlign = 'center'; fuente(170); X.textBaseline = 'middle'; texto(n, 0, 0, col, 1, 16); X.restore(); }
+
+function dibujo(s, u, t) {
+  if (s.i === 0) { const k = ss(0.15, 0.55, u) * (1 - ss(s.d - 0.2, s.d, u)); franja(ss(0, 0.4, u)); X.save(); X.globalAlpha = k; X.fillStyle = '#e0242f'; X.fillRect(54, 1046, 96 * ss(0.2, 0.7, u), 7); X.restore(); X.textAlign = 'left'; X.textBaseline = 'alphabetic'; entra(G.titulo, 118, 't', W - 100); texto(G.titulo, 52 - 40 * (1 - ss(0.15, 0.5, u)), 1152, '#fff', k, 16); entra(G.baja, 44, 's', W - 100); texto(G.baja, 54, 1208, ORO, k * ss(0.7, 1.1, u)); return; }
+  if (s.i === 1) { franja(); u < 2.75 ? rotulo('', 'Así se ve', G.ve, u, 2.75) : rotulo('', 'En cámara lenta', G.lenta, u - 2.75, s.d - 2.75); return; }
+  if (s.i < 7) { const n = s.i - 2, p = G.pasos[n], m = p[4]; const al = ss(1.2, 1.55, u) * (1 - ss(Math.min(s.d - 0.15, 3.0), Math.min(s.d, 3.25), u)), al2 = p[2] === 0 ? ss(0.7, 1, u) * (1 - ss(s.d - 0.35, s.d - 0.1, u)) : al;
+    if (m) { if (m[0] === 'etiqueta') etiqueta(m[1], m[2], al2); if (m[0] === 'giro') giro(m[1], ss(0.5, 0.7, u) * (1 - ss(2.7, 3.0, u)), ss(0.5, 1.4, u)); if (m[0] === 'angulo') angulo(m[1], al); }
+    franja(); rotulo(String(n + 1), p[0], p[1], u, s.d); barras(n, cl(u / s.d), n === 0 ? ss(0, 0.3, u) : n === 4 ? 1 - ss(s.d - 0.2, s.d, u) : 1); return; }
+  if (s.i < 9) { const mal = s.i === 7, tx = mal ? G.error : G.bien, k = ss(3.2, 3.5, u) * (1 - ss(s.d - 0.3, s.d - 0.05, u)); aro(px(coach.wpos(coach.bone('hand_' + otra()))), mal ? '#e0242f' : '#2fd070', k); franja(); rotulo(mal ? 'x' : 'v', tx[0], tx[1], u, s.d); return; }
+  if (s.i < 15) { franja(); const n = s.i - 10, ku = s.i === 9 ? u : 9, fin = s.i === 14 ? 1 - ss(s.d - 0.2, s.d, u) : 1, k = ss(0.05, 0.3, ku) * fin; X.textAlign = 'center'; X.textBaseline = 'alphabetic'; const tx = 'Ahora vos: ' + G.cinco; entra(tx, 60, 't', W - 80); texto(tx, W / 2, 1146, '#fff', k); const hechos = n + (u >= 0.62 ? 1 : 0);
+    for (let j = 0; j < 5; j++) { const x = W / 2 + (j - 2) * 78, ok = s.i > 9 && j < hechos, r = 21 * (ok && j === hechos - 1 ? 1 + 0.35 * (1 - ss(0.62, 0.9, u)) : 1); X.save(); X.globalAlpha = k; X.beginPath(); X.arc(x, 1206, r, 0, 7); if (ok) { X.fillStyle = ORO; X.fill(); } else { X.strokeStyle = '#fff'; X.lineWidth = 4; X.stroke(); } X.restore(); }
+    if (s.i === 9) { const c = u - (s.d - 2.25), q = Math.floor(c / 0.75); if (c > 0 && q < 3) numero(String(3 - q), '#fff', c - q * 0.75, 0.75); } else if (u >= 0.62 || n > 0) { const m = u >= 0.62 ? n + 1 : n, v = u >= 0.62 ? u - 0.62 : u + s.d - 0.62; if (v < 1.05) numero(String(m), ORO, v, 1.05); } return; }
+  franja(1.1); const k = ss(0.5, 0.95, u); X.textAlign = 'center'; X.textBaseline = 'alphabetic'; fuente(112); texto('MARTIALL', W / 2, 1140 + 20 * (1 - k), '#fff', k, 18); X.fillStyle = '#e0242f'; X.globalAlpha = k; X.fillRect(W / 2 - 85 * ss(0.8, 1.3, u), 1160, 170 * ss(0.8, 1.3, u), 7); X.globalAlpha = 1; fuente(40, 's'); texto('Entrená con tu coach', W / 2, 1212, ORO, ss(1.0, 1.4, u));
+}
+
+export function cuadro(t) {
+  const s = PL.sec.findLast(q => t >= q.t - 1e-6), u = t - s.t; arena.clock = 12 + t; if (s.i !== secAnt && !(s.i > 10 && s.i < 15)) { bolsa.ubicar(bagP, bagD); imp.limpiar(); tAnt = t - 0.034; } secAnt = s.i;
+  posar(s, u, t); coach.root.updateMatrixWorld(true);
+  const conBolsa = s.i < 2 || s.i === 2 || s.i === 6 || (s.i > 8 && s.i < 15); bolsa.g.visible = conBolsa;
+  for (const [h, q, k] of PL.golpes) if (h > tAnt && h <= t) { if (q === 'bolsa') { bolsa.golpe(h, k); imp.golpe(h, bagP.clone().addScaledVector(bagD, 0.02), bagD, k); } else { const cara = q !== 'rival', c = cara ? coach : riv.c, p = cara ? riv.c.wpos(riv.c.bone('hand_l')).add(V(0, 0, -0.10)) : coach.wpos(coach.bone(G.punto)).add(V(0, 0, 0.09)); imp.golpe(h, p, V(0, 0, cara ? -1 : 1), k); } }
+  tAnt = t; if (conBolsa) bolsa.update(t); camara(s, u); imp.update(t, cam); arena.update(cam, coach); R.render(S, cam);
+  X.globalAlpha = 1; X.globalCompositeOperation = 'source-over'; X.drawImage(R.domElement, 0, 0);
+  // resplandor: las luces fuertes, borrosas y a un cuarto de tamaño, se suman encima
+  C4.globalCompositeOperation = 'source-over'; C4.filter = 'brightness(0.82) contrast(2.1) blur(7px)'; C4.drawImage(R.domElement, 0, 0, W / 4, H / 4); C4.filter = 'none'; X.save(); X.globalCompositeOperation = 'screen'; X.globalAlpha = 0.38; X.imageSmoothingQuality = 'high'; X.drawImage(chico, 0, 0, W, H); X.restore();
+  const g = X.createRadialGradient(W / 2, H * 0.46, H * 0.32, W / 2, H * 0.5, H * 0.72); g.addColorStop(0, 'rgba(5,3,14,0)'); g.addColorStop(1, 'rgba(5,3,14,.32)'); X.fillStyle = g; X.fillRect(0, 0, W, H);
+  dibujo(s, u, t); const neg = Math.max(1 - ss(0, 0.25, t), ss(PL.dur - 0.45, PL.dur - 0.05, t)); if (neg > 0) { X.fillStyle = `rgba(0,0,0,${neg})`; X.fillRect(0, 0, W, H); }
+}
+export const foto = (t, q = 0.94) => { cuadro(t); return out.toDataURL('image/jpeg', q); };

@@ -383,10 +383,10 @@ function guide3d(m, d) {
   io.observe(box);
 }
 // tutoriales grabados con el coach 3D en el estadio: ring/<técnica>.mp4
-const RING = { calor: 'Calentamiento', gmt: 'La guardia', jab: 'El jab', cross: 'El directo', hook: 'El gancho', upper: 'Uppercut', combo: 'Uno, dos, tres', combo2: 'Uno, dos, patada baja', combo3: 'Teep, directo, circular', elbow: 'Codazo', knee: 'Rodillazo', teep: 'Teep', frontkick: 'Patada frontal', rkick: 'Patada circular', lowkick: 'Patada baja', highkick: 'Patada alta', sidekick: 'Patada lateral', check: 'Bloqueo de patada', contra: 'Bloqueá y contestá', esquiva: 'Esquivá y contestá', blancos: 'Dónde pega cada golpe', serie: 'Ocho golpes seguidos', serie2: 'Ocho golpes con patadas' };
+const RING = { calor: 'Calentamiento', gmt: 'La guardia', jab: 'El jab', cross: 'El directo', hook: 'El gancho', upper: 'Uppercut', hook2: 'Gancho de atrás', upper2: 'Uppercut de adelante', body: 'Directo al cuerpo', liver: 'Gancho al hígado', overhand: 'El volado', elbow2: 'Codo ascendente', combo: 'Uno, dos, tres', combo2: 'Uno, dos, patada baja', combo3: 'Teep, directo, circular', elbow: 'Codazo', knee: 'Rodillazo', teep: 'Teep', frontkick: 'Patada frontal', rkick: 'Patada circular', lowkick: 'Patada baja', highkick: 'Patada alta', sidekick: 'Patada lateral', check: 'Bloqueo de patada', contra: 'Bloqueá y contestá', esquiva: 'Esquivá y contestá', blancos: 'Dónde pega cada golpe', serie: 'Ocho golpes seguidos', serie2: 'Ocho golpes con patadas' };
 const ringVid = id => `<video controls playsinline preload="none" poster="ring/${id}.jpg" src="ring/${id}.mp4"></video>`;
 // recorrido: los videos del ring en orden, con lo que ya viste marcado; un video cuenta como visto cuando termina
-const CAMINO = [['Empezá por acá', ['calor', 'gmt', 'jab', 'cross', 'combo']], ['Sumá golpes', ['hook', 'upper', 'elbow', 'knee']], ['Patadas', ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos']], ['Combinaciones', ['combo2', 'combo3', 'serie', 'serie2']], ['Defensa y contraataque', ['check', 'contra', 'esquiva']]];
+const CAMINO = [['Empezá por acá', ['calor', 'gmt', 'jab', 'cross', 'combo']], ['Sumá golpes', ['hook', 'upper', 'elbow', 'knee']], ['Golpes para subir de nivel', ['hook2', 'upper2', 'body', 'liver', 'overhand', 'elbow2']], ['Patadas', ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos']], ['Combinaciones', ['combo2', 'combo3', 'serie', 'serie2']], ['Defensa y contraataque', ['check', 'contra', 'esquiva']]];
 const RONDAS = { asalto: 'Solo: leés el golpe y lo tirás con el coach.', sparring: 'Con rival: él ataca, vos te defendés y contestás.' };
 // si hay una lista, solo se muestran los videos que ya están (sirve mientras se graban de nuevo)
 const RINGSI = null;
@@ -515,7 +515,7 @@ function tut(id) {
     $('#spmGo').onclick = e => { if (metroT) { stopMetro(); e.target.setAttribute('aria-pressed', 'false'); } else { startM(); e.target.setAttribute('aria-pressed', 'true'); } };
   }
   let lastPh = -1, guide = null, lastCue = -1;
-  const tv = $('#tv'), cueTxt = ({ jab: 'UNO', cross: 'DOS', hook: 'TRES', upper: 'SEIS' })[id] || (m.d.includes('ca') || ['jumpsquat', 'hinge', 'sybreathsq', 'sybreathpu'].includes(id) ? '¡ABAJO!' : '¡YA!');
+  const tv = $('#tv'), cueTxt = ({ jab: 'UNO', cross: 'DOS', hook: 'TRES', upper: 'SEIS', hook2: 'CUATRO', upper2: 'CINCO' })[id] || (m.d.includes('ca') || ['jumpsquat', 'hinge', 'sybreathsq', 'sybreathpu'].includes(id) ? '¡ABAJO!' : '¡YA!');
   tv.onclick = async () => {
     if (guide) { VO.stop(); guide = null; tv.textContent = 'Escuchar al coach'; return; }
     ensureAudio(); tv.textContent = 'Cargando voz…'; await VO.init();

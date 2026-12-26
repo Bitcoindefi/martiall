@@ -22,7 +22,7 @@ export function poseData(m, t, disc, now = null) {
 }
 
 // Técnicas con movimiento propio en 3D (el mismo de los videos): para cada fase de la técnica, el instante del movimiento que le toca
-const CLIP = { jab: ['jab', 0.04, 0.25, 0.32, 0.56, 0.93], cross: ['cross', 0.06, 0.33, 0.46, 0.72, 1.15], hook: ['hook', 0, 0.34, 0.48, 0.78, 1], upper: ['upper', 0, 0.2, 0.38, 0.5, 0.76, 1], elbow: ['codo', 0, 0.33, 0.45, 0.7, 0.95], knee: ['rodilla', 0, 0.18, 0.44, 0.56, 0.78, 1.05],
+const CLIP = { jab: ['jab', 0.04, 0.25, 0.32, 0.56, 0.93], cross: ['cross', 0.06, 0.33, 0.46, 0.72, 1.15], hook: ['hook', 0, 0.34, 0.48, 0.78, 1], upper: ['upper', 0, 0.2, 0.38, 0.5, 0.76, 1], elbow: ['codo', 0, 0.33, 0.45, 0.7, 0.95], hook2: ['gancho2', 0, 0.37, 0.5, 0.8, 1], upper2: ['upper2', 0, 0.2, 0.38, 0.5, 0.78, 1], liver: ['higado', 0, 0.2, 0.4, 0.52, 0.82, 1], overhand: ['volado', 0, 0.22, 0.42, 0.54, 0.88, 1.08], body: ['cuerpo', 0, 0.38, 0.5, 0.8, 1], elbow2: ['codo2', 0, 0.17, 0.36, 0.48, 0.76, 0.95], knee: ['rodilla', 0, 0.18, 0.44, 0.56, 0.78, 1.05],
   frontkick: ['front', 0.04, 0.3, 0.46, 0.52, 0.64, 1], rkick: ['round', 0.04, 0.2, 0.42, 0.48, 0.67, 1.1], sidekick: ['side', 0.04, 0.29, 0.43, 0.49, 0.62, 1.08],
   teep: ['teep', 0, 0.2, 0.37, 0.46, 0.6, 1], check: ['bloqueo', 0, 0.22, 0.48, 0.72, 1], highkick: ['alta', 0.04, 0.2, 0.44, 0.5, 0.68, 1.1], lowkick: ['baja', 0.04, 0.2, 0.42, 0.48, 0.67, 1.1] };
 export function clipDe(m, t) { const K = CLIP[m.id], P = K && prep(m); if (!K || P.times.length !== K.length - 1) return null; const x = cl(t, 0, P.T); let i = 1; while (i < P.times.length - 1 && x > P.times[i]) i++;
