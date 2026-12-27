@@ -36,10 +36,15 @@ async function peleador(gallo, casco) {
 }
 // distancias reales: hasta dónde llega el jab de cada uno contra la cabeza del otro
 const GUANTE = 0.30;   // de la muñeca al centro de la cabeza, con el guante apoyado
+const COSTADO = [0.25, -0.03, -0.13], BRAZO = [-0.03, 0.05, 0.36];   // muñeca respecto de la cabeza del otro y respecto del hombro propio, al llegar
+const VUELCA = 0.26;   // cuánto se vuelca el alto al errar la derecha
 function medir() {
   const jab = {}, cab = {}; for (const k of ['v', 'r']) { const { c, esc } = A[k]; c.poseAt('jab', IMP.jab); const h = c.wpos(c.bone('upperarm_l')); jab[k] = (h.z + c.wpos(c.bone('upperarm_l')).distanceTo(c.wpos(c.bone('lowerarm_l'))) + c.wpos(c.bone('lowerarm_l')).distanceTo(c.wpos(c.bone('hand_l')))) * esc; c.poseAt('idle', 0.3); cab[k] = c.wpos(c.bone('head')).z * esc; }
   const lejos = jab.r + GUANTE + cab.v - 0.05, cerca = jab.v + GUANTE + cab.r - 0.05;
-  D = { lejos, mas: lejos + 0.12, cerca, medio: cerca - 0.2, adentro: cerca - 0.26, falta: Math.round((lejos - cerca) * 100), rojo: lejos - cab.v, verde: cerca - cab.r };
+  // gancho: a qué distancia del hombro queda la muñeca con el codo a 90, y dónde tiene que pararse uno para que ahí esté la cabeza del otro
+  const { c } = A.v; c.poseAt('hook', IMP.hook); const hombro = c.wpos(c.bone('upperarm_l')), medio = cerca - 0.2;
+  posar('r', { z: medio / 2, reloj: 1.6, movs: [], baja: VUELCA, golpeado: 0, hacia: [] }); const cr = cabeza('r');
+  D = { hombro: hombro.toArray(), cr: cr.toArray(), pasoX: cr.x + COSTADO[0] - BRAZO[0] - hombro.x, pasoZ: cr.z + COSTADO[2] - BRAZO[2] - hombro.z + medio / 2, lejos, mas: lejos + 0.12, cerca, medio, adentro: cerca - 0.26, falta: Math.round((lejos - cerca) * 100), rojo: lejos - cab.v, verde: cerca - cab.r };
 }
 
 // ---------- marcas en la lona ----------
@@ -66,7 +71,7 @@ function posar(k, e) {
   if (e.golpeado > 0.01) { const a = e.golpeado; for (const [n, f] of [['spine_02', 0.10], ['spine_03', 0.12], ['neck_01', 0.28], ['head', 0.26]]) { gira(c, n, V(-1, 0, 0), f * a); c.root.updateMatrixWorld(true); } if (e.lado) { gira(c, 'neck_01', V(0, 1, 0), 0.24 * a * e.lado); c.root.updateMatrixWorld(true); gira(c, 'head', V(0, 1, 0), 0.22 * a * e.lado); c.root.updateMatrixWorld(true); } }
   if (e.cae) { const [q, p] = guarda(c); c.relax(e.reloj); const h = c.wpos(c.bone('spine_03')); for (const s of ['l', 'r']) { const x = s === 'l' ? 1 : -1; c.reach(s, V(h.x + x * 0.52, h.y + 0.05, h.z + 0.14), V(x * 0.4, -0.6, -1), V(0, 0.3, 1), 1); } c.ground(); mezcla(c, q, p, ss(0, 0.45, e.cae)); c.ground(); }
   const yaw = k === 'r' ? Math.PI : 0, M = new T.Matrix4().compose(V(e.x || 0, 0, e.z), new T.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(esc, esc, esc)).invert();
-  for (const [s, punto, w, codo] of e.hacia || []) if (w > 0.001) c.reach(s, punto.clone().applyMatrix4(M), codo || V(s === 'l' ? 0.3 : -0.3, -1, 0), V(s === 'l' ? -0.5 : 0.5, 0.7, -0.3), w);
+  for (const [s, punto, w, codo, pulgar] of e.hacia || []) if (w > 0.001) c.reach(s, punto.clone().applyMatrix4(M), codo || V(s === 'l' ? 0.3 : -0.3, -1, 0), pulgar || V(s === 'l' ? -0.5 : 0.5, 0.7, -0.3), w);
   c.contact(); g.position.set(e.x || 0, 0, e.z); g.rotation.y = yaw; g.scale.setScalar(esc);
   if (e.cae) { const f = cl(e.cae / 0.78), a = 88 * f ** 2.2 - (e.cae > 0.78 ? 5 * Math.exp(-(e.cae - 0.78) * 7) * Math.abs(Math.sin((e.cae - 0.78) * 13)) : 0); g.rotation.x = -a * G2; g.position.y = 0.13 * ss(20, 88, a); g.position.z -= -0.10 * f; }
   c.root.traverse(o => { if (/^Contacto_/.test(o.name) && e.cae) o.visible = false; });
@@ -82,10 +87,11 @@ const peso = (x, m) => x < 0 || x > LARGO[m] ? 0 : ss(0, 0.07, x) * (1 - ss(LARG
 const CABV = V(0, 0, 0);   // dónde está la cabeza de cada uno en guardia: ahí apuntan los golpes que pasan de largo
 function coreografia(s, u) {
   const x = accion(s, u), [d, paso] = separa(s, x), reloj = 0.3 + s.t * 0.7 + x, z = { v: s.dist === 'entra' ? -D.lejos / 2 + (D.lejos - d) : -d / 2, r: s.dist === 'entra' ? D.lejos / 2 : d / 2 };
-  // el gancho entra con un paso: el alto está lejos
-  const gh = s.cae ? 1.25 : (s.golpes.find(q => q[3] === 'gancho') || [])[2], entra = gh ? ss(gh - 0.26, gh, x) : 0; z.v += 0.27 * entra;
+  // el gancho es corto: el alto quedó volcado hacia adelante después de su derecha y vos entrás un paso, hasta que el puño le llega con el codo doblado
+  const gh = s.cae ? 1.25 : (s.golpes.find(q => q[3] === 'gancho') || [])[2], entra = gh ? ss(gh - 0.26, gh, x) : 0; 
   const E = {}; for (const k of ['v', 'r']) { const b = 0.5 + 0.5 * Math.sin(reloj * 4.2 + (k === 'r' ? 1.6 : 0)); E[k] = { z: z[k], reloj: reloj + (k === 'r' ? 1.3 : 0), movs: s.golpes.filter(q => q[0] === k).map(([, m, t]) => [m, x - t + IMP[m], peso(x - t + IMP[m], m)]), baja: 0.012 * b, golpeado: 0, hacia: [] }; }
   E.v.paso = paso || (entra > 0.01 && entra < 0.99 ? entra : 0);
+  if (gh) { z.v += D.pasoZ * entra; E.v.z = z.v; E.v.x = D.pasoX * entra; E.r.baja += VUELCA * ss(gh - 0.5, gh - 0.12, x) * (s.cae ? 1 : 1 - ss(gh + 0.3, gh + 0.7, x)); }
   for (const t of s.esquivas || []) { const y = x - t, w = y < 0 || y > 0.9 ? 0 : 1; if (w) E.v.movs.push(['esquiva', y < 0.36 ? y : y, 1]); }
   for (const [a, b, h] of s.agacha || []) E.v.baja += h * ss(a, a + 0.26, x) * (1 - ss(b - 0.05, b + 0.3, x));
   for (const [k, m, t, da] of s.golpes) { const o = k === 'v' ? 'r' : 'v', y = x - t; if ((da === 'cabeza' || da === 'gancho') && y > -0.01) { E[o].golpeado = Math.max(E[o].golpeado, ss(-0.01, 0.07, y) * Math.exp(-Math.max(0, y - 0.1) * 3.2) * (da === 'gancho' ? 1.15 : 0.85)); if (da === 'gancho') E[o].lado = 1; } }
@@ -95,11 +101,13 @@ function coreografia(s, u) {
   posar('v', E.v); posar('r', E.r); const ya = { v: cabeza('v'), r: cabeza('r') };
   for (const [k, m, t, da] of s.golpes) { const queda = 1 - ss(0, 0.32, E[k].cae || 0); if (queda < 0.001) continue;
     const o = k === 'v' ? 'r' : 'v', sg = k === 'v' ? 1 : -1, y = x - t, w = ss(-0.15, 0, y) * (1 - ss(0.09, 0.34, y)), mano = m === 'cross' ? 'r' : 'l';
-    if (da === 'gancho') { const f = 1 - ss(-0.16, 0, y); E[k].hacia.push([mano, ya[o].clone().add(V(0.20 + 0.26 * f, -0.02 - 0.42 * f, -0.15 - 0.22 * f)), ss(-0.27, -0.12, y) * (1 - ss(0.09, 0.34, y)), V(1, 0.25, 0.1)]); continue; }
+    if (da === 'gancho') { // el brazo va armado (codo a 90, a la altura del puño) y barre en arco alrededor del hombro: de afuera hacia adentro
+      const c = A.v.c, h = c.wpos(c.bone('upperarm_l')), f = 1 - ss(-0.22, 0, y), g = 1.35 * f - 0.35 * ss(0, 0.16, y), b = V(...BRAZO).applyAxisAngle(V(0, 1, 0), g); b.y -= 0.16 * f; if (y > -0.04 && y < 0.02) b.lerp(ya[o].clone().add(V(...COSTADO)).sub(h), 0.6);
+      E[k].hacia.push([mano, h.add(b), ss(-0.32, -0.2, y) * (1 - ss(0.14, 0.34, y)), V(1, -0.05, -0.15).applyAxisAngle(V(0, 1, 0), g * 0.6), V(0, 1, 0)]); continue; }
     const p = (da === 'pasa' ? quieto[o] : ya[o]).clone(); p.z -= sg * (da === 'pasa' ? -0.12 : GUANTE - 0.02);
     if (da === 'pasa' && m === 'cross') { p.x += 0.10; p.y += 0.05; }
     // si después lo agarra el gancho, la derecha queda tirada y baja despacio: por eso la cara está abierta
-    if (da === 'pasa' && s.golpes.some(q => q[3] === 'gancho')) { p.lerp(V(0.30, 1.12, z[k] - 0.42), ss(0.12, 0.42, y)); E[k].hacia.push([mano, p, ss(-0.15, 0, y) * (1 - ss(0.75, 1.1, y)) * queda], ['l', V(-0.24, 1.2, z[k] - 0.34), ss(0.16, 0.46, y) * (1 - ss(0.85, 1.2, y)) * queda]); continue; }
+    if (da === 'pasa' && s.golpes.some(q => q[3] === 'gancho')) { p.lerp(V(0.34, 0.92, z[k] - 0.40), ss(0.12, 0.42, y)); E[k].hacia.push([mano, p, ss(-0.15, 0, y) * (1 - ss(0.75, 1.1, y)) * queda], ['l', V(-0.24, 1.2, z[k] - 0.34), ss(0.16, 0.46, y) * (1 - ss(0.85, 1.2, y)) * queda]); continue; }
     E[k].hacia.push([mano, p, w]); }
   posar('r', E.r); posar('v', E.v);
   return { x, quieto, ya, z, d };
