@@ -82,6 +82,17 @@ node herramientas/tutoriales/fotos.mjs hook2,liver                # fotos/<id>*.
 
 Hacen falta Playwright y ffmpeg (si no está en `/usr/bin/ffmpeg`, se pasa con `--ffmpeg <ruta>`). Cada video de un minuto tarda unos cinco minutos en grabarse.
 
+## Videos tácticos
+
+`herramientas/tactica/` graba un video vertical (1080 x 1920) que explica cómo ganarle a un tipo de rival: el error, tres reglas y un ejemplo real, con dos peleadores 3D, el alcance marcado en la lona y cámara desde arriba. `guion-alto.js` tiene los tiempos, los golpes y las cámaras; `escena.js`, el dibujo y los textos.
+
+```
+node herramientas/tactica/grabar.mjs salida.mp4 --cuadros /tmp/cuadros   # unos diez minutos
+node herramientas/tactica/grabar.mjs --fotos 2,16,30 --a /tmp/fotos       # cuadros sueltos para revisar
+```
+
+La voz es la misma de los tutoriales (ElevenLabs v4, `MGGTGrV62sRHdmd7Jywh`) y la música también es de ElevenLabs (Music v2.5).
+
 ## Compartir en redes
 
 - **Crear video** (`studio.js`): elegir o grabar un video, recortarlo, formato historia 9:16, cuadrado u horizontal, plantilla con los datos del entreno o la corrida (con el recorrido), título, filtro, velocidad y sonido. Exporta un MP4 (o una imagen si no hay video) y lo comparte con la hoja de compartir del teléfono (Instagram, TikTok, WhatsApp).
