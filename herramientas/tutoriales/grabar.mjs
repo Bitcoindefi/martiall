@@ -2,19 +2,19 @@
 // Necesita playwright, ffmpeg y las fuentes: npm i --no-save @fontsource/barlow-condensed (no quedan en package.json).
 // Deja ring/<id>.mp4 y ring/<id>.jpg. El dibujo está en escena.js, los textos en guiones.js, la voz en voz/<id>.mp3 y sus tiempos en tiempos.json.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
-import { RAIZ, servir } from './servidor.mjs'; import { GUIONES, armar } from './guiones.js';
+import { RAIZ, servir } from './servidor.mjs'; import { GUIONES, armar } from './guiones.js'; import { COMBOS, armarCombo } from './combos.js';
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), op = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
-const { chromium } = createRequire('/')('playwright'), FPS = 30, pedidos = new Set(process.argv[2].split(',')), ids = Object.keys(GUIONES).filter(id => pedidos.has('todos') || pedidos.has(id)), OBR = +op('obreros', 4);
+const { chromium } = createRequire('/')('playwright'), FPS = 30, pedidos = new Set(process.argv[2].split(',')), ids = Object.keys({ ...GUIONES, ...COMBOS }).filter(id => pedidos.has('todos') || pedidos.has(id)), OBR = +op('obreros', 4);
 const FUENTES = op('fuentes', path.join(RAIZ, 'node_modules/@fontsource/barlow-condensed/files')), MUSICA = op('musica', ''), TIEMPOS = JSON.parse(fs.readFileSync(path.join(AQUI, 'tiempos.json')));
 const { srv, base } = await servir({ '/_fuentes/': FUENTES }), URLB = base + '/herramientas/tutoriales/';
 async function abrir(id) { const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 720, height: 1280 } }); p.on('pageerror', e => console.log('error', e.message)); await p.goto(URLB + 'grabar.html');
   await p.evaluate(async ([id, voz]) => { window.E = await import('./escena.js'); await E.iniciar(id, voz); }, [id, TIEMPOS[id]]); return { b, p }; }
 const FFMPEG = op('ffmpeg', '/usr/bin/ffmpeg'), ff = a => execFileSync(FFMPEG, ['-y', '-v', 'error', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
 
-function sonido(id, plan, salida) { const S = f => path.join(RAIZ, 'sfx/pelea', f + '.mp3'), voz = path.join(AQUI, 'voz', id + '.mp3'), IN = [], F = [], pon = (f, t, v, extra = '') => { IN.push('-i', f); const n = IN.length / 2 - 1; F.push(`[${n}:a]aformat=sample_rates=44100:channel_layouts=stereo,${extra}volume=${v},adelay=${Math.max(0, Math.round(t * 1000))}:all=1[s${n}]`); return `[s${n}]`; }, V = [], E = [];
+function sonido(id, plan, salida) { const de = i => plan.sec.find(s => s.i === i), fin9 = de(9).t + de(9).d, cierre = de(15), S = f => path.join(RAIZ, 'sfx/pelea', f + '.mp3'), voz = path.join(AQUI, 'voz', id + '.mp3'), IN = [], F = [], pon = (f, t, v, extra = '') => { IN.push('-i', f); const n = IN.length / 2 - 1; F.push(`[${n}:a]aformat=sample_rates=44100:channel_layouts=stereo,${extra}volume=${v},adelay=${Math.max(0, Math.round(t * 1000))}:all=1[s${n}]`); return `[s${n}]`; }, V = [], E = [];
   for (const s of plan.sec) { const a = Math.max(0, s.a - 0.04), b = s.b + 0.10; V.push(pon(voz, s.voz, 1, `atrim=${a}:${b},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${(b - a - 0.06).toFixed(3)}:d=0.06,`)); }
   let n = 0; for (const [t, q, k] of plan.golpes) { E.push(pon(S('aire'), t - 0.16, 0.5)); E.push(pon(S(q === 'guante' ? 'bloqueo' : q === 'cara' ? 'recibido' : `golpe-${1 + n++ % 3}`), t - 0.01, 0.95 * k)); }
-  E.push(pon(S('campana'), 0.05, 0.5)); E.push(pon(S('campana'), plan.sec[9].t + plan.sec[9].d - 0.05, 0.6)); const c = plan.sec[9].t + plan.sec[9].d - 2.25; for (let i = 0; i < 3; i++) E.push(pon(S('tac'), c + i * 0.75, 0.7)); E.push(pon(S('ovacion'), plan.sec[15].t, 0.35));
+  E.push(pon(S('campana'), 0.05, 0.5)); E.push(pon(S('campana'), fin9 - 0.05, 0.6)); const c = fin9 - 2.25; for (let i = 0; i < 3; i++) E.push(pon(S('tac'), c + i * 0.75, 0.7)); E.push(pon(S('ovacion'), cierre.t, 0.35));
   const fondo = (f, v) => { IN.push('-stream_loop', '-1', '-i', f); return `[${IN.filter(x => x === '-i').length - 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:${plan.dur},volume=${v}`; };
   F.push(fondo(S('publico'), 0.22) + '[pub]'); if (MUSICA) F.push(fondo(MUSICA, 0.20) + '[mus]');
   F.push(`${V.join('')}amix=inputs=${V.length}:normalize=0,volume=2.1,asplit=2[voz][llave]`, `${E.join('')}amix=inputs=${E.length}:normalize=0[efe]`, `[pub]${MUSICA ? '[mus]' : ''}amix=inputs=${MUSICA ? 2 : 1}:normalize=0[fon]`, '[fon][llave]sidechaincompress=threshold=0.03:ratio=5:attack=20:release=350[baj]',
@@ -22,9 +22,9 @@ function sonido(id, plan, salida) { const S = f => path.join(RAIZ, 'sfx/pelea', 
   ff([...IN, '-filter_complex', F.join(';'), '-map', '[a]', '-c:a', 'aac', '-b:a', '112k', salida]); }
 
 const cola = [], hechos = {};
-for (const id of ids) { const plan = armar(GUIONES[id], TIEMPOS[id]), dir = fs.mkdtempSync(path.join(os.tmpdir(), `tuto-${id}-`)); hechos[id] = { plan, dir, faltan: 0 };
+for (const id of ids) { const plan = COMBOS[id] ? armarCombo(COMBOS[id], TIEMPOS[id]) : armar(GUIONES[id], TIEMPOS[id]), dir = fs.mkdtempSync(path.join(os.tmpdir(), `tuto-${id}-`)); hechos[id] = { plan, dir, faltan: 0 };
   // cada tramo es un corte de cámara, así se graban en paralelo; la cuenta de cinco va entera porque la bolsa sigue moviéndose
-  const S = plan.sec, tramos = [...S.slice(0, 9).map(s => [s.t, s.t + s.d]), [S[9].t, S[15].t], [S[15].t, plan.dur]]; for (const [a, b] of tramos) { cola.push({ id, a: Math.ceil(a * FPS - 1e-6), b: Math.ceil(b * FPS - 1e-6) }); hechos[id].faltan++; } }
+  const S = plan.sec, tramos = [...S.filter(s => s.i < 9).map(s => [s.t, s.t + s.d]), [S.find(s => s.i === 9).t, S.at(-1).t], [S.at(-1).t, plan.dur]]; for (const [a, b] of tramos) { cola.push({ id, a: Math.ceil(a * FPS - 1e-6), b: Math.ceil(b * FPS - 1e-6) }); hechos[id].faltan++; } }
 function cierra(id) { const { plan, dir } = hechos[id], au = path.join(dir, 'a.m4a'), sal = path.join(RAIZ, 'ring', id + '.mp4'); sonido(id, plan, au);
   ff(['-framerate', String(FPS), '-i', path.join(dir, '%05d.jpg'), '-i', au, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-maxrate', '1100k', '-bufsize', '2200k', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'copy', '-movflags', '+faststart', '-t', String(plan.dur), sal]);
   ff(['-i', path.join(dir, String(Math.round((plan.sec[0].t + 1.37) * FPS)).padStart(5, '0') + '.jpg'), '-q:v', '4', path.join(RAIZ, 'ring', id + '.jpg')]); fs.rmSync(dir, { recursive: true }); console.log(id, plan.dur.toFixed(1) + ' s', (fs.statSync(sal).size / 1048576).toFixed(1) + ' MB'); }
