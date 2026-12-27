@@ -545,7 +545,8 @@ SESSIONS.push(
 COMBOS.ka = [['gyaku'], ['maegeri'], ['maegeri', 'gyaku'], ['gyaku', 'gyaku']];
 COMBOS.mm = [['jab', 'cross'], ['jab', 'cross', 'doubleleg'], ['sprawl', 'cross'], ['jab', 'cross', 'lowkick'], ['doubleleg'], ['sprawl'], ['cross', 'knee'], ['jab', 'rkick'], ['hook', 'elbow'], ['sprawl', 'jab', 'cross']];
 COMBOS.kf = [['linwan'], ['gongbu'], ['dengtui', 'gongbu'], ['linwan', 'gongbu'], ['mabu', 'gongbu'], ['dengtui', 'linwan']];
-COMBOS.bx = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'hook'], ['jab', 'roll', 'cross'], ['cross', 'hook', 'cross'], ['jab', 'jab', 'cross'], ['hook', 'roll', 'hook'], ['jab', 'cross', 'jab', 'cross', 'hook'], ['jab', 'body'], ['cross', 'liver'], ['hook', 'hook2'], ['jab', 'upper2'], ['jab', 'overhand']];
+COMBOS.bx = [['jab'], ['jab', 'cross'], ['jab', 'cross', 'hook'], ['jab', 'roll', 'cross'], ['cross', 'hook', 'cross'], ['jab', 'jab', 'cross'], ['hook', 'roll', 'hook'], ['jab', 'cross', 'jab', 'cross', 'hook'], ['jab', 'body'], ['cross', 'liver'], ['hook', 'hook2'], ['jab', 'upper2'], ['jab', 'overhand'], ['jab', 'body', 'hook'], ['cross', 'liver', 'hook'], ['jab', 'upper2', 'cross'], ['upper', 'hook', 'hook2'], ['jab', 'overhand', 'liver']];
+COMBOS.mt.push(['jab', 'elbow2', 'knee']);
 COMBOS.wr = [['doubleleg'], ['singleleg'], ['sprawl'], ['sprawl', 'doubleleg'], ['sprawl', 'singleleg']];
 COMBOS.gr = [['pummel'], ['pummel', 'pummel'], ['pummel', 'bodylock']];
 COMBOS.sb = [['podsechka'], ['backtrip'], ['podsechka', 'backtrip']];

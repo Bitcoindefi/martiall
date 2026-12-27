@@ -8,7 +8,7 @@ Publicada en https://martiall.vercel.app
 
 **Martiall** is a web app (PWA) that teaches martial arts and fitness with an animated coach. The phone camera tracks your body and scores every technique. It is for people who train at home, and the interface is in Spanish.
 
-**Verifiable belts on Stellar.** Each stage of the learning path ends in a belt. You earn it by passing a one-minute camera exam, and the app then anchors a certificate of that result on Stellar testnet. Anyone with the certificate link can check it against the chain. The certificate holds the belt, the score and the date, and no personal data.
+**Verifiable belts on Stellar.** The learning path has seven stages, and each one ends in a belt, from white to black. You earn it by passing a one-minute camera exam, and the app then anchors a certificate of that result on Stellar testnet. Anyone with the certificate link can check it against the chain. The certificate holds the belt, the score and the date, and no personal data.
 
 **Live:** https://martiall.vercel.app
 
@@ -34,7 +34,21 @@ Without the second step the app still runs: belts are earned, but they are not a
 
 - One transaction per belt, signed by Martiall's issuer account, with the SHA-256 of the certificate as its hash memo. The operation is a `bumpSequence` that changes nothing, so no funds move.
 - The certificate page (`#certificado/...`) recomputes the hash in the browser and compares it with the memo and the source account that Horizon returns.
-- Issuer account and sample transaction hashes: to be added once the issuer key is set on the live site.
+
+| On-chain proof | Value |
+| --- | --- |
+| Issuer account | Pending: added once the issuer key is set on the live site |
+| White belt certificate | Pending: transaction hash and certificate link of the first real exam |
+| Yellow belt certificate | Pending: transaction hash and certificate link of the second real exam |
+
+### Built during Stellar Hacks: Full Orbit (since December 14, 2026)
+
+- **Belts on Stellar:** the exams, the certificates, the signing function and the public page that checks them.
+- **3D coach:** the animated coach, the video classes and the ring tutorials that make up the learning path.
+- **Camera scoring:** strikes are read in 3D, the reader calibrates to each person, and standing still in guard no longer scores.
+- **Fight mode:** techniques thrown to a rhythm against a rival with a health bar.
+
+The base app (disciplines, first version of the camera game, workout builder, sharing editor) existed before that date.
 
 ### Unfinished, and limits
 
@@ -75,7 +89,7 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, notas de ca
 
 ## Cinturones certificados en Stellar
 
-Cada tramo de "Tu camino" termina en un cinturón: blanco, amarillo, naranja, verde, azul y negro. La idea es poder certificar lo que alguien aprendió con el cuerpo: la cámara mide la técnica y en Stellar queda una prueba que cualquiera puede comprobar.
+Cada tramo de "Tu camino" termina en un cinturón: blanco, amarillo, naranja, verde, azul, marrón y negro. La idea es poder certificar lo que alguien aprendió con el cuerpo: la cámara mide la técnica y en Stellar queda una prueba que cualquiera puede comprobar.
 
 - **Cómo se gana:** con el botón **Rendir** del tramo se hace un examen de un minuto con la cámara, con las técnicas de ese tramo. Se aprueba con 62 % de precisión media (3 estrellas) y con la mayoría de los golpes medidos. Van en orden, y se puede rendir sin haber visto todos los videos.
 - **El certificado:** qué cinturón, con qué precisión, qué día y un número al azar. No lleva nombre ni mail. Se guarda en el teléfono junto con el progreso.
@@ -88,6 +102,7 @@ Cada tramo de "Tu camino" termina en un cinturón: blanco, amarillo, naranja, ve
 | `STELLAR_ISSUER_SECRET` | Clave de la cuenta emisora en testnet (`S...`). La crea `npm run stellar:testnet` y la deja en `.env`, que no se sube. En Vercel va como variable sensible. Sin ella los cinturones no se anotan. |
 | `HORIZON_URL` | Opcional, para usar otro Horizon de testnet. |
 
+- Los cinturones van por orden de tramo: si se suma o se mueve un tramo de `CAMINO` en `app.js`, hay que tocar `CINTURONES` y `COMBOS` en `cinturones.js`. Las pruebas leen `CAMINO` y avisan si no coinciden.
 - `cinturones.js` tiene las reglas, el certificado y la comprobación, sin tocar el DOM. `cinturon.js` es lo que se ve. `servidor/certificar.js` arma y firma la transacción, y `api/cinturon.js` es la función de Vercel.
 - Lo que falta y los límites están en el resumen en inglés de arriba: es testnet, la nota la pone el teléfono y todavía no se manda el cinturón a una wallet.
 - Pruebas: `tests/cinturones.test.mjs` (reglas y servidor, con un Horizon de mentira) y `tests/cinturon-pantalla.test.mjs`.
@@ -133,6 +148,8 @@ Las voces nuevas (`voz/`) sí están en el repositorio: el build las copia tal c
 ## Tutoriales del ring
 
 Los videos de "Tu camino" (`ring/<id>.mp4`) los graba `herramientas/tutoriales/grabar.mjs` con el mismo coach 3D de la app. Para sumar un golpe: el movimiento va en `MOVES3D` (`coach3d.js`), el guion con textos y cámaras en `guiones.js`, la voz en `voz/<id>.mp3` con los tiempos de cada frase en `tiempos.json`, y la técnica en `moves2.js`.
+
+Las combinaciones de tres golpes (`combo4` a `combo9`) se arman en `combos.js` con golpes que ya existen: qué golpes, dónde pega cada uno, el error y las trece frases de la voz.
 
 ```
 node herramientas/tutoriales/grabar.mjs hook2,liver --obreros 8   # ring/<id>.mp4 y .jpg

@@ -377,6 +377,7 @@ function disc(d) {
   ${d === 'ru' ? `<section class="sec"><div class="socacts"><button class="socact" id="goRun"><b>Salir a correr con GPS</b><span>Distancia, tiempo, ritmo y recorrido. Al terminar, lo editás y lo compartís.</span></button></div>${runsHTML()}</section>` : ''}
   <section class="sec"><h2>Rutinas guiadas</h2><div class="cards">${ses.map(s => { const inf = sesInfo(s), b = DB.best[s.id]; return `<div class="rcard"><div class="h"><div><b>${s.n}</b><div class="meta"><span>${lvDots(s.lv)}</span><span>${inf.reps} repeticiones</span><span>unos ${inf.min} min</span></div></div><span class="st">${starStr(b ? b.stars : 0)}</span></div><div class="strip">${inf.ids.map(id => `<div class="picto">${pic(id)}</div>`).join('')}</div><div class="row2"><button class="btn" data-s="${s.id}">Jugar</button><button class="addb" data-add="s|${s.id}">+ Añadir</button></div></div>`; }).join('')}</div></section>
   ${COMBOS[d] ? `<section class="sec"><h2>Sombra libre</h2><div class="shadow"><p style="margin:0">El coach encadena combinaciones al azar y la cámara puntúa cada golpe y tu guardia. Como un round de sombra con alguien que te corrige.</p><div class="row"><span>Duración</span>${[1, 2, 3].map(n => `<button class="chip" data-dur="${n}" aria-pressed="${n === 2}">${n} min</button>`).join('')}</div><div class="row"><span>Combinaciones</span><button class="chip" data-cl="1" aria-pressed="true">Cortas</button><button class="chip" data-cl="3" aria-pressed="false">Todas</button></div><div class="row2"><button class="btn" id="goShadow">Empezar sombra</button><button class="addb" data-add="sh|${d}">+ Añadir a mi entrenamiento</button></div></div></section>` : ''}
+  ${disCombos(d)}
   <section class="sec"><h2>Técnicas</h2><div class="tgrid">${mv.map(tcard).join('')}</div></section>`;
   view.querySelectorAll('[data-s]').forEach(b => b.onclick = () => playSession(SESSIONS.find(s => s.id === b.dataset.s)));
   const gr = view.querySelector('#goRun'); if (gr) { gr.onclick = () => openRun(runHooks); wireRuns(view); }
@@ -389,8 +390,20 @@ function disc(d) {
     play({ id: 'shadow-' + d, title: 'Sombra libre', sub: DISC[d].n + ', ' + dur + ' min', disc: d, items, shadow: 1 });
   };
 }
+function disCombos(d) {
+  const lista = combosVid(g => g.every(id => M[id].d.includes(d)));
+  return lista && `<section class="sec"><h2>Combinaciones en video</h2>${lista}</section>`;
+}
 const TT = tutTechs();
-const tcard = m => `<a class="tcard" href="#t/${m.id}"><div class="picto">${pic(m.id)}${m.num ? `<span class="tag">${m.num}</span>` : ''}${TT.has(m.id) ? '<span class="ttut">Tutorial</span>' : ''}</div><b>${m.n}</b><span>${lvDots(m.lv)} ${DB.mast[m.id] ? Math.round(DB.mast[m.id].best * 100) + ' % mejor' : m.nocam ? 'Guía' : 'Sin jugar'}</span></a>`;
+function tcardEstado(m) {
+  const mejor = DB.mast[m.id];
+  if (mejor) return Math.round(mejor.best * 100) + ' % mejor';
+  return m.nocam ? 'Guía' : 'Sin jugar';
+}
+function tcard(m) {
+  const num = m.num ? `<span class="tag">${m.num}</span>` : '', video = RING[m.id] || TT.has(m.id) ? '<span class="ttut">Video</span>' : '';
+  return `<a class="tcard" href="#t/${m.id}"><div class="picto">${pic(m.id)}${num}${video}</div><b>${m.n}</b><span>${lvDots(m.lv)} ${tcardEstado(m)}</span></a>`;
+}
 
 function techs(f) {
   view.innerHTML = `<section class="sec" style="margin-top:20px"><h1>Técnicas</h1><div class="filters"><a class="chip" href="#tecnicas" role="button" aria-pressed="${!f}" style="text-decoration:none;display:inline-flex;align-items:center;border:1.5px solid var(--line)">Todas</a>${Object.entries(DISC).map(([k, d]) => `<a class="chip" href="#tecnicas/${k}" aria-pressed="${f === k}" style="text-decoration:none;display:inline-flex;align-items:center;border:1.5px solid var(--line)">${d.n}</a>`).join('')}</div><div class="tgrid">${MOVES.filter(m => !f || m.d.includes(f)).map(tcard).join('')}</div></section>`;
@@ -414,10 +427,22 @@ function guide3d(m, d) {
   io.observe(box);
 }
 // tutoriales grabados con el coach 3D en el estadio: ring/<técnica>.mp4
-const RING = { calor: 'Calentamiento', gmt: 'La guardia', jab: 'El jab', cross: 'El directo', hook: 'El gancho', upper: 'Uppercut', hook2: 'Gancho de atrás', upper2: 'Uppercut de adelante', body: 'Directo al cuerpo', liver: 'Gancho al hígado', overhand: 'El volado', elbow2: 'Codo ascendente', combo: 'Uno, dos, tres', combo2: 'Uno, dos, patada baja', combo3: 'Teep, directo, circular', elbow: 'Codazo', knee: 'Rodillazo', teep: 'Teep', frontkick: 'Patada frontal', rkick: 'Patada circular', lowkick: 'Patada baja', highkick: 'Patada alta', sidekick: 'Patada lateral', check: 'Bloqueo de patada', contra: 'Bloqueá y contestá', esquiva: 'Esquivá y contestá', blancos: 'Dónde pega cada golpe', serie: 'Ocho golpes seguidos', serie2: 'Ocho golpes con patadas' };
+const RING = { calor: 'Calentamiento', gmt: 'La guardia', jab: 'El jab', cross: 'El directo', hook: 'El gancho', upper: 'Uppercut', hook2: 'Gancho de atrás', upper2: 'Uppercut de adelante', body: 'Directo al cuerpo', liver: 'Gancho al hígado', overhand: 'El volado', elbow2: 'Codo ascendente', combo: 'Uno, dos, tres', combo2: 'Uno, dos, patada baja', combo3: 'Teep, directo, circular', combo4: 'Jab, cuerpo, gancho', combo5: 'Directo, hígado, gancho', combo6: 'Uno, cinco, dos', combo7: 'Seis, tres, cuatro', combo8: 'Jab, volado, hígado', combo9: 'Jab, codo, rodillazo', elbow: 'Codazo', knee: 'Rodillazo', teep: 'Teep', frontkick: 'Patada frontal', rkick: 'Patada circular', lowkick: 'Patada baja', highkick: 'Patada alta', sidekick: 'Patada lateral', check: 'Bloqueo de patada', contra: 'Bloqueá y contestá', esquiva: 'Esquivá y contestá', blancos: 'Dónde pega cada golpe', serie: 'Ocho golpes seguidos', serie2: 'Ocho golpes con patadas' };
+// qué golpes encadena cada video de combinaciones, para llegar a ellos desde la técnica y desde la disciplina
+const ENCADENA = { combo: ['jab', 'cross', 'hook'], combo2: ['jab', 'cross', 'lowkick'], combo3: ['teep', 'cross', 'rkick'], combo4: ['jab', 'body', 'hook'], combo5: ['cross', 'liver', 'hook'], combo6: ['jab', 'upper2', 'cross'], combo7: ['upper', 'hook', 'hook2'], combo8: ['jab', 'overhand', 'liver'], combo9: ['jab', 'elbow2', 'knee'] };
+function combosVid(va) {
+  const figuras = Object.keys(ENCADENA).filter(id => RING[id] && va(ENCADENA[id])).map(id => caminoFig(id, '<span>' + RING[id] + '</span>'));
+  return figuras.length ? `<div class="tutV">${figuras.join('')}</div>` : '';
+}
+// en la ficha de un golpe: su video del ring y las combinaciones que lo usan
+function golpeVid(id) {
+  const lista = combosVid(g => g.includes(id)), combos = lista && '<h3>Usalo en combinación</h3>' + lista;
+  if (!RING[id]) return combos;
+  return `<div class="tutV one"><figure><b class="tutH">Miralo en el ring</b>${ringVid(id)}</figure></div>${combos}`;
+}
 const ringVid = id => `<video controls playsinline preload="none" poster="ring/${id}.jpg" src="ring/${id}.mp4"></video>`;
 // recorrido: los videos del ring en orden, con lo que ya viste marcado; un video cuenta como visto cuando termina
-const CAMINO = [['Empezá por acá', ['calor', 'gmt', 'jab', 'cross', 'combo']], ['Sumá golpes', ['hook', 'upper', 'elbow', 'knee']], ['Golpes para subir de nivel', ['hook2', 'upper2', 'body', 'liver', 'overhand', 'elbow2']], ['Patadas', ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos']], ['Combinaciones', ['combo2', 'combo3', 'serie', 'serie2']], ['Defensa y contraataque', ['check', 'contra', 'esquiva']]];
+const CAMINO = [['Empezá por acá', ['calor', 'gmt', 'jab', 'cross', 'combo']], ['Sumá golpes', ['hook', 'upper', 'elbow', 'knee']], ['Golpes para subir de nivel', ['hook2', 'upper2', 'body', 'liver', 'overhand', 'elbow2']], ['Patadas', ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos']], ['Combinaciones', ['combo2', 'combo3', 'serie', 'serie2']], ['Combinaciones para subir de nivel', ['combo4', 'combo5', 'combo6', 'combo7', 'combo8', 'combo9']], ['Defensa y contraataque', ['check', 'contra', 'esquiva']]];
 const RONDAS = { asalto: 'Solo: leés el golpe y lo tirás con el coach.', sparring: 'Con rival: él ataca, vos te defendés y contestás.' };
 // si hay una lista, solo se muestran los videos que ya están (sirve mientras se graban de nuevo)
 const RINGSI = null;
@@ -437,7 +462,7 @@ function caminoHTML() {
   return `<div class="ringBox"><h2>Tu camino, video a video</h2><p class="camP" data-camp>${caminoTxt()}</p>${tramos}${rondas ? `<details class="camD"${sig ? '' : ' open'}><summary class="camN"><b>${CAMINO.length + 1}. Asaltos de un minuto</b><span>${Object.keys(RONDAS).length}</span></summary><div class="tutV one">${rondas}</div></details>` : ''}</div>`;
 }
 // la clase se puede guardar en el teléfono: los videos van a un depósito aparte y se reproducen desde ahí, sin red
-const RINGV = 'v9', RINGMB = {asalto: 7.9, blancos: 7.6, calor: 12.0, check: 7.0, combo: 6.5, combo2: 7.5, combo3: 7.4, contra: 7.2, cross: 7.2, elbow: 7.0, esquiva: 7.2, frontkick: 7.4, gmt: 6.4, highkick: 7.7, hook: 7.3, jab: 6.6, knee: 7.7, lowkick: 7.9, rkick: 7.9, sidekick: 7.5, sparring: 9.6, teep: 6.8, upper: 7.0, serie: 1.8, serie2: 2.0, hook2: 11.3, upper2: 9.0, body: 9.2, liver: 9.2, overhand: 9.2, elbow2: 9.3};
+const RINGV = 'v9', RINGMB = {asalto: 7.9, blancos: 7.6, calor: 12.0, check: 7.0, combo: 6.5, combo2: 7.5, combo3: 7.4, contra: 7.2, cross: 7.2, elbow: 7.0, esquiva: 7.2, frontkick: 7.4, gmt: 6.4, highkick: 7.7, hook: 7.3, jab: 6.6, knee: 7.7, lowkick: 7.9, rkick: 7.9, sidekick: 7.5, sparring: 9.6, teep: 6.8, upper: 7.0, serie: 1.8, serie2: 2.0, hook2: 11.3, upper2: 9.0, body: 9.2, liver: 9.2, overhand: 9.2, elbow2: 9.3, combo4: 9.2, combo5: 9.2, combo6: 9.4, combo7: 9.4, combo8: 9.2, combo9: 9.3};
 const CAJON = 'martiall-videos', LOCAL = {};
 const ringSrc = id => LOCAL[id] || `ring/${id}.mp4`, ringKey = id => `ring/${id}.mp4?${RINGV}`;
 const claseMB = ids => Math.round(ids.reduce((a, i) => a + (RINGMB[i] || 7), 0));
@@ -527,11 +552,13 @@ document.addEventListener('click', e => {
 });
 function tut(id) {
   const m = M[id], P = prep(m), d = m.d[0], phases = m.f.map((f, i) => [f.n, i]).filter(x => x[0]);
+  const veces = m.hold ? 3 : 8, agrega = m.nocam ? 'c|' + id : 't|' + id + '|' + veces;
   const crit = [...new Set((m.hits || []).flatMap(h => h.c.map(c => c.m)))];
   view.innerHTML = `<div class="tut"><div class="left"><div class="stage" id="ts">${splitHTML()}<div class="callout" id="tc">${phases[0][0]}<small>${m.num && !m.hold && (d === 'mt' || d === 'kb') ? 'Golpe ' + m.num : DISC[d].n}</small></div><div class="cueflash" id="tcf"></div></div>
     <div class="ctl"><button class="btn voicebtn" id="tv">Escuchar al coach</button><button class="chip" id="tp" aria-pressed="false">Pausa</button>${[0.25, 0.5, 1].map(s => `<button class="chip" data-sp="${s}" aria-pressed="${s === 0.5}">${s === 1 ? 'Normal' : s === 0.5 ? 'Lento' : 'Muy lento'}</button>`).join('')}</div>
     <div class="phases">${phases.map(([n, i]) => `<button data-ph="${i}">${n}</button>`).join('')}</div></div>
-  <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${m.nocam ? 'c|' + id : 't|' + id + '|' + (m.hold ? 3 : 8)}" data-d="${d}">+ Añadir a mi entrenamiento</button>${RING[id] ? `<div class="tutV one"><figure><b class="tutH">Miralo en el ring</b>${ringVid(id)}</figure></div>` : ''}
+  <div class="box"><a href="#d/${d}" style="font-weight:600;text-decoration:none;color:var(--mute)">← ${DISC[d].n}</a><h1>${m.n}</h1><p class="sum">${m.sum}</p><button class="addb" style="margin-top:12px" data-add="${agrega}" data-d="${d}">+ Añadir a mi entrenamiento</button>
+    ${golpeVid(id)}
     ${claseLink(m.id)}<p class="vhint">Tocá <b>Escuchar al coach</b>: te explica la técnica y luego marca el ritmo; el coach golpea en cada orden para que lo sigas.</p><h3>Cómo se hace</h3><ol class="how">${m.how.map(x => `<li><span>${x}</span></li>`).join('')}</ol>
     <h3>Errores comunes</h3><ul class="errs">${m.err.map(x => `<li>${x}</li>`).join('')}</ul>${m.src ? `<p class="vhint">Fuentes consultadas: ${m.src}.</p>` : ''}
     <h3>Guía paso a paso</h3><p id="guideTx" style="font-size:14px;color:var(--mute);margin:-4px 0 10px">${DB.set.ch === 'kai' ? 'Cada cuadro es una fase de la técnica.' : `Cada cuadro es una fase. En transparencia, la posición anterior; la flecha roja marca el recorrido principal${m.uke ? ' y la azul, el del compañero' : ''}.`}</p>

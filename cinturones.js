@@ -15,6 +15,7 @@ export const CINTURONES = [
   { id: 'naranja', n: 'Cinturón naranja', color: '#f08a24', tinta: '#17151c', activo: 'MTNARANJA' },
   { id: 'verde', n: 'Cinturón verde', color: '#2e9e5b', tinta: '#fff', activo: 'MTVERDE' },
   { id: 'azul', n: 'Cinturón azul', color: '#2453c9', tinta: '#fff', activo: 'MTAZUL' },
+  { id: 'marron', n: 'Cinturón marrón', color: '#7a4a24', tinta: '#fff', activo: 'MTMARRON' },
   { id: 'negro', n: 'Cinturón negro', color: '#17151c', tinta: '#fff', activo: 'MTNEGRO' }
 ];
 export const C = Object.fromEntries(CINTURONES.map((c, k) => [c.id, { ...c, k }]));
@@ -24,7 +25,8 @@ export const deTramo = k => CINTURONES[k] || null;
 // los de combinaciones y defensa rinden combos armados con golpes que la cámara mide.
 const COMBOS = {
   4: [['jab', 'cross', 'lowkick'], ['teep', 'cross', 'rkick'], ['jab', 'hook', 'lowkick']],
-  5: [['check', 'rkick'], ['check', 'cross'], ['check']]
+  5: [['jab', 'body', 'hook'], ['cross', 'liver', 'hook'], ['jab', 'elbow2', 'knee']],
+  6: [['check', 'rkick'], ['check', 'cross'], ['check']]
 };
 const mide = (M, id) => !!M[id]?.hits?.length;
 // ids: los videos del tramo; M: la biblioteca de técnicas. Devuelve los ejercicios del examen, en el formato de las sesiones

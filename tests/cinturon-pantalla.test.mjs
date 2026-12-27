@@ -94,7 +94,7 @@ test('la página del certificado escribe los datos del link como texto y los com
   // sin transacción: muestra el certificado y no consulta nada
   let v = vista(); pedidos = [];
   await CINT.pagina(v, aLink(cert, ''));
-  assert.equal(v.el['[data-pr]'].textContent, '81 %'); assert.equal(v.el['[data-tr]'].textContent, '1 de 6'); assert.equal(v.el['[data-id]'].textContent, cert.id);
+  assert.equal(v.el['[data-pr]'].textContent, '81 %'); assert.equal(v.el['[data-tr]'].textContent, '1 de 7'); assert.equal(v.el['[data-id]'].textContent, cert.id);
   assert.match(v.el['[data-fe]'].textContent, /2026/); assert.match(v.innerHTML, /Cinturón blanco/); assert.match(v.innerHTML, /todavía no se anotó en Stellar/);
   assert.doesNotMatch(v.innerHTML, /e2ded1d2b343ad48/); assert.equal(pedidos.length, 0);
 

@@ -1,11 +1,12 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { Keypair, Account, Networks } from '@stellar/stellar-sdk';
 import { CINTURONES, C, UMBRAL, deTramo, examen, estado, siguiente, nota, certificado, certValido, texto, huella, aLink, deLink, comprobar, idNuevo, txValida, soloHex } from '../cinturones.js';
 import { crearCertificador, atender, Rechazo } from '../servidor/certificar.js';
 import { M } from '../moves.js'; import '../moves2.js';
 
-// los tramos de "Tu camino", como están en app.js
-const CAMINO = [['calor', 'gmt', 'jab', 'cross', 'combo'], ['hook', 'upper', 'elbow', 'knee'], ['hook2', 'upper2', 'body', 'liver', 'overhand', 'elbow2'], ['teep', 'frontkick', 'lowkick', 'rkick', 'sidekick', 'highkick', 'blancos'], ['combo2', 'combo3', 'serie', 'serie2'], ['check', 'contra', 'esquiva']];
+// los tramos de "Tu camino" se leen de app.js: si alguien suma, saca o mueve un tramo, estas pruebas lo dicen
+const APP = readFileSync(new URL('../app.js', import.meta.url), 'utf8').split('\n').find(l => l.startsWith('const CAMINO = '));
+const TRAMOS = JSON.parse(APP.slice('const CAMINO = '.length, -1).replaceAll("'", '"')), CAMINO = TRAMOS.map(t => t[1]);
 const HOY = Date.parse('2026-12-27T15:00:00Z'), cert0 = () => certificado(0, 0.74, { ms: HOY, id: '00112233aabbccdd' });
 const hex = b => Buffer.from(b).toString('hex');
 // un Horizon de mentira: entrega la cuenta y se queda con lo que le mandan
@@ -28,7 +29,7 @@ test('hay un cinturón por tramo, con códigos de token que Stellar acepta', () 
   assert.equal(CINTURONES.length, CAMINO.length);
   for (const c of CINTURONES) { assert.match(c.activo, /^[A-Z0-9]{1,12}$/); assert.equal(C[c.id].n, c.n); }
   assert.equal(new Set(CINTURONES.map(c => c.activo)).size, CINTURONES.length);
-  assert.equal(deTramo(6), null);
+  assert.equal(deTramo(CINTURONES.length), null);
 });
 
 test('cada examen pide solo técnicas que la cámara sabe medir, y dura alrededor de un minuto', () => {
@@ -40,6 +41,12 @@ test('cada examen pide solo técnicas que la cámara sabe medir, y dura alrededo
   });
   assert.deepEqual(examen(0, CAMINO[0], M).map(x => x.m), ['gmt', 'jab', 'cross']);   // el calentamiento y el combo no se rinden sueltos
   assert.deepEqual(examen(0, ['calor'], M), []);
+  // el examen de cada tramo va con lo que enseña: los de combinaciones encadenan golpes y el de defensa pide el bloqueo
+  TRAMOS.forEach(([n, ids], k) => {
+    const it = examen(k, ids, M);
+    if (n.startsWith('Combinaciones')) assert.ok(it.every(x => x.c?.length === 3), n);
+    if (n.startsWith('Defensa')) assert.ok(it.every(x => (x.c || [x.m]).includes('check')), n);
+  });
 });
 
 test('los cinturones se ganan en orden', () => {
