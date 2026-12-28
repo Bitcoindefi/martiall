@@ -98,7 +98,8 @@ function lerpPose(a, b, u) {
     lN: lerpArr([...a.lN, a.lN[2] ?? 0].slice(0, 3), [...b.lN, b.lN[2] ?? 0].slice(0, 3), u, [0, 0, 0]),
     lF: lerpArr([...a.lF, a.lF[2] ?? 0].slice(0, 3), [...b.lF, b.lF[2] ?? 0].slice(0, 3), u, [0, 0, 0]), ab: lerpAb(a.ab, b.ab, u) };
 }
-const EASE = { o: u => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2, io: u => 0.5 - Math.cos(Math.PI * u) / 2 };
+const EASE = { o: u => { const a = Math.min(1, u / 0.4); return (1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2) * a * a * (3 - 2 * a); },   // arranca de a poco, llega de golpe y frena
+  io: u => 0.5 - Math.cos(Math.PI * u) / 2 };
 
 // Prepara una técnica: raíces por fotograma clave (pies o manos fijos), tiempos y encuadre.
 export function prep(m) {
@@ -129,7 +130,7 @@ export function prep(m) {
 }
 // Punto más bajo del cuerpo (pies, manos, rodillas, cadera o cabeza apoyados): sirve para pegar el coach al suelo.
 export function lowest(J) { return Math.max(J.lN.a[1], J.lF.a[1], J.lN.to[1], J.lF.to[1], J.aN.w[1], J.aF.w[1], J.lN.k[1], J.lF.k[1], J.hip[1] + 5, J.hc[1] + 8); }
-function segAt(m, t) {
+export function segAt(m, t) {
   const P = prep(m), { times } = P, n = m.f.length; t = Math.max(0, Math.min(t, P.T));
   let k = 1; while (k < n - 1 && times[k] < t) k++;
   const d = m.f[k].d || 1e-6, u0 = Math.max(0, Math.min(1, (t - times[k - 1]) / d));
@@ -151,12 +152,18 @@ export function poseAt(m, t) {
   if (!m.free) root[1] += GROUND - 3 - lowest(joints(p, root));
   return { p, root };
 }
-// Compañero (uke) para demostrar proyecciones: misma línea de tiempo que el coach, mirando hacia él.
+// Compañero (uke) para demostrar proyecciones: misma línea de tiempo que el coach, mirando hacia él. Una fase puede traer poses intermedias (via) en una parte s de su tiempo.
+export function ukeClaves(m) {
+  if (m._u) return m._u; const { times } = prep(m), L = [];
+  m.uke.forEach((q, i) => { if (i) for (const v of q.via || []) L.push({ ...v, x: q.x + (v.dx || 0), t: times[i - 1] + (times[i] - times[i - 1]) * v.s }); L.push({ ...q, via: 0, t: times[i], e: q.via ? 0 : m.f[i] && m.f[i].e }); });
+  return (m._u = L);
+}
+export function ukeSeg(m, t) { const L = ukeClaves(m); if (L.length < 2) return { k: 1, u: 0, a: L[0], b: L[0] }; t = Math.max(0, Math.min(t, L[L.length - 1].t)); let k = 1; while (k < L.length - 1 && L[k].t < t) k++; const a = L[k - 1], b = L[k]; return { k, a, b, u: (EASE[b.e] || EASE.io)(Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t || 1e-6)))) }; }
 export function ukeAt(m, t) {
   if (!m.uke) return null;
-  const P = prep(m), { k, u } = segAt(m, t), a = m.uke[k - 1] || m.uke[0], b = m.uke[k] || a, p = lerpPose(a.p, b.p, u);
+  const P = prep(m), { u, a, b } = ukeSeg(m, t), p = lerpPose(a.p, b.p, u);
   const J = joints(p, [0, 0]);
-  return { p, x: lerp(a.x, b.x, u) + P.off[0], y: GROUND - 3 - lowest(J) - lerp(a.up || 0, b.up || 0, u) };
+  return { p, x: lerp(a.x, b.x, u) + P.off[0], y: GROUND - 3 - lowest(J) - lerp(a.up || 0, b.up || 0, u), lado: lerp(a.lado || 0, b.lado || 0, u) };
 }
 export function phaseAt(m, t) { const P = prep(m); let i = 0; m.f.forEach((f, k) => { if (P.times[k] <= t + 1e-6 && f.n) i = k; }); return i; }
 

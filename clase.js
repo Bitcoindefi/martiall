@@ -182,7 +182,7 @@ function golpes(S) {
     'Ahora la combinación: jab, directo, gancho.', 'Siempre volvés a la guardia.', 'Practicalos conmigo en Martiall.'];
   return {
     id: 'golpes', tech: 'jab', disc: 'bx', scene: 'ring', voice: 'clase-golpes', dur: fin + 3.6,
-    title: 'Jab, directo y gancho', sub: 'Los tres golpes básicos en la bolsa',
+    title: 'Jab, directo y gancho', sub: 'Los tres golpes básicos, contra un rival',
     cams, moves, yaw, pads,
     endChips: ['JAB', 'DIRECTO', 'GANCHO'], endSub: 'Clase con el coach · Golpes', endCta: 'Practicalos en martiall.vercel.app',
     steps: [[s(2), s(4), 'Jab'], [s(4), s(6), 'Directo'], [s(6), s(8), 'Gancho'], [s(8), e(8) + 0.3, '1 · 2 · 3']],

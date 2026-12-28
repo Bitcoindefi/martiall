@@ -190,14 +190,16 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
   const lowestY = () => Math.min(soleY('l'), soleY('r'), ...CONTACT.map(([n, r]) => wpos(bone(n)).y - r));
   // o: { fight: postura de pelea perfilada, air: altura del salto en metros, hands: 'l','r','lr' manos apoyadas }
   function jointsPose(J, o = {}) {
-    toRest(); const pel = bone('pelvis'), hip = conv(J.hip), sh = conv(J.sh), T0 = sh.clone().sub(hip).normalize(), upright = clamp((T0.y - 0.35) / 0.4), fight = (o.fight || 0) * upright;
+    const HW = s => o.hw ? o.hw[s] : 1; toRest(); const pel = bone('pelvis'), hip = conv(J.hip), sh = conv(J.sh), T0 = sh.clone().sub(hip).normalize(), upright = clamp((T0.y - 0.35) / 0.4), fight = (o.fight || 0) * upright;
     const reachX = k => (J[k].w[0] - J.sh[0]) / ARM2, step = (J.lF.a[0] - J.lN.a[0]) / LEG2;
     let yP = -fight * clamp(0.45 * step + 0.42 * (reachX('aF') - reachX('aN')), -0.75, 0.75), yS = -fight * clamp(0.40 * step + 0.95 * (reachX('aF') - reachX('aN')), -1.0, 0.85);
     // golpes con giro propio: el dibujo los muestra de costado y acá necesitan cadera y hombros
     const K = o.strike || {}, kw = K.kind ? K.w : 0, TW = { hook: [-0.45, -0.75], upper: [0.35, 0.65], elbow: [0.45, 0.95], round: [1.25, 0.75], low: [1.05, 0.6], side: [-1.15, -0.85], knee: [0.45, 0.15] }[K.kind];
     const yP0 = yP, yS0 = yS; if (TW) { yP = yP0 + (TW[0] - yP0) * kw; yS = yS0 + (TW[1] - yS0) * kw; }
+    if (o.puno) { const { r, tw: q } = o.puno; yP += (q[0] + q[2] * q[4] - yP) * r; yS += (q[1] + q[3] * q[4] - yS) * r; }
     // columna: la inclinación del dibujo es hacia adelante o atrás; el giro va encima, sobre el eje vertical
     const side = v3(1, 0, 0), yq = ROT(UP, yP), yq2 = ROT(UP, yS), tilt = T0.clone();
+    { const w = T0.z < 0 ? ss(0.30, 0.04, T0.y) * ss(-0.30, -0.10, T0.y) : 0; if (w && !o.cae) tilt.applyAxisAngle(EX, -0.17 * w); }   // de espaldas en el piso: el pecho es más grueso que la cintura, así que los hombros bajan hasta apoyarse
     pel.position.copy(pel.parent.worldToLocal(hip.clone().add(v3(0, 0.07, 0)))); pel.updateMatrixWorld(true);
     const Tp = tilt.clone(); orient('pelvis', RESTW.pel[0], RESTW.pel[1], Tp, side.clone().applyQuaternion(yq));
     const mid = UP.clone().lerp(tilt, 1); for (const n of ['spine_01', 'spine_02']) setWorld(bone(n), ROT(tilt, (yS - yP) * (n === 'spine_01' ? 0.3 : 0.6)).multiply(wq(bone(n)))); void mid;
@@ -206,24 +208,98 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
     { const h = bone('head'), a = Math.atan2(nk.z, nk.y); setWorld(h, ROT(EX, a * 0.8).multiply(RESTW.q.get('head').clone())); }   // la cara mira al frente aunque giren los hombros
     root.updateMatrixWorld(true);
     for (const [s] of SIDES) { const [A, L, sg] = SD[s], x = s === 'l' ? 1 : -1, l = J[L], fl = fight * clamp(1 - Math.max(0, G2 - l.a[1]) / 14);
-      const an = conv(l.a, l.za ?? 0).add(v3(x * (0.045 + 0.05 * fl), 0.07, 0)), kn = conv(l.k, l.zk ?? 0), hp = conv(J.hip, sg * 7), md = hp.clone().add(conv(l.a, l.za ?? 0)).multiplyScalar(0.5), pole = kn.sub(md), foot = Math.atan2(l.to[1] - l.a[1], l.to[0] - l.a[0]);
+      const an = conv(l.a, l.za ?? 0).add(v3(x * (0.045 + 0.05 * fl), 0.07, 0)), kn = conv(l.k, l.zk ?? 0), hp = conv(J.hip, sg * 7), md = hp.clone().add(conv(l.a, l.za ?? 0)).multiplyScalar(0.5), pole = kn.sub(md), foot = (f => f < -1.9 ? f + 2 * Math.PI : f)(Math.atan2(l.to[1] - l.a[1], l.to[0] - l.a[0]));
       const kick = (K.kind === 'round' || K.kind === 'low') && s === 'r', skick = K.kind === 'side' && s === 'l', yaw0 = fl * (s === 'l' ? 0.12 : -0.75) + (1 - fight) * x * 0.12 * upright, sup = kw * (K.kind === 'round' ? 1.75 : K.kind === 'low' ? 1.35 : K.kind === 'side' ? -1.9 : K.kind === 'knee' ? 0.7 : 0), yawF = kick || skick ? yaw0 : (K.kind === 'side' ? s === 'r' : s === 'l') ? yaw0 + sup : yaw0; pole.add(v3(x * 0.03 - (s === 'r' ? fl * 0.10 : 0), 0, 0.05));
       if (kick) { an.x -= 0.55 * Math.sin(Math.PI * kw) * (kw < 1 ? 1 : 0) * 0.8; pole.lerp(v3(-0.5, 0.25, 0.2), kw * 0.85); } if (skick) pole.lerp(v3(-0.6, 0.35, 0.1), kw * 0.8);
       legTo(s, an, pole, clamp(foot, -2.2, 2.2), yawF);
       if (kick || skick) { const f = bone('foot_' + s), q0 = wq(f), Q = kick ? ROT(v3(0, 0, 1), 1.25).multiply(ROT(EX, 0.55)) : quat().setFromRotationMatrix(new T.Matrix4().makeBasis(v3(0, 1, 0), v3(0, 0, -1), v3(-1, 0, 0))); setWorld(f, q0.slerp(Q.multiply(RESTW.q.get('foot_' + s).clone()), kw)); }
-      if ((o.hands || '') && G2 - l.a[1] < 26 && T0.y < 0.75) { setWorld(bone('foot_' + s), ROT(EX, 1.2).multiply(RESTW.q.get('foot_' + s).clone())); setWorld(bone('ball_' + s), RESTW.q.get('ball_' + s).clone()); }
+      if ((o.hands || '') && G2 - l.a[1] < 26 && T0.y < 0.80) { const f = bone('foot_' + s), b = bone('ball_' + s), H = wpos(bone('thigh_' + s)), A = wpos(f), w = Math.max(...[...o.hands].map(HW)) * ss(0.80, 0.62, T0.y) * ss(0.22, 0.42, (H.z - A.z) / RESTW.legLen), q = wq(f), qb = wq(b);   // en punta de pie solo si la pierna va hacia atrás (plancha, burpee), y entrando de a poco
+        if (w > 0.001) { setWorld(f, q.slerp(ROT(EX, 1.2).multiply(RESTW.q.get('foot_' + s).clone()), w)); setWorld(b, qb.slerp(RESTW.q.get('ball_' + s).clone(), w)); } }
       const a = J[A], S = wpos(bone('upperarm_' + s)), k = RESTW.armLen / ARM2 / KS, rel = conv(a.w, a.zw ?? 0).sub(conv(J.sh, a.zs ?? sg * 14.5)).multiplyScalar(k), er = conv(a.e, a.ze ?? 0).sub(conv(J.sh, a.zs ?? sg * 14.5)), hand = S.clone().add(rel);
-      if ((o.hands || '').includes(s)) { hand.y = root.position.y + 0.05; }
-      const pl = er.sub(rel.clone().multiplyScalar(0.5)).add(v3(x * (0.05 + 0.05 * upright), -0.02, 0)), low = (o.hands || '').includes(s);
-      reach(s, hand, pl, low ? v3(-x, 0, 0.15) : rel.clone().multiplyScalar(-0.2).add(v3(-x * 0.4, 0.5, -0.4)), 1);
-      if (low) { const h = bone('hand_' + s), Y = v3(-x * 0.12, 0, 1), th = v3(-x, 0, 0); orient('hand_' + s, dirH['y' + s], dirH['t' + s], Y, th); } }
+      const hw = (o.hands || '').includes(s) ? HW(s) : 0; hand.y += (root.position.y + 0.05 - hand.y) * hw;
+      const pl = er.sub(rel.clone().multiplyScalar(0.5)).add(v3(x * (0.05 + 0.05 * upright), -0.02, 0)), low = hw > 0;
+      reach(s, hand, pl, rel.clone().multiplyScalar(-0.2).add(v3(-x * 0.4, 0.5, -0.4)).lerp(v3(-x, 0, 0.15), hw), 1);
+      if (low) { const h = bone('hand_' + s), Y = v3(-x * 0.12, 0, 1), th = v3(-x, 0, 0), q = wq(h); orient('hand_' + s, dirH['y' + s], dirH['t' + s], Y, th); setWorld(h, q.slerp(wq(h), hw)); } }
     if (o.guard) guard(o.guard[0], o.guard[1]);
+    // la mano que no golpea espera en la cintura, con la palma hacia arriba y el codo atrás (cin); la que golpea sale derecha y gira al final (sal)
+    if (o.puno) SIDES.forEach(([s], i) => { const { cin, sal, alto = -0.13, centro } = o.puno, w = cin[i], e = sal[i]; if (w + e < 0.01 && !centro) return;
+      const x = s === 'l' ? 1 : -1, c = wpos(pel), yc = wpos(bone('spine_01')).y + 0.075, h = v3(x * 0.185, 0, 0.03).applyQuaternion(yq), a = wpos(bone('hand_' + s)), S = wpos(bone('upperarm_' + s));
+      if (centro) { const n = wpos(bone('spine_03')); a.set(n.x + x * 0.028, S.y - 0.10 - 0.05 * (1 - e), n.z + 0.19 + (0.36 * RESTW.armLen / 0.54) * e); reach(s, a, v3(x * 0.12, -1, 0), v3(-x * 0.05, 1, -0.1), 1); return; }
+      a.y += (yc + (S.y + alto - yc) * e - a.y) * Math.min(1, w + e);
+      const g = e * e * e, pul = v3(x * 0.9, 0.35, -0.2).lerp(v3(-x * 0.9, 0.45, -0.1), g);
+      reach(s, a.lerp(v3(c.x + h.x, yc, c.z + h.z), w), v3(x * 0.35, -0.55, -0.4).lerp(v3(x * 0.25, -0.35, -1).applyQuaternion(yq), w), pul, Math.min(1, (w + e) * 3)); });
     if (kw > 0.01 && /hook|upper|elbow/.test(K.kind)) { const s = K.kind === 'hook' ? 'l' : 'r', S = wpos(bone('upperarm_' + s)), h = wpos(bone('hand_' + s)), k = RESTW.armLen, D = { hook: [[-0.36, 0.02, 0.60], [1, 0.12, 0.25], [-0.1, 1, -0.3]], upper: [[0.24, 0.14, 0.60], [-0.12, -1, 0.1], [-0.8, 0.1, -0.5]], elbow: [[0.42, 0.02, 0.22], [-0.35, 0.18, 1], [0, 0.6, -0.8]] }[K.kind];
       reach(s, h.lerp(S.clone().add(v3(...D[0]).multiplyScalar(k)), kw), v3(s === 'l' ? 0.45 : -0.45, -1, 0).lerp(v3(...D[1]), kw), v3(s === 'l' ? -0.5 : 0.5, 0.25, -1).lerp(v3(...D[2]), kw), 1); }
     const air = o.air || 0, y = lowestY() - root.position.y - air, w = wpos(pel); w.y -= y; pel.position.copy(pel.parent.worldToLocal(w)); root.updateMatrixWorld(true);
     // manos apoyadas: después de asentar el cuerpo vuelven a buscar el piso
-    for (const s of (o.hands || '')) { const h = bone('hand_' + s), W = wpos(h); if (Math.abs(W.y - root.position.y - 0.045) > 0.004) { const e = wpos(bone('lowerarm_' + s)), S = wpos(bone('upperarm_' + s)), x = s === 'l' ? 1 : -1; W.y = root.position.y + 0.045; const q = wq(h); reach(s, W, e.sub(S), v3(-x, 0, 0.15), 1); setWorld(h, q); root.updateMatrixWorld(true); } } }
+    for (const s of (o.hands || '')) { const h = bone('hand_' + s), W = wpos(h); if (Math.abs(W.y - root.position.y - 0.045) > 0.004) { const e = wpos(bone('lowerarm_' + s)), S = wpos(bone('upperarm_' + s)), x = s === 'l' ? 1 : -1; W.y += (root.position.y + 0.045 - W.y) * HW(s); const q = wq(h); reach(s, W, e.sub(S), v3(-x, 0, 0.15), 1); setWorld(h, q); root.updateMatrixWorld(true); } } }
   const dirH = {}; for (const [s] of SIDES) { dirH['y' + s] = dir('hand_' + s, 'middle_01_' + s); dirH['t' + s] = dir('hand_' + s, 'thumb_01_' + s); }
+  // agarre: lleva la muñeca a un punto del compañero, apoya la palma con los dedos hacia 'y' y el pulgar hacia 'th', y cierra los dedos lo que pida (c: 0 abierta, 1 puño)
+  function agarra(s, { p, y, th, pole, c = 0.4 }, w) { if (w < 0.01) return; const h = bone('hand_' + s), was = wq(h); reach(s, p, pole, th, w);
+    orient('hand_' + s, dirH['y' + s], dirH['t' + s], y, th); setWorld(h, was.slerp(wq(h), w)); for (const b of fingerBones(s)) b.quaternion.slerp(FPOSE.open[b.name].clone().slerp(FPOSE.fist[b.name], c), w); root.updateMatrixWorld(true); }
+  // cuerpo por ejes: hacia dónde va el tronco (U), el costado izquierdo (A) y el frente (F), con el personaje en su lugar
+  const ejes = () => { const U = wpos(bone('neck_01')).sub(wpos(bone('pelvis'))).normalize(), A = wpos(bone('upperarm_l')).sub(wpos(bone('upperarm_r'))); A.addScaledVector(U, -A.dot(U)).normalize(); return { A, U, F: v3().crossVectors(A, U) }; };
+  // entra de a poco: guarda la pose, hace el cambio y lo mezcla con lo que había
+  const mezcla = (f, w) => { if (w < 0.001) return; const bs = skel.bones, q = bs.map(b => b.quaternion.clone()), p = bone('pelvis').position.clone(); f(); if (w < 1) { bs.forEach((b, i) => b.quaternion.copy(q[i].slerp(b.quaternion, w))); bone('pelvis').position.copy(p.lerp(bone('pelvis').position, w)); root.updateMatrixWorld(true); } };
+  // camarón: de espaldas, gira sobre un costado (g) y saca la cadera hacia atrás (e) con los pies plantados y los brazos de marco
+  const camaron = (g, e) => mezcla(() => camaron0(g, e), ss(0, 0.3, g)), upa = w => mezcla(() => upa0(1), w);
+  function camaron0(g, e) { const pel = bone('pelvis'), k = RESTW.legLen / 0.82, P0 = wpos(pel), an = {}, hd = {}, y0 = root.position.y; for (const [s] of SIDES) { an[s] = wpos(bone('foot_' + s)); hd[s] = wpos(bone('hand_' + s)); }
+    const U0 = v3(0, 0, -1), U1 = v3(-0.60 * e, 0, -1).normalize(), a = 1.32 * g, F = v3(U1.z * -1, 0, U1.x).multiplyScalar(-Math.sin(a)).add(v3(0, Math.cos(a), 0)), A = v3().crossVectors(U1, F); void U0;
+    pel.position.copy(pel.parent.worldToLocal(v3(P0.x + 0.40 * k * e, y0 + 0.17, P0.z - 0.06 * e))); orient('pelvis', RESTW.pel[0], RESTW.pel[1], U1, A);
+    for (const n of ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head']) bone(n).quaternion.copy(REST.get(bone(n))); root.updateMatrixWorld(true);
+    { const h = bone('head'); setWorld(h, ROT(A, -0.22 * g).multiply(wq(h))); } root.updateMatrixWorld(true);
+    const low = Math.min(...[['upperarm_l', 0.10], ['upperarm_r', 0.10], ['thigh_l', 0.13], ['thigh_r', 0.13], ['spine_03', 0.13], ['head', 0.10], ['pelvis', 0.11]].map(([n, r]) => wpos(bone(n)).y - r)), w = wpos(pel); w.y -= low - y0; pel.position.copy(pel.parent.worldToLocal(w)); root.updateMatrixWorld(true);
+    const L = { l: [v3(0.10, y0 + 0.095, 0.56), v3(-0.25, 1, 0.1)], r: [v3(-0.16, y0 + 0.118, 0.42), v3(-1, 0.12, 0)] };
+    for (const [s] of SIDES) { const t = an[s].clone().lerp(L[s][0].multiply(v3(k, 1, k)), g), pole = v3(0, 1, 0.1).lerp(L[s][1], g); legTo(s, t, pole, s === 'r' ? 0.25 * g : 0, s === 'r' ? -1.1 * g : -0.35 * g);
+      const S = wpos(bone('upperarm_' + s)), m = S.clone().add(v3(-0.30, s === 'l' ? 0.02 : 0.0, 0.36).multiplyScalar(RESTW.armLen / 0.54)); m.y = Math.max(m.y, y0 + 0.07); reach(s, hd[s].clone().add(wpos(pel).sub(P0).multiplyScalar(0.5)).lerp(m, g), v3(s === 'l' ? 0.4 : -0.3, s === 'l' ? 0.5 : -0.2, -0.3), v3(0, 1, 0), 1); } root.updateMatrixWorld(true); }
+  // puente: arriba, mira y empuja con las dos manos por encima de un hombro (el del lado de la cámara)
+  function upa0(w) { const { U } = ejes(), an = {}, pel = bone('pelvis'), W = wpos(pel); for (const [s] of SIDES) an[s] = pierna(s); W.y -= 0.088; pel.position.copy(pel.parent.worldToLocal(W)); root.updateMatrixWorld(true);   // los hombros quedan en el piso y la cadera arriba
+    for (const [s] of SIDES) { legTo(s, an[s].A, an[s].P.normalize(), 0, 0); setWorld(bone('foot_' + s), an[s].Q); } root.updateMatrixWorld(true);
+    for (const [s] of SIDES) { const h = wpos(bone('hand_' + s)), S = wpos(bone('upperarm_' + s)); reach(s, h.add(v3(s === 'l' ? -0.36 : -0.22, -0.10, -0.02).multiplyScalar(w * RESTW.armLen / 0.54)), v3(s === 'l' ? 0.5 : -0.6, -0.4, 0.5), v3(s === 'l' ? -1 : 0.4, 0, 0.8), 1); void S; }
+    const n = bone('neck_01'), h = bone('head'); setWorld(n, ROT(U, -0.25 * w).multiply(wq(n))); setWorld(h, ROT(U, -0.55 * w).multiply(wq(h))); root.updateMatrixWorld(true); }
+  // ---------- Correcciones de postura: cada una entra y sale mezclada con la pose que ya estaba ----------
+  const dedos = (s, c, w = 1) => { for (const b of fingerBones(s)) b.quaternion.slerp(FPOSE.open[b.name].clone().slerp(FPOSE.fist[b.name], c), w); };
+  const pisa = (s, tobillo, rodilla, cabeceo, giro, w) => mezcla(() => legTo(s, tobillo, rodilla, cabeceo, giro), w);
+  const P1 = RESTW.legLen / 0.82, AX = [['l', 1], ['r', -1]], apoya = L => { const w = wpos(bone('pelvis')); w.y -= Math.min(...L.map(([n, r]) => wpos(bone(n)).y - r)) - root.position.y; bone('pelvis').position.copy(bone('pelvis').parent.worldToLocal(w)); root.updateMatrixWorld(true); };
+  const gira = (n, a) => setWorld(bone(n), ROT(EX, a).multiply(wq(bone(n))));
+  // manos: juntas al pecho, juntas arriba, en la cadera, adelante y abiertas (MMA) y a la altura de la frente (Muay Thai)
+  const MANOS = {
+    pecho: (s, x) => { const c = wpos(bone('spine_03')); return { p: v3(c.x + x * 0.036, c.y - 0.055, c.z + 0.215), y: v3(0, 1, 0.12), th: v3(0, 0.1, -1), pole: v3(x, -0.55, -0.1), c: 0 }; },
+    arriba: (s, x) => { const c = wpos(bone('head')), S = wpos(bone('upperarm_' + s)); return { p: v3(c.x + x * 0.036, S.y + 0.535 * RESTW.armLen / 0.54, c.z + 0.02), y: v3(0, 1, 0), th: v3(0, 0, -1), pole: v3(x, 0.1, -0.1), c: 0 }; },
+    cadera: (s, x) => { const c = wpos(bone('pelvis')); return { p: v3(c.x + x * 0.205, c.y + 0.115, c.z - 0.02), y: v3(-x * 0.35, -0.45, 1), th: v3(0, 0.5, -1), pole: v3(x, 0.1, -0.55), c: 0.12 }; },
+    abiertas: (s, x) => { const c = wpos(bone('head')); return { p: v3(c.x + x * (x > 0 ? 0.14 : 0.15), c.y - (x > 0 ? 0.19 : 0.21), c.z + (x > 0 ? 0.37 : 0.23)), y: v3(-x * 0.1, 0.9, 0.42), th: v3(-x, 0.15, -0.1), pole: v3(x * 0.45, -1, 0), c: 0.16 }; },
+    frente: (s, x) => { const c = wpos(bone('head')); return { p: v3(c.x + x * 0.165, c.y - 0.115, c.z + (x > 0 ? 0.29 : 0.19)), y: v3(-x * 0.12, 1, 0.12), th: v3(-x * 0.35, 0.1, -1), pole: v3(x * 0.4, -1, 0.05), c: 1 }; },
+    grulla: (s, x) => { const S = wpos(bone('upperarm_' + s)), k = RESTW.armLen / 0.54; return x > 0 ? { p: S.add(v3(-0.02, 0.33, 0.36).multiplyScalar(k)), y: v3(0, -0.75, 0.65), th: v3(-1, 0, 0), pole: v3(0.4, -1, 0.1), c: 0.42 } : { p: S.add(v3(-0.10, -0.22, -0.40).multiplyScalar(k)), y: v3(0, 1, -0.35), th: v3(1, 0, 0), pole: v3(-0.6, -0.2, -0.4), c: 0.42 }; } };
+  function manos(n, w) { if (w > 0.001) for (const [s, x] of AX) agarra(s, MANOS[n](s, x), w); }
+  // manos plantadas en el piso, con los dedos hacia adelante
+  const plantadas = (z, ancho, polo) => { for (const [s, x] of AX) agarra(s, { p: v3(x * ancho, root.position.y + 0.045, z), y: v3(x * 0.08, -0.06, 1), th: v3(-x, 0, 0.15), pole: polo(x), c: 0 }, 1); };
+  const apoyo = w => mezcla(() => plantadas((wpos(bone('hand_l')).z + wpos(bone('hand_r')).z) / 2, 0.19, x => v3(x * 0.2, 0.5, -1)), w);
+  const noHunde = () => { const y = Math.min(wpos(bone('hand_l')).y, wpos(bone('hand_r')).y) - root.position.y; if (y < 0.04) { const w = wpos(bone('pelvis')); w.y += 0.04 - y; bone('pelvis').position.copy(bone('pelvis').parent.worldToLocal(w)); root.updateMatrixWorld(true); } };
+  // cobra: cadera y empeines en el piso, manos debajo de los hombros, codos pegados; e: cuánto despega el pecho
+  const cobra = (e, w, z = null) => { if (w < 0.001) return; mezcla(() => { const pel = bone('pelvis'), y0 = root.position.y, zh = z ?? wpos(bone('hand_l')).z;
+    orient('pelvis', RESTW.pel[0], RESTW.pel[1], v3(0, 0.10 + 0.02 * e, 1), v3(1, 0, 0)); for (const n of ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head']) bone(n).quaternion.copy(REST.get(bone(n))); root.updateMatrixWorld(true);
+    gira('spine_01', -0.15 - 0.21 * e); gira('spine_02', -0.15 - 0.27 * e); gira('spine_03', -0.10 - 0.22 * e); gira('neck_01', -0.24 + 0.17 * e); gira('head', 0.12 + 0.36 * e); root.updateMatrixWorld(true);
+    pel.position.copy(pel.parent.worldToLocal(v3(0, y0 + 0.12, zh - 0.36 * P1))); root.updateMatrixWorld(true); apoya([['pelvis', 0.158], ['thigh_l', 0.13], ['thigh_r', 0.13], ['spine_03', 0.178], ['head', 0.15]]);
+    const p = wpos(pel); for (const [s, x] of AX) legTo(s, v3(x * 0.10, y0 + 0.062, p.z - 0.84 * P1), v3(x * 0.1, -1, 0), 2.85, 0); plantadas(zh, 0.205, x => v3(x * 0.12, 1, -0.9)); }, w); noHunde(); };
+  // postura del niño: cadera sobre los talones, empeines y frente en el piso, brazos estirados adelante
+  const nino = w => { if (w < 0.001) return; mezcla(() => { const pel = bone('pelvis'), y0 = root.position.y, z = wpos(bone('calf_l')).z; pel.position.copy(pel.parent.worldToLocal(v3(0, y0 + 0.285, z - 0.36 * P1)));
+    orient('pelvis', RESTW.pel[0], RESTW.pel[1], v3(0, 0.02, 1), v3(1, 0, 0)); for (const n of ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head']) bone(n).quaternion.copy(REST.get(bone(n))); root.updateMatrixWorld(true);
+    gira('spine_01', 0.02); gira('spine_02', -0.04); gira('spine_03', -0.14); gira('neck_01', -0.46); gira('head', 0.44); root.updateMatrixWorld(true);
+    for (const [s, x] of AX) legTo(s, v3(x * 0.085, y0 + 0.062, z - 0.44 * P1), v3(x * 0.42, 0.1, 1), 2.85, x * -0.25); const h = wpos(bone('head')); plantadas(h.z + 0.36, 0.17, x => v3(x * 0.7, 0.5, -0.4)); }, w); noHunde(); };
+  // guerrero: el pie de atrás apoya el talón y mira un poco hacia afuera
+  const talon = w => { if (w < 0.001) return; const a = wpos(bone('foot_r')), H = wpos(bone('thigh_r')), y = root.position.y + 0.072, d = Math.sqrt(Math.max(0.01, (RESTW.legLen * 0.985) ** 2 - (H.y - y) ** 2)); pisa('r', v3(-0.15, y, Math.max(a.z, H.z - d)), v3(-0.25, 0.4, 1), 0, -0.72, w); };
+  // árbol: la planta del pie se apoya en la cara interna de la pantorrilla, con la rodilla abierta
+  const planta = w => mezcla(() => { const k = wpos(bone('calf_l')), a = wpos(bone('foot_l')), p = a.lerp(k, 0.74); legTo('r', v3(p.x - 0.118, p.y + 0.015, p.z - 0.02), v3(-1, 0.25, 0.25), 0, 0); const t = v3(0.16, -1, 0.42).normalize(), up = v3(-1, 0, 0); up.addScaledVector(t, -up.dot(t)).normalize(); setWorld(bone('foot_r'), quat().setFromRotationMatrix(new T.Matrix4().makeBasis(v3().crossVectors(up, t), up, t)).multiply(RESTW.q.get('foot_r').clone())); root.updateMatrixWorld(true); }, w);
+  // en la carrera, la mano que va atrás pasa por al lado de la cadera y no por adentro del muslo que sube
+  const braceo = () => { const c = wpos(bone('pelvis')); for (const [s, x] of AX) { const k = wpos(bone('calf_' + s)), w = ss(-0.50, -0.06, k.y - c.y) * ss(-0.05, 0.32, k.z - c.z); if (w < 0.01) continue; reach(s, v3(c.x + x * 0.27, c.y + 0.17, c.z - 0.06), v3(x * 0.3, 0.1, -1), v3(0, 1, 0.2), w); } };
+  // sentadilla: pies al ancho de los hombros, puntas un poco hacia afuera y rodillas en la misma dirección
+  const pies = (ancho = 0.185, giro = 0.36, w = 1) => mezcla(() => { for (const [s, x] of AX) { const a = wpos(bone('foot_' + s)), H = wpos(bone('thigh_' + s)), K0 = wpos(bone('calf_' + s)), d = K0.sub(H.clone().lerp(a, 0.5)); a.x = x * ancho; d.x = 0; d.z = Math.max(d.z, 0.03); const l = d.length(); d.normalize(); legTo(s, a, v3(x * Math.sin(giro) * l + x * 0.01, d.y * l * 0.9, Math.cos(giro) * l), 0, x * giro); }
+    const y = Math.min(soleY('l'), soleY('r')) - root.position.y, p = wpos(bone('pelvis')); p.y -= y; bone('pelvis').position.copy(bone('pelvis').parent.worldToLocal(p)); root.updateMatrixWorld(true); }, w);
+  // flexión: manos algo más abiertas que los hombros y codos a unos 45° del cuerpo
+  const flexion = (ancho = 0.265) => { const z = (wpos(bone('hand_l')).z + wpos(bone('hand_r')).z) / 2; for (const [s, x] of AX) agarra(s, { p: v3(x * ancho, root.position.y + 0.045, z), y: v3(x * 0.10, -0.06, 1), th: v3(-x, 0, 0.15), pole: v3(x, 0.15, -1), c: 0 }, 1); };
+  // palma: la mano se abre y se quiebra la muñeca, con los dedos hacia arriba, para golpear con la base
+  function palma(s, w) { if (w < 0.01) return; const x = s === 'l' ? 1 : -1, h = bone('hand_' + s), q0 = wq(h); orient('hand_' + s, dirH['y' + s], dirH['t' + s], v3(0, 1, -0.12), v3(-x, 0, 0.1)); setWorld(h, q0.slerp(wq(h), w));
+    for (const b of fingerBones(s)) b.quaternion.slerp(FPOSE.open[b.name], w); root.updateMatrixWorld(true); }
 
   // ---------- Gancho con la mano adelantada: codo a 90° a la altura del hombro, la potencia sale de la cadera ----------
   const yaw = (n, a) => setWorld(bone(n), quat().setFromAxisAngle(UP, a).multiply(wq(bone(n))));
@@ -311,7 +387,10 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
       for (const [n, z, x, y] of [['pelvis', 0.06, 0.05, -0.12], ['spine_01', 0.15, 0.06, -0.06], ['spine_02', 0.17, 0.06, -0.06], ['spine_03', 0.13, 0.04, -0.04]]) { setWorld(bone(n), ROT(F, z * l * w).multiply(ROT(UP, y * l * w)).multiply(ROT(EX, x * w)).multiply(wq(bone(n)))); root.updateMatrixWorld(true); }
       pata('l', i, i.A, i.P, 0, 0, 0); pata('r', d, d.A, d.P, 0, 0, 0); mirar(0.75); guard(1, 1); } }; };
   // Paso: corre un pie desde donde está (x, y, z en metros) sin girarlo; sirve para que el cuerpo avance y los pies no patinen
-  function pisada(l, x, y, z) { root.updateMatrixWorld(true); const o = pierna(l); legTo(l, o.A.clone().add(v3(x, y, z)), o.P.clone().normalize(), 0, 0); setWorld(bone('foot_' + l), o.Q); bone('ball_' + l).quaternion.copy(o.Qb); root.updateMatrixWorld(true); }
+  function pisada(l, x, y, z, P = null) { root.updateMatrixWorld(true); const o = pierna(l); legTo(l, o.A.clone().add(v3(x, y, z)), (P || o.P).clone().normalize(), 0, 0); setWorld(bone('foot_' + l), o.Q); bone('ball_' + l).quaternion.copy(o.Qb); root.updateMatrixWorld(true); }
+  // Pie de apoyo en las patadas circulares: pivotea sobre la bola del pie hasta que el talón mira al objetivo (g: ángulo final del talón; 0 = justo al frente)
+  const pivote = g => t => { const w = ss(0.08, 0.36, t) * (1 - ss(0.54, 0.95, t)); return { arm() { if (w < 0.01) return; root.updateMatrixWorld(true); const o = pierna('l'), B = wpos(bone('ball_l')), d = o.A.clone().sub(B); let da = g - Math.atan2(d.x, d.z); da = Math.atan2(Math.sin(da), Math.cos(da)); if (da < 0) da += 2 * Math.PI; da = Math.min(da, 1.25) * w;
+    const Y = v3(0, 1, 0), P = o.P.clone().applyAxisAngle(Y, da * 0.55); legTo('l', B.clone().add(d.applyAxisAngle(Y, da)), P.normalize(), 0, 0); setWorld(bone('foot_l'), ROT(Y, da).multiply(o.Q)); bone('ball_l').quaternion.copy(o.Qb); root.updateMatrixWorld(true); } }; };
   // La circular sirve de base para la baja y la alta: mismo giro, otra altura de la pierna y del tronco
   const altura = (dy, inc) => t => { const w = ss(inc ? 0.25 : 0.16, inc ? 0.43 : 0.36, t) * (1 - ss(0.52, 0.76, t)); return { load: 0, hit: w, arm() { if (w < 0.01) return; root.updateMatrixWorld(true); if (inc) { const F = v3(0, 0, 1), q = ROT(F, inc * w * 0.4); for (const n of ['pelvis', 'spine_01', 'spine_02']) setWorld(bone(n), q.clone().multiply(wq(bone(n)))); root.updateMatrixWorld(true); mirar(0.6); guard(1, 0.25); }
     const d = pierna('r'), H = wpos(bone('thigh_r')), K = wpos(bone('calf_r')), v = d.A.clone().sub(H), b = dy, h = Math.hypot(v.x, v.z), n = v3(v.x / h * Math.cos(b), Math.sin(b), v.z / h * Math.cos(b)), A = H.clone().addScaledVector(n, v.length()); const P = K.clone().sub(H.clone().lerp(d.A, 0.5)); const f = wq(bone('foot_r')), ca0 = wq(bone('calf_r')).invert().multiply(f); pata('r', d, A, P, 0, 0, w); setWorld(bone('foot_r'), wq(bone('calf_r')).multiply(ca0)); root.updateMatrixWorld(true); } }; };
@@ -377,7 +456,7 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
 
   // ---------- Reproductor ----------
   // guard: cuánto se corrige cada brazo hacia la guardia (izquierdo, derecho) en ese movimiento
-  const MOVES3D = { jab: { clip: 'punch-jab', guard: [1, 1], keep: 'r', lean: 0.24, mira: 0.85 }, cross: { clip: 'punch-cross', guard: [1, 1], keep: 'l', lean: 0.36, mira: 0.85 }, hook: { fn: hook, dur: 1.0, guard: [1, 1], mira: 0.7 }, front: { clip: 'kick-front', mirror: true, guard: [1, 0.9], mira: 0.8 }, round: { clip: 'kick-roundhouse', mirror: true, guard: [1, 0.25], mira: 0.7 }, side: { clip: 'kick-side', mirror: true, guard: [0.9, 0.5], mira: 0.6 }, rodilla: { fn: rodilla, dur: 1.05, guard: [1, 1] }, codo: { fn: codo, dur: 0.95, guard: [1, 1] }, upper: { fn: upper, dur: 1.0, guard: [1, 1] }, teep: { fn: teep, dur: 1.0, guard: [1, 1] }, bloqueo: { fn: bloqueo, dur: 1.0, guard: [1, 1] }, gancho2: { fn: gancho2, dur: 1.0, guard: [1, 1] }, upper2: { fn: upper2, dur: 1.0, guard: [1, 1] }, higado: { fn: higado, dur: 1.0, guard: [1, 1] }, volado: { fn: volado, dur: 1.08, guard: [1, 1] }, codo2: { fn: codo2, dur: 0.95, guard: [1, 1] }, cuerpo: { fn: cuerpo, dur: 1.0, guard: [1, 1] }, esquiva: { fn: esquiva(1), dur: 0.9, guard: [1, 1] }, esquivai: { fn: esquiva(-1), dur: 0.9, guard: [1, 1] }, baja: { clip: 'kick-roundhouse', mirror: true, fn2: altura(-0.62, 0), guard: [1, 0.25], mira: 0.7 }, alta: { clip: 'kick-roundhouse', mirror: true, fn2: altura(0.74, 0.85), guard: [1, 0.25], mira: 0.7 }, larga: { fn: larga, dur: 6, guard: [0, 0] } };
+  const MOVES3D = { jab: { clip: 'punch-jab', guard: [1, 1], keep: 'r', lean: 0.24, mira: 0.85 }, cross: { clip: 'punch-cross', guard: [1, 1], keep: 'l', lean: 0.36, mira: 0.85 }, hook: { fn: hook, dur: 1.0, guard: [1, 1], mira: 0.7 }, front: { clip: 'kick-front', mirror: true, guard: [1, 0.9], mira: 0.8 }, round: { clip: 'kick-roundhouse', mirror: true, guard: [1, 0.25], mira: 0.7, fn3: pivote(-0.08) }, side: { clip: 'kick-side', mirror: true, guard: [0.9, 0.5], mira: 0.6 }, rodilla: { fn: rodilla, dur: 1.05, guard: [1, 1] }, codo: { fn: codo, dur: 0.95, guard: [1, 1] }, upper: { fn: upper, dur: 1.0, guard: [1, 1] }, teep: { fn: teep, dur: 1.0, guard: [1, 1] }, bloqueo: { fn: bloqueo, dur: 1.0, guard: [1, 1] }, gancho2: { fn: gancho2, dur: 1.0, guard: [1, 1] }, upper2: { fn: upper2, dur: 1.0, guard: [1, 1] }, higado: { fn: higado, dur: 1.0, guard: [1, 1] }, volado: { fn: volado, dur: 1.08, guard: [1, 1] }, codo2: { fn: codo2, dur: 0.95, guard: [1, 1] }, cuerpo: { fn: cuerpo, dur: 1.0, guard: [1, 1] }, esquiva: { fn: esquiva(1), dur: 0.9, guard: [1, 1] }, esquivai: { fn: esquiva(-1), dur: 0.9, guard: [1, 1] }, baja: { clip: 'kick-roundhouse', mirror: true, fn2: altura(-0.62, 0), fn3: pivote(-0.25), guard: [1, 0.25], mira: 0.7 }, alta: { clip: 'kick-roundhouse', mirror: true, fn2: altura(0.74, 0.85), fn3: pivote(0.12), guard: [1, 0.25], mira: 0.7 }, larga: { fn: larga, dur: 6, guard: [0, 0] } };
   for (const n in CALOR) MOVES3D[n] = { fn: t => ({ load: 0, hit: 0, arm() { suelto(CALOR[n](t)); } }), dur: 60, guard: [0, 0], libre: true };
   // la vista queda en el blanco mientras el torso gira: cuello y cabeza vuelven hacia donde miran en guardia
   let FRENTE = null; function mirar(k = 0) { if (!k) return; root.updateMatrixWorld(true); const R = wq(root), inv = R.clone().invert(), H = bone('head');
@@ -408,7 +487,7 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
     else if (relaxed && !st.cur) { clock += dt; relax(clock); }
     else { if (m && st.t > (m.fn ? m.dur : clips[m.clip].duration)) { toIdle(); m = null; }
       step(dt); handPose(); const G = m ? m.guard : [1, 1], r = Math.min(1, dt * 9); st.g[0] += (G[0] - st.g[0]) * r; st.g[1] += (G[1] - st.g[1]) * r;
-      if (m && m.fn) H = m.fn(st.t); trunk(m ? m.lean : 0.30); if (m) mirar(m.mira); guard(st.g[0], st.g[1]); if (m && m.keep) cover(m.keep); if (H) { H.arm(); handPose(); } if (m && m.fn2) m.fn2(st.t).arm(); }
+      if (m && m.fn) H = m.fn(st.t); trunk(m ? m.lean : 0.30); if (m) mirar(m.mira); guard(st.g[0], st.g[1]); if (m && m.keep) cover(m.keep); if (H) { H.arm(); handPose(); } if (m && m.fn2) m.fn2(st.t).arm(); if (m && m.fn3) m.fn3(st.t).arm(); }
     blend(dt); if (!(m && m.libre)) ground(); }
   // pose exacta de un movimiento en un instante (para cuadros fijos y pruebas)
   function poseAt(name, t, free = false, op) {
@@ -419,11 +498,11 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
     guard(...(m ? m.guard : [1, 1]));
     if (m?.keep && !free) cover(m.keep);
     if (H) { H.arm(); handPose(); }
-    m?.fn2?.(t).arm();
+    m?.fn2?.(t).arm(); m?.fn3?.(t).arm();
     if (!m?.libre) ground();
   }
   // golpe y guardia que respira, mezclados: w = 0 guardia, w = 1 el golpe en su instante t. Es lo que usa la app.
   function combina(name, t, reloj, w) { if (w <= 0.001) return poseAt('idle', reloj); if (w >= 0.999) return poseAt(name, t);
     poseAt('idle', reloj); const q = skel.bones.map(b => b.quaternion.clone()), pv = bone('pelvis'), p = pv.position.clone(); poseAt(name, t); skel.bones.forEach((b, i) => b.quaternion.copy(q[i].slerp(b.quaternion, w))); pv.position.copy(p.lerp(pv.position, w)); ground(); }
-  return { T, combina, contact, jointsPose, lowestY, setRelaxed, relax, MOVES3D, prepare, play, playMocap, update, poseAt, loadMocap, mocapPose, state: st, setSpeed: v => { st.speed = v; }, root, part, skel, bone, wpos, wq, mix, clips, loadClip, handPose, setHand: k => { HAND = k; }, setGear, setFace, setBand, setMask, ground, toRest, setWorld, aimDir, orient, reach, pisada, guard, cover, mirrorClip, RESTW, REST, REST_PEL, GLOVES, get gear() { return GEAR; }, get face() { return FACE; } };
+  return { T, combina, contact, jointsPose, palma, agarra, ejes, camaron, upa, dedos, manos, apoyo, cobra, nino, talon, planta, braceo, pies, flexion, lowestY, setRelaxed, relax, MOVES3D, prepare, play, playMocap, update, poseAt, loadMocap, mocapPose, state: st, setSpeed: v => { st.speed = v; }, root, part, skel, bone, wpos, wq, mix, clips, loadClip, handPose, setHand: k => { HAND = k; }, setGear, setFace, setBand, setMask, ground, toRest, setWorld, aimDir, orient, reach, pierna, pisada, pisa, guard, cover, mirrorClip, RESTW, REST, REST_PEL, GLOVES, get gear() { return GEAR; }, get face() { return FACE; } };
 }

@@ -37,7 +37,7 @@ export function duo(keys) {
       }
     }
     const fr = { p: tp }; for (const a of ['n', 'd', 'e', 'air']) if (k[a] !== undefined) fr[a] = k[a];
-    f.push(fr); uke.push({ p: up, x: k.x, up: k.up || 0 });
+    f.push(fr); uke.push({ p: up, x: k.x, up: k.up || 0, tg: k.g3 || k.tg, ug: k.u3 || k.ug, lado: k.lado || 0, ...(k.via && { via: k.via }) });
   }
   return { f, uke };
 }
