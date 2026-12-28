@@ -33,6 +33,8 @@ const G = (p, d = 0.3) => ({ p, d });
 // ---------- O-soto-gari detallado, fase por fase ----------
 const OS_T0 = body({ t: -90, hip: [0, -81], fN: [6, 0], fF: [-6, 0] }), OS_U0 = body({ t: -90, hip: [0, -81], fN: [6, 0], fF: [-6, 0] }), GR = { N: 'manga', F: 'solapa' };
 const OS_UL = o => body({ t: -180, h: -162, hip: [0, -10], lN: [-30, -10, 0], lF: [-22, -4, 0], aN: [-75, -85], aF: [28, 14], ...o });
+// El compañero se levanta por partes: se sienta con una mano atrás, pasa a una rodilla y recién ahí se para
+const LEVANTA = [{ s: 0.36, p: body({ t: -122, h: -100, hip: [0, -10], fN: [44, 0], fF: [34, 0], aN: [100, 98], aF: [20, -10] }) }, { s: 0.7, abre: 'l', dx: 9, p: body({ t: -78, h: -78, hip: [0, -42], fN: [32, 0], lF: [84, 178, 0], aN: [70, 40], aF: [40, 10] }) }];
 const OSK = duo([
   { n: 'Kumikata: agarre de manga y solapa', t: OS_T0, u: OS_U0, x: 74, tg: GR, ug: GR },
   { n: 'Kuzushi: tirá de la manga y empujá la solapa', d: 0.55, t: body({ t: -94, hip: [4, -80], fN: [8, 0], fF: [-4, 0] }), u: body({ t: -110, h: -104, hip: [-8, -79], fN: [6, 0, -18], fF: [-6, 0] }), x: 76, tg: GR, ug: GR },
@@ -40,10 +42,10 @@ const OSK = duo([
   { n: 'La pierna pasa por detrás de la suya', d: 0.35, t: body({ t: -86, hip: [40, -80], fF: [54, 0], lN: [45, 75, 20] }), u: body({ t: -120, h: -112, hip: [-10, -78], fN: [6, 0, -22], fF: [-8, 0] }), x: 78, tg: GR, ug: GR },
   { n: 'Siega: barré hacia atrás con el muslo', d: 0.3, e: 'o', t: body({ t: -52, h: -64, hip: [44, -74], fF: [54, 0], lN: [168, 176, 160] }), u: body({ t: -142, h: -128, hip: [0, -78], lN: [-24, 2, 0], lF: [74, 84, 0] }), x: 80, up: 6, tg: GR, ug: GR },
   { n: 'Proyección: cae de espaldas', d: 0.3, t: body({ t: -42, h: -52, hip: [44, -72], fF: [54, 0], lN: [196, 200, 180] }), u: body({ t: -176, h: -160, hip: [0, -60], lN: [-40, -26, 0], lF: [-22, -8, 0], aN: [-60, -70], aF: [60, 80] }), x: 84, up: 34, tg: GR },
-  { n: 'Ukemi: el compañero palmea el suelo', d: 0.3, e: 'o', t: body({ t: -62, h: -70, hip: [40, -76], fF: [54, 0], lN: [128, 100, 60], aF: [30, -40] }), u: OS_UL(), x: 88, tg: { N: 'manga' } },
-  { n: 'Control: sostené la manga', d: 0.45, t: body({ t: -78, h: -76, hip: [36, -79], fF: [54, 0], fN: [20, 0], aF: [40, -60] }), u: OS_UL({ aF: [30, 20] }), x: 88, tg: { N: 'manga' } },
-  { d: 0.5, t: body({ t: -80, h: -78, hip: [36, -79], fF: [54, 0], fN: [20, 0], aF: [40, -60] }), u: OS_UL({ aF: [30, 20] }), x: 88, tg: { N: 'manga' } },
-  { n: 'El compañero se levanta', d: 0.8, t: body({ t: -90, hip: [12, -81], fN: [18, 0], fF: [4, 0], aN: [70, -10], aF: [60, -20] }), u: body({ t: -100, h: -95, hip: [0, -46], fN: [28, 0], lF: [100, 182, 0], aN: [40, -20], aF: [30, -30] }), x: 86 },
+  { n: 'Ukemi: el compañero palmea el suelo', d: 0.3, e: 'o', t: body({ t: -62, h: -70, hip: [40, -76], fF: [54, 0], lN: [128, 100, 60], aF: [30, -40] }), u: OS_UL(), x: 88, tg: { N: 'manga' }, g3: { N: 'muneca' }, u3: { N: 'mano' } },
+  { n: 'Control: sostené la manga', d: 0.45, t: body({ t: -62, h: -68, hip: [38, -77], fF: [54, 0], fN: [20, 0], aF: [40, -60] }), u: OS_UL({ aF: [30, 20] }), x: 88, tg: { N: 'manga' }, g3: { N: 'muneca' }, u3: { N: 'mano' } },
+  { d: 0.5, t: body({ t: -62, h: -70, hip: [38, -77], fF: [54, 0], fN: [20, 0], aF: [40, -60] }), u: OS_UL({ aF: [30, 20] }), x: 88, tg: { N: 'manga' }, g3: { N: 'muneca' }, u3: { N: 'mano' } },
+  { n: 'El compañero se levanta', d: 1.3, via: LEVANTA, t: body({ t: -90, hip: [12, -81], fN: [18, 0], fF: [4, 0], aN: [70, -10], aF: [60, -20] }), u: body({ t: -100, h: -95, hip: [0, -46], fN: [28, 0], lF: [100, 182, 0], aN: [40, -20], aF: [30, -30] }), x: 86 },
   { n: 'Vuelven a agarrarse', d: 0.7, t: OS_T0, u: OS_U0, x: 74, tg: GR, ug: GR },
   { d: 0.3, t: OS_T0, u: OS_U0, x: 74, tg: GR, ug: GR }
 ]);
@@ -164,6 +166,7 @@ const SL3 = { t: -84, h: -90, aF: [62, -42], aN: [52, -52], lF: [70, 100, 0], lN
 const SL4 = { t: -56, h: -70, aF: [40, -10], aN: [30, -14], lF: [40, 100, 0], lN: [128, 104, 30], r: [58, 0] };
 const UWS = P(WS, { t: -84 });
 const UKSL = { t: -98, h: -92, aF: [-20, -40], aN: [-10, -50], lF: [18, 40, 0], lN: [92, 94, 0] };
+const PGA = { N: 'gancho', F: 'sobre' }, PGB = { N: 'sobre', F: 'gancho' };
 const PM0 = { t: -86, h: -84, aN: [-22, -78], aF: [16, 72], lF: [70, 100, 0], lN: [110, 96, 10] };
 const PM1 = { t: -86, h: -84, aN: [16, 72], aF: [-22, -78], lF: [70, 100, 0], lN: [110, 96, 10] };
 const BL1 = { t: -80, h: -78, aN: [8, 22], aF: [2, 18], lF: [62, 106, 0], lN: [116, 100, 12], r: [10, 0] };
@@ -187,7 +190,7 @@ NEW.push(
     src: 'USA Wrestling (Erin Vandiver, vía Dick’s Pro Tips); Evolve MMA; BJJ Fanatics (Rustam Chsiev)' },
   { id: 'pummel', n: 'Pummeling', num: 'PU', d: ['gr'], lv: 1, pl: 'F', fx: 'wN', sum: 'Lucha por los ganchos: un brazo por debajo y otro por encima, alternando.',
     f: [{ n: 'Gancho derecho', p: PM0 }, { n: 'Cambiá', p: PM1, d: 0.38 }, { p: PM1, d: 0.12 }, { n: 'Cambiá otra vez', p: PM0, d: 0.38 }, { p: PM0, d: 0.12 }],
-    uke: [{ p: PM1, x: 52 }, { p: PM0, x: 52 }, { p: PM0, x: 52 }, { p: PM1, x: 52 }, { p: PM1, x: 52 }],
+    uke: [{ p: PM1, x: 52, tg: PGA, ug: PGB, lado: 0.09 }, { p: PM0, x: 52, tg: PGB, ug: PGA, lado: 0.09 }, { p: PM0, x: 52, tg: PGB, ug: PGA, lado: 0.09 }, { p: PM1, x: 52, tg: PGA, ug: PGB, lado: 0.09 }, { p: PM1, x: 52, tg: PGA, ug: PGB, lado: 0.09 }],
     hits: [{ f: 1, c: [{ k: 'tilt', max: 25, tol: 25, w: 1.5, m: 'Pecho arriba y cadera cerca, sin agacharte' }, { k: 'ang', p: ['Rs', 'Re', 'Rw'], max: 130, tol: 40, w: 1, m: 'Codos doblados y pegados al cuerpo' }] }],
     how: ['Pecho contra pecho, cadera cerca y codos adentro.', 'Meté un brazo por debajo del brazo del rival (gancho) mientras el otro queda por encima.', 'Cambiá: el brazo de abajo sale por fuera y el de arriba entra por dentro.', 'Acercá el cuerpo antes de cerrar las manos y seguí el ritmo sin pausa.'],
     err: ['Buscar cerrar las manos con la cadera lejos.', 'Abrir los codos.', 'Agacharse y perder la postura.'],
@@ -223,16 +226,17 @@ const UP = (x) => body({ t: -100, h: -95, hip: [0, -46], fN: [28, 0], lF: [100, 
 const MG = P(GUARD, { t: -97, h: -88, aF: [45, -62], aN: [55, -85] });
 const mguard = (x, o) => body({ t: -97, h: -88, hip: [x, -78], fF: [x + 22, 0], fN: [x - 20, 0, 10], aF: [45, -62], aN: [55, -85], ...o });
 const uguard = o => body({ t: -96, h: -88, hip: [0, -78], fF: [22, 0], fN: [-20, 0, 10], aF: [45, -62], aN: [55, -85], ...o });
-const BACK = [{ n: 'El compañero se levanta', d: 0.8 }, { n: 'Vuelven a la posición inicial', d: 0.7 }, { d: 0.3 }];
+const BACK = [{ n: 'El compañero se levanta', d: 1.3, via: LEVANTA }, { n: 'Vuelven a la posición inicial', d: 0.7 }, { d: 0.3 }];
 
+const LD = 0.19, LS = 0.12, LC = 0.09, LP = 0.17;   // cuánto se corre el compañero hacia el costado, en metros, para que la cabeza quede al lado y no adentro del cuerpo
 const PSK = duo([
   { n: 'Agarre de manga y solapa', t: ST0, u: ST0, x: 74, tg: GR, ug: GR },
   { n: 'Retrocede y lo hace avanzar', d: 0.5, t: body({ t: -92, hip: [-10, -80], fN: [-2, 0], fF: [-22, 0] }), u: body({ t: -84, hip: [0, -80], fN: [20, -6, 20], fF: [-8, 0] }), x: 68, tg: GR, ug: GR },
   { n: 'Su pie está por apoyarse', d: 0.3, t: body({ t: -94, hip: [-8, -80], fF: [-20, 0], fN: [8, -6, 10] }), u: body({ t: -84, hip: [4, -80], fN: [24, -2, 5], fF: [-6, 0] }), x: 64, tg: GR, ug: GR },
   { n: 'Barré el pie con la planta', d: 0.22, e: 'o', t: body({ t: -100, h: -94, hip: [-6, -78], fF: [-20, 0], fN: [36, -6, -30] }), u: body({ t: -110, h: -104, hip: [0, -78], lN: [14, 30, 0], fF: [-8, 0] }), x: 66, up: 4, tg: GR, ug: GR },
   { n: 'Girá los brazos como un volante', d: 0.3, t: body({ t: -104, h: -98, hip: [-8, -79], fF: [-20, 0], fN: [10, 0] }), u: body({ t: -168, h: -150, hip: [0, -60], lN: [-30, -16, 0], lF: [-14, 0, 0], aN: [-60, -70], aF: [60, 80] }), x: 74, up: 30, tg: GR },
-  { n: 'Cae: control de la manga', d: 0.3, e: 'o', t: body({ t: -76, h: -76, hip: [-4, -79], fF: [-18, 0], fN: [12, 0], aF: [40, -60] }), u: LIE(), x: 82, tg: { N: 'manga' } },
-  { d: 0.6, t: body({ t: -78, h: -78, hip: [-4, -79], fF: [-18, 0], fN: [12, 0], aF: [40, -60] }), u: LIE({ aF: [30, 20] }), x: 82, tg: { N: 'manga' } },
+  { n: 'Cae: control de la manga', d: 0.3, e: 'o', t: body({ t: -50, h: -60, hip: [0, -74], fF: [-18, 0], fN: [24, 0], aF: [40, -60] }), u: LIE(), x: 82, tg: { N: 'manga' }, g3: { N: 'muneca' }, u3: { N: 'mano' } },
+  { d: 0.6, t: body({ t: -50, h: -62, hip: [0, -74], fF: [-18, 0], fN: [24, 0], aF: [40, -60] }), u: LIE({ aF: [30, 20] }), x: 82, tg: { N: 'manga' }, g3: { N: 'muneca' }, u3: { N: 'mano' } },
   { ...BACK[0], t: body({ t: -90, hip: [0, -81], fN: [6, 0], fF: [-8, 0], aN: [70, -10], aF: [60, -20] }), u: UP(), x: 84 },
   { ...BACK[1], t: ST0, u: ST0, x: 74, tg: GR, ug: GR }, { ...BACK[2], t: ST0, u: ST0, x: 74, tg: GR, ug: GR }
 ]);
@@ -243,8 +247,8 @@ const BTK = duo([
   { n: 'Paso profundo por fuera de su pie', d: 0.4, t: body({ t: -84, hip: [42, -78], fF: [62, 0], fN: [22, -4, 25] }), u: body({ t: -110, h: -104, hip: [-8, -79], fN: [6, 0, -16], fF: [-6, 0] }), x: 78, tg: GR, ug: GR },
   { n: 'Pierna estirada detrás de las suyas', d: 0.35, t: body({ t: -70, h: -76, hip: [50, -72], fF: [62, 0], fN: [114, 0, 10] }), u: body({ t: -112, h: -106, hip: [-8, -79], fN: [6, 0, -16], fF: [-6, 0] }), x: 80, tg: GR, ug: GR },
   { n: 'Empujá con el pecho: tropieza con tu pierna', d: 0.3, e: 'o', t: body({ t: -50, h: -60, hip: [56, -66], fF: [62, 0], fN: [114, 0, 10] }), u: body({ t: -150, h: -136, hip: [0, -66], lN: [10, 50, 0], lF: [20, 60, 0], aN: [-60, -70], aF: [60, 80] }), x: 90, up: 14, tg: GR },
-  { n: 'Cae de espaldas: bajás con él', d: 0.3, e: 'o', t: KNEEL(66, { aF: [40, 60] }), u: LIE(), x: 104, tg: { N: 'manga', F: 'solapa' } },
-  { n: 'Control arriba', d: 0.6, t: KNEEL(66), u: LIE({ aF: [30, 20] }), x: 104, tg: { N: 'manga', F: 'solapa' } },
+  { n: 'Cae de espaldas: bajás con él', d: 0.3, e: 'o', t: KNEEL(66, { aF: [40, 60] }), u: LIE(), x: 104, tg: { N: 'manga', F: 'solapa' }, g3: { N: 'manga', F: 'pecho' } },
+  { n: 'Control arriba', d: 0.6, t: KNEEL(66), u: LIE({ aF: [30, 20] }), x: 104, tg: { N: 'manga', F: 'solapa' }, g3: { N: 'manga', F: 'pecho' } },
   { ...BACK[0], t: body({ t: -90, hip: [30, -81], fN: [36, 0], fF: [22, 0], aN: [70, -10], aF: [60, -20] }), u: UP(), x: 100 },
   { ...BACK[1], t: ST0, u: ST0, x: 74, tg: GR, ug: GR }, { ...BACK[2], t: ST0, u: ST0, x: 74, tg: GR, ug: GR }
 ]);
@@ -252,12 +256,12 @@ const BTK = duo([
 const DLK = duo([
   { n: 'Guardia frente a frente', t: mguard(0), u: uguard(), x: 108 },
   { n: 'Cambio de nivel: cadera abajo, espalda recta', d: 0.35, t: body({ t: -72, h: -88, hip: [4, -60], fF: [28, 0], fN: [-24, 0, 20], aF: [30, -20], aN: [24, -10] }), u: uguard(), x: 108 },
-  { n: 'Paso de penetración: rodilla al piso entre sus pies', d: 0.3, e: 'o', t: body({ t: -40, h: -66, hip: [52, -48], fF: [82, 0], lN: [118, 178, 175] }), u: uguard({ t: -100 }), x: 106, tg: { N: 'corva', F: 'corva2' } },
-  { n: 'Abrazá detrás de las rodillas, cabeza pegada', d: 0.25, t: body({ t: -38, h: -64, hip: [56, -48], fF: [84, 0], lN: [118, 178, 175] }), u: uguard({ t: -104, aN: [80, 40], aF: [70, 30] }), x: 106, tg: { N: 'corva', F: 'corva2' }, ug: { N: 'espalda', F: 'espalda' } },
-  { n: 'Subí la pierna de atrás', d: 0.35, t: body({ t: -48, h: -66, hip: [62, -62], fF: [86, 0], fN: [52, 0, 10] }), u: body({ t: -112, h: -104, hip: [0, -78], fF: [8, 0], fN: [-6, 0], aN: [80, 40], aF: [70, 30] }), x: 108, tg: { N: 'corva', F: 'corva2' }, ug: { N: 'espalda', F: 'espalda' } },
-  { n: 'Empujá en ángulo con el hombro', d: 0.3, e: 'o', t: body({ t: -36, h: -56, hip: [82, -56], fF: [106, 0], fN: [60, 0, 20] }), u: body({ t: -150, h: -136, hip: [0, -66], lN: [-10, 30, 0], lF: [0, 40, 0], aN: [-40, -60], aF: [60, 80] }), x: 122, up: 12, tg: { N: 'corva', F: 'corva2' } },
-  { n: 'Cae: terminás arriba controlando', d: 0.3, e: 'o', t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0] }), x: 128, tg: { N: 'cintura', F: 'solapa' } },
-  { d: 0.6, t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0], aF: [30, 20] }), x: 128, tg: { N: 'cintura', F: 'solapa' } },
+  { n: 'Paso de penetración: rodilla al piso entre sus pies', d: 0.3, e: 'o', t: body({ t: -40, h: -66, hip: [52, -48], fF: [82, 0], lN: [118, 178, 175] }), u: uguard({ t: -100 }), x: 106, tg: { N: 'corva', F: 'corva2' }, g3: { N: 'corva', F: 'corva' }, lado: LD },
+  { n: 'Abrazá detrás de las rodillas, cabeza pegada', d: 0.25, t: body({ t: -38, h: -64, hip: [56, -48], fF: [84, 0], lN: [118, 178, 175] }), u: uguard({ t: -104, aN: [80, 40], aF: [70, 30] }), x: 106, tg: { N: 'corva', F: 'corva2' }, g3: { N: 'corva', F: 'corva' }, lado: LD, ug: { N: 'espalda', F: 'espalda' }, u3: { N: 'lomo', F: 'lomo' } },
+  { n: 'Subí la pierna de atrás', d: 0.35, t: body({ t: -48, h: -66, hip: [62, -62], fF: [86, 0], fN: [52, 0, 10] }), u: body({ t: -112, h: -104, hip: [0, -78], fF: [8, 0], fN: [-6, 0], aN: [80, 40], aF: [70, 30] }), x: 108, tg: { N: 'corva', F: 'corva2' }, g3: { N: 'corva', F: 'corva' }, lado: LD, ug: { N: 'espalda', F: 'espalda' }, u3: { N: 'lomo', F: 'lomo' } },
+  { n: 'Empujá en ángulo con el hombro', d: 0.3, e: 'o', t: body({ t: -36, h: -56, hip: [82, -56], fF: [106, 0], fN: [60, 0, 20] }), u: body({ t: -150, h: -136, hip: [0, -66], lN: [-10, 30, 0], lF: [0, 40, 0], aN: [-40, -60], aF: [60, 80] }), x: 122, up: 12, tg: { N: 'corva', F: 'corva2' }, g3: { N: 'corva', F: 'corva' }, lado: LD },
+  { n: 'Cae: terminás arriba controlando', d: 0.3, e: 'o', t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0] }), x: 128, tg: { N: 'cintura', F: 'solapa' }, g3: { N: 'cadera', F: 'pecho' } },
+  { d: 0.6, t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0], aF: [30, 20] }), x: 128, tg: { N: 'cintura', F: 'solapa' }, g3: { N: 'cadera', F: 'pecho' } },
   { ...BACK[0], t: mguard(40), u: UP(), x: 124 },
   { ...BACK[1], t: mguard(0), u: uguard(), x: 108 }, { ...BACK[2], t: mguard(0), u: uguard(), x: 108 }
 ]);
@@ -265,42 +269,42 @@ const DLK = duo([
 const SLK = duo([
   { n: 'Guardia de lucha', t: mguard(0), u: uguard(), x: 108 },
   { n: 'Cambio de nivel', d: 0.35, t: body({ t: -72, h: -88, hip: [4, -60], fF: [28, 0], fN: [-24, 0, 20], aF: [30, -20], aN: [24, -10] }), u: uguard(), x: 108 },
-  { n: 'Penetración a su pierna adelantada, cabeza adentro', d: 0.3, e: 'o', t: body({ t: -46, h: -70, hip: [50, -48], fF: [80, 0], lN: [118, 178, 175] }), u: uguard({ t: -100 }), x: 108, tg: { N: 'corva2', F: 'tobillo2' } },
-  { n: 'Abrazá la pierna y subí con ella', d: 0.4, t: body({ t: -76, h: -84, hip: [58, -74], fF: [76, 0], fN: [40, 0, 10] }), u: body({ t: -100, h: -94, hip: [0, -80], fN: [-18, 0], lF: [24, 70, 0], aN: [60, 20], aF: [50, 10] }), x: 104, tg: { N: 'corva2', F: 'tobillo2' }, ug: { N: 'hombro', F: 'espalda' } },
-  { n: 'Pierna entre tus rodillas, cabeza en su pecho', d: 0.3, t: body({ t: -70, h: -80, hip: [62, -72], fF: [80, 0], fN: [42, 0, 10] }), u: body({ t: -104, h: -96, hip: [0, -80], fN: [-16, 0], lF: [20, 74, 0], aN: [60, 20], aF: [50, 10] }), x: 104, tg: { N: 'corva2', F: 'tobillo2' }, ug: { N: 'hombro', F: 'espalda' } },
-  { n: 'Girá y empujá al costado', d: 0.3, e: 'o', t: body({ t: -50, h: -62, hip: [80, -62], fF: [100, 0], fN: [56, 0, 20] }), u: body({ t: -150, h: -136, hip: [0, -66], lN: [60, 80, 0], lF: [-10, 20, 0], aN: [-40, -60], aF: [60, 80] }), x: 118, up: 14, tg: { N: 'corva2', F: 'tobillo2' } },
-  { n: 'Cae: control arriba', d: 0.3, e: 'o', t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0] }), x: 128, tg: { N: 'cintura', F: 'solapa' } },
-  { d: 0.6, t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0], aF: [30, 20] }), x: 128, tg: { N: 'cintura', F: 'solapa' } },
+  { n: 'Penetración a su pierna adelantada, cabeza adentro', d: 0.3, e: 'o', t: body({ t: -46, h: -70, hip: [50, -48], fF: [80, 0], lN: [118, 178, 175] }), u: uguard({ t: -100 }), x: 108, tg: { N: 'corva2', F: 'tobillo2' }, g3: { N: 'pierna', F: 'pierna' }, lado: LS },
+  { n: 'Abrazá la pierna y subí con ella', d: 0.4, t: body({ t: -76, h: -84, hip: [58, -74], fF: [76, 0], fN: [40, 0, 10] }), u: body({ t: -100, h: -94, hip: [0, -80], fN: [-18, 0], lF: [24, 70, 0], aN: [60, 20], aF: [50, 10] }), x: 104, tg: { N: 'corva2', F: 'tobillo2' }, g3: { N: 'pierna', F: 'pierna' }, lado: LS, ug: { N: 'hombro', F: 'espalda' }, u3: { N: 'lomo', F: 'lomo' } },
+  { n: 'Pierna entre tus rodillas, cabeza en su pecho', d: 0.3, t: body({ t: -70, h: -80, hip: [62, -72], fF: [80, 0], fN: [42, 0, 10] }), u: body({ t: -104, h: -96, hip: [0, -80], fN: [-16, 0], lF: [20, 74, 0], aN: [60, 20], aF: [50, 10] }), x: 104, tg: { N: 'corva2', F: 'tobillo2' }, g3: { N: 'pierna', F: 'pierna' }, lado: LS, ug: { N: 'hombro', F: 'espalda' }, u3: { N: 'lomo', F: 'lomo' } },
+  { n: 'Girá y empujá al costado', d: 0.3, e: 'o', t: body({ t: -50, h: -62, hip: [80, -62], fF: [100, 0], fN: [56, 0, 20] }), u: body({ t: -150, h: -136, hip: [0, -66], lN: [60, 80, 0], lF: [-10, 20, 0], aN: [-40, -60], aF: [60, 80] }), x: 118, up: 14, tg: { N: 'corva2', F: 'tobillo2' }, g3: { N: 'pierna', F: 'pierna' }, lado: LS },
+  { n: 'Cae: control arriba', d: 0.3, e: 'o', t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0] }), x: 128, tg: { N: 'cintura', F: 'solapa' }, g3: { N: 'cadera', F: 'pecho' } },
+  { d: 0.6, t: KNEEL(84), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0], aF: [30, 20] }), x: 128, tg: { N: 'cintura', F: 'solapa' }, g3: { N: 'cadera', F: 'pecho' } },
   { ...BACK[0], t: mguard(40), u: UP(), x: 124 },
   { ...BACK[1], t: mguard(0), u: uguard(), x: 108 }, { ...BACK[2], t: mguard(0), u: uguard(), x: 108 }
 ]);
 
 const CL0 = body({ t: -86, h: -84, hip: [0, -80], fF: [14, 0], fN: [-14, 0, 10] });
 const BLK = duo([
-  { n: 'Ganchos: pecho contra pecho', t: CL0, u: CL0, x: 54, tg: { N: 'axila', F: 'hombro' }, ug: { N: 'hombro', F: 'axila' } },
-  { n: 'Cerrá las manos en su cintura', d: 0.4, t: body({ t: -82, h: -80, hip: [6, -78], fF: [20, 0], fN: [-12, 0, 10] }), u: CL0, x: 52, tg: { N: 'cintura', F: 'cintura' }, ug: { N: 'hombro', F: 'nuca' } },
-  { n: 'Bajá tu cadera debajo de la suya', d: 0.35, t: body({ t: -80, h: -76, hip: [12, -62], fF: [24, 0], fN: [-6, 0, 10] }), u: body({ t: -84, hip: [0, -80], fF: [14, 0], fN: [-14, 0, 10] }), x: 50, tg: { N: 'cintura', F: 'cintura' }, ug: { N: 'hombro', F: 'nuca' } },
-  { n: 'Levantá estirando las piernas', d: 0.35, e: 'o', t: body({ t: -98, h: -94, hip: [12, -82], fF: [24, 0], fN: [-6, 0] }), u: body({ t: -80, hip: [0, -80], lF: [100, 110, 40], lN: [80, 100, 40] }), x: 46, up: 22, tg: { N: 'cintura', F: 'cintura' }, ug: { N: 'hombro', F: 'nuca' } },
-  { n: 'Girá la cadera y bajalo de costado', d: 0.35, t: body({ t: -70, h: -74, hip: [24, -72], fF: [44, 0], fN: [0, 0, 10] }), u: body({ t: -160, h: -150, hip: [0, -60], lN: [-30, -10, 0], lF: [-20, 0, 0], aN: [-30, -50], aF: [50, 70] }), x: 64, up: 30, tg: { N: 'cintura', F: 'espalda' } },
-  { n: 'Cae: terminás encima', d: 0.3, e: 'o', t: KNEEL(40, { t: -54, h: -66 }), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0] }), x: 84, tg: { N: 'cintura', F: 'solapa' } },
-  { d: 0.6, t: KNEEL(40, { t: -54, h: -66 }), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0], aF: [30, 20] }), x: 84, tg: { N: 'cintura', F: 'solapa' } },
+  { n: 'Ganchos: pecho contra pecho', t: CL0, u: CL0, x: 54, tg: { N: 'axila', F: 'hombro' }, ug: { N: 'hombro', F: 'axila' }, g3: { N: 'gancho', F: 'sobre' }, u3: { N: 'sobre', F: 'gancho' }, lado: LC },
+  { n: 'Cerrá las manos en su cintura', d: 0.4, t: body({ t: -82, h: -80, hip: [6, -78], fF: [20, 0], fN: [-12, 0, 10] }), u: CL0, x: 52, tg: { N: 'cintura', F: 'cintura' }, ug: { N: 'hombro', F: 'nuca' }, u3: { N: 'hombro', F: 'hombro' }, lado: LC },
+  { n: 'Bajá tu cadera debajo de la suya', d: 0.35, t: body({ t: -80, h: -76, hip: [12, -62], fF: [24, 0], fN: [-6, 0, 10] }), u: body({ t: -84, hip: [0, -80], fF: [14, 0], fN: [-14, 0, 10] }), x: 50, tg: { N: 'cintura', F: 'cintura' }, ug: { N: 'hombro', F: 'nuca' }, u3: { N: 'hombro', F: 'hombro' }, lado: LC },
+  { n: 'Levantá estirando las piernas', d: 0.35, e: 'o', t: body({ t: -98, h: -94, hip: [12, -82], fF: [24, 0], fN: [-6, 0] }), u: body({ t: -80, hip: [0, -80], lF: [100, 110, 40], lN: [80, 100, 40] }), x: 46, up: 22, tg: { N: 'cintura', F: 'cintura' }, ug: { N: 'hombro', F: 'nuca' }, u3: { N: 'hombro', F: 'hombro' }, lado: LC },
+  { n: 'Girá la cadera y bajalo de costado', d: 0.35, t: body({ t: -70, h: -74, hip: [24, -72], fF: [44, 0], fN: [0, 0, 10] }), u: body({ t: -160, h: -150, hip: [0, -60], lN: [-30, -10, 0], lF: [-20, 0, 0], aN: [-30, -50], aF: [50, 70] }), x: 64, up: 30, tg: { N: 'cintura', F: 'espalda' }, g3: { N: 'cintura', F: 'cintura' } },
+  { n: 'Cae: terminás encima', d: 0.3, e: 'o', t: KNEEL(40, { t: -54, h: -66 }), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0] }), x: 84, tg: { N: 'cintura', F: 'solapa' }, g3: { N: 'cadera', F: 'pecho' } },
+  { d: 0.6, t: KNEEL(40, { t: -54, h: -66 }), u: LIE({ lN: [-40, 10, 0], lF: [-30, 20, 0], aF: [30, 20] }), x: 84, tg: { N: 'cintura', F: 'solapa' }, g3: { N: 'cadera', F: 'pecho' } },
   { ...BACK[0], t: body({ t: -90, hip: [10, -81], fN: [16, 0], fF: [2, 0], aN: [70, -10], aF: [60, -20] }), u: UP(), x: 80 },
-  { ...BACK[1], t: CL0, u: CL0, x: 54, tg: { N: 'axila', F: 'hombro' }, ug: { N: 'hombro', F: 'axila' } }, { ...BACK[2], t: CL0, u: CL0, x: 54, tg: { N: 'axila', F: 'hombro' }, ug: { N: 'hombro', F: 'axila' } }
+  { ...BACK[1], t: CL0, u: CL0, x: 54, tg: { N: 'axila', F: 'hombro' }, ug: { N: 'hombro', F: 'axila' }, g3: { N: 'gancho', F: 'sobre' }, u3: { N: 'sobre', F: 'gancho' }, lado: LC }, { ...BACK[2], t: CL0, u: CL0, x: 54, tg: { N: 'axila', F: 'hombro' }, ug: { N: 'hombro', F: 'axila' }, g3: { N: 'gancho', F: 'sobre' }, u3: { N: 'sobre', F: 'gancho' }, lado: LC }
 ]);
 
 const SPK = duo([
   { n: 'Guardia: leé al rival', t: mguard(0), u: uguard(), x: 104 },
   { n: 'El rival cambia de nivel y entra', d: 0.3, t: mguard(0, { hip: [0, -74] }), u: body({ t: -60, h: -84, hip: [0, -56], fF: [26, 0], fN: [-26, 0, 20], aF: [30, -10], aN: [24, 0] }), x: 92 },
-  { n: 'Tirá las piernas atrás de golpe', d: 0.22, e: 'o', t: { ...SPR, r: [-14, 0] }, u: body({ t: -22, h: -40, hip: [0, -38], lF: [70, 150, 0], lN: [110, 180, 0], aN: [10, 0], aF: [20, 10] }), x: 66, tg: { N: 'espalda', F: 'nuca' } },
-  { n: 'Cadera al piso, peso sobre su espalda', d: 0.3, t: { ...SPR, t: -30, r: [-16, 0] }, u: body({ t: -10, h: -20, hip: [0, -34], lF: [96, 182, 0], lN: [112, 184, 0], aN: [20, 10], aF: [30, 20] }), x: 72, tg: { N: 'espalda', F: 'nuca' } },
-  { d: 0.4, t: { ...SPR, t: -30, r: [-16, 0] }, u: body({ t: -10, h: -20, hip: [0, -34], lF: [96, 182, 0], lN: [112, 184, 0], aN: [20, 10], aF: [30, 20] }), x: 72, tg: { N: 'espalda', F: 'nuca' } },
+  { n: 'Tirá las piernas atrás de golpe', d: 0.22, e: 'o', t: { ...SPR, t: -38, lF: [154, 154, 100], lN: [157, 157, 100], r: [-14, 0] }, u: body({ t: -6, h: -16, hip: [0, -44], lF: [66, 150, 0], lN: [106, 180, 0], aN: [40, 0], aF: [50, 10] }), x: 66, tg: { N: 'espalda', F: 'nuca' }, g3: { N: 'lomo', F: 'lomo' }, lado: LP },
+  { n: 'Cadera al piso, peso sobre su espalda', d: 0.3, t: { ...SPR, t: -20, h: -30, lF: [160, 160, 100], lN: [163, 163, 100], r: [-16, 0] }, u: body({ t: 14, h: 24, hip: [0, -42], lF: [84, 182, 0], lN: [100, 184, 0], aN: [70, 20], aF: [80, 30] }), x: 72, tg: { N: 'espalda', F: 'nuca' }, g3: { N: 'lomo', F: 'lomo' }, lado: LP },
+  { d: 0.4, t: { ...SPR, t: -20, h: -30, lF: [160, 160, 100], lN: [163, 163, 100], r: [-16, 0] }, u: body({ t: 14, h: 24, hip: [0, -42], lF: [84, 182, 0], lN: [100, 184, 0], aN: [70, 20], aF: [80, 30] }), x: 72, tg: { N: 'espalda', F: 'nuca' }, g3: { N: 'lomo', F: 'lomo' }, lado: LP },
   { n: 'Empujá su cabeza y volvé a la guardia', d: 0.5, t: mguard(-8), u: body({ t: -60, h: -80, hip: [0, -56], fF: [26, 0], fN: [-26, 0, 20], aF: [30, -10], aN: [24, 0] }), x: 100 },
   { d: 0.4, t: mguard(0), u: uguard(), x: 104 }
 ]);
 
 // ---------- Boxeo: pies, esquiva y agilidad ----------
 const SD1 = P(GUARD, { lF: [44, 100, 0], r: [8, 0] }), SD2 = P(GUARD, { r: [28, 0] }), SD3 = P(GUARD, { lN: [136, 100, 14], r: [20, 0] });
-const RL1 = { t: -62, h: -72, aF: [48, -62], aN: [58, -82], lF: [8, 112, 0], lN: [158, 84, 30], r: [6, 0] }, RL2 = P(GUARD, { r: [12, 0] });
+const RL1 = { t: -62, h: -72, aF: [48, -62], aN: [58, -82], lF: legTo([0, -60], 2.6), lN: legTo([0, -60], -36.6, -6, 40), r: [6, 0] }, RL2 = P(GUARD, { r: [12, 0] });
 const LA1 = { t: -84, h: -88, aF: [30, -75], aN: [40, -95], lF: [86, 96, 10], lN: [62, 118, 40] };
 const LA2 = { t: -84, h: -88, aF: [30, -75], aN: [40, -95], lN: [94, 92, 10], lF: [68, 122, 40] };
 const HP1 = P(GUARD, { t: -92, lN: [92, 218, 230] }), HP2 = P(HP1, { lF: [78, 112, 20], r: [20, -18] }), HP3 = P(HP1, { lF: [68, 114, 0], r: [40, 0] }), HP4 = P(HP1, { lF: [78, 112, 20], r: [20, -18] });
