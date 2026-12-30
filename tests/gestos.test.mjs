@@ -1,4 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { crearGestos } from '../pelea-gestos.js';
 // una persona de frente en un cuadro de 1000 x 1000: nariz, hombros, codos, muñecas y cadera
 function cuerpo({ li = [0.56, 0.33], ld = [0.44, 0.33], corre = 0, baja = 0, vis = 1 } = {}) {
@@ -21,3 +22,19 @@ test('un golpe con la otra mano caída puntúa menos, y un brazo que se levanta 
   const [h, u] = listo(); let n = 0; for (let i = 0; i <= 60; i++) { u.v += 1 / 30; n += h.lee(cuerpo({ li: [0.56 + 0.34 * i / 60, 0.33] }), null, 1000, 1000, u.v).golpes.length; } assert.equal(n, 0);
 });
 test('si la cámara no te ve bien no inventa nada', () => { const [g, t] = listo(); const r = pasa(g, t, 3, { vis: 0.1 }); assert.equal(r.ok, false); assert.equal(g.lee(null, null, 1000, 1000, 9).ok, false); });
+test('la esquiva dice hacia dónde: izquierda y derecha de la persona, y agachado', () => {
+  const [g, t] = listo(), v = c => { const r = pasa(g, t, 4, c); pasa(g, t, 4, {}); return [r.izq, r.der, r.abajo]; };
+  assert.deepEqual(v({ corre: 0.11 }), [true, false, false], 'la derecha del cuadro es tu izquierda'); assert.deepEqual(v({ corre: -0.11 }), [false, true, false]); assert.deepEqual(v({ baja: 0.1 }), [false, false, true]); assert.deepEqual(v({}), [false, false, false]);
+});
+test('con un ataque en camino, esquivar temprano y aguantar sigue contando', () => {
+  const [g, t] = listo(); g.fija(true); assert.equal(pasa(g, t, 75, { corre: 0.11 }).izq, true, 'dos segundos y medio aguantando'); g.fija(false); assert.equal(pasa(g, t, 4, {}).esquiva, false, 'y al volver no queda corrido');
+});
+test('con posturas reales de MediaPipe, la esquiva del coach a su derecha se lee a la derecha desde los tres lugares', () => {
+  const D = JSON.parse(fs.readFileSync(new URL('./datos/posturas.json', import.meta.url)));
+  const abre = c => { const l = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0 })); D.puntos.forEach((i, k) => { const [x, y, , v] = c.slice(k * 7, k * 7 + 7).map(n => n / 1000); l[i] = { x, y, visibility: v }; }); return l; };
+  for (const [n, T] of Object.entries(D.tomas)) for (const mov of ['esquiva', 'idle', 'jab']) {
+    const g = crearGestos(), lee = c => g.lee(abre(c), null, D.ancho, D.alto, t += 1 / D.fps); let t = 0;
+    for (const c of [...T.idle, ...T.idle, ...T.idle]) lee(c);
+    const r = T[mov].map(lee); assert.equal(r.filter(x => x.der).length >= 5, mov === 'esquiva', `${mov} ${n}`); assert.ok(r.every(x => !x.izq), `${mov} ${n}: nunca a la izquierda`);
+  }
+});
