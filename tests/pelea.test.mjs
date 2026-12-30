@@ -1,18 +1,20 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { crearPelea, RIVALES, ORDEN, ROUNDS, SEG, PAUSA, LAG, DANO, BONO, multDe, abierto, siguiente, tecnicasDe, aCorregir, consejo, ZONA, ATAQUE, DEFENSA } from '../pelea-motor.js';
+import { crearPelea, RIVALES, ORDEN, ROUNDS, SEG, PAUSA, LAG, DANO, BONO, BONO_JUSTO, LADO, multDe, abierto, siguiente, tecnicasDe, aCorregir, consejo, ZONA, ATAQUE, DEFENSA } from '../pelea-motor.js';
 import { M } from '../moves.js'; import '../moves2.js';
 const azar = s => () => (s = (s * 16807) % 2147483647) / 2147483647, dt = 1 / 30;
 // avanza hasta que pase algo de ese tipo y lo devuelve; mientras tanto 'cada' deja jugar
 const hasta = (p, k, cada = () => {}, max = 30 * 400) => { for (let i = 0; i < max; i++) { cada(p); p.tick(dt); const e = p.eventos().find(x => x.k === k); if (e) return e; } return null; };
+// la defensa que pide una marca, hecha para el lado que pide
+const hecha = d => ({ [d.pide]: true, ...(d.pide === 'esquiva' ? { [d.lado === 'libre' ? 'der' : d.lado]: true } : {}) });
 const pegaTodo = s => p => { for (const m of p.abiertas()) p.punto(m.n, s); };
-const defiende = bien => p => { const d = p.E.cola.find(m => m.k === 'defensa'); p.defensa(d && bien && p.E.tr >= d.at - 0.1 ? { [d.pide]: true } : {}); };
+const defiende = bien => p => { const d = p.E.cola.find(m => m.k === 'defensa'); p.defensa(d && bien && p.E.tr >= d.at - 0.1 ? hecha(d) : {}); };
 // jugador simulado: técnica media q (las patadas le cuestan más) y acierta la defensa con probabilidad h
 const DIF = { rkick: 0.1, lowkick: 0.08, teep: 0.1, knee: 0.08, elbow: 0.05, upper: 0.05, hook: 0.03 };
 function juega({ rival, q, h, seed, practica = false }) {
   const r2 = azar(seed * 3 + 1), p = crearPelea({ rival, rng: azar(seed), practica }), plan = {};
   for (let i = 0; i < 30 * 400 && p.E.fase !== 'fin'; i++) {
     for (const m of p.abiertas()) if (m.s == null) p.punto(m.n, Math.max(0, Math.min(1, q - (DIF[m.id] || 0) + (r2() - 0.5) * 0.5)));
-    const d = p.E.cola.find(m => m.k === 'defensa'), def = {}; if (d) { if (!(d.n in plan)) plan[d.n] = r2() < h; if (plan[d.n] && p.E.tr >= d.at - 0.1) def[d.pide] = true; }
+    const d = p.E.cola.find(m => m.k === 'defensa'), def = {}; if (d) { if (!(d.n in plan)) plan[d.n] = r2() < h; if (plan[d.n] && p.E.tr >= d.at - 0.1) Object.assign(def, hecha(d)); }
     p.defensa(def); p.tick(dt); p.eventos();
   }
   return p.E;
@@ -30,7 +32,7 @@ test('el combo multiplica el daño por 1,5, 2 y 3, y un Fallo lo corta', () => {
   const cada = q => { pegaTodo(s)(q); defiende(true)(q); };
   for (let i = 0; i < 8; i++) d.push(hasta(p, 'nota', cada));
   assert.deepEqual(d.map(e => e.combo), [1, 2, 3, 4, 5, 6, 7, 8]); assert.deepEqual(d.map(e => e.mult), [1, 1, 1.5, 1.5, 2, 2, 2, 3]);
-  d.forEach(e => assert.equal(e.d, 10 * e.mult * (e.bono ? BONO : 1)));
+  d.forEach(e => assert.equal(e.d, 10 * e.mult * e.bx));
   s = 0.1; const f = hasta(p, 'nota', cada); assert.equal(f.combo, 0); assert.equal(p.E.mult, 1); s = 0.5; assert.equal(hasta(p, 'nota', cada).combo, 0, 'un OK no suma combo');
 });
 test('la técnica se puntúa solo en su ventana, y queda la mejor lectura', () => {
@@ -48,8 +50,8 @@ test('si no defendés, tu vida baja y se corta el combo', () => {
   const e = hasta(p, 'llega', pegaTodo(0.95)); assert.equal(e.res, 'limpio'); assert.equal(e.d, RIVALES.principiante.dano); assert.equal(p.E.vos, 100 - e.d); assert.equal(p.E.combo, 0);
 });
 test('una buena defensa no cuesta vida y el próximo golpe pega más fuerte', () => {
-  const p = crearPelea({ rng: azar(4) }), e = hasta(p, 'llega', defiende(true)); assert.equal(e.res, 'bien'); assert.equal(p.E.vos, 100); assert.equal(p.E.bono, BONO);
-  const n = hasta(p, 'nota', pegaTodo(0.7)); assert.ok(n.bono); assert.equal(n.d, 7 * BONO); assert.equal(p.E.bono, 1); assert.equal(hasta(p, 'nota', pegaTodo(0.7)).bono, false);
+  const p = crearPelea({ rng: azar(4) }), e = hasta(p, 'llega', defiende(true)); assert.equal(e.res, 'bien'); assert.equal(p.E.vos, 100); assert.equal(p.E.bono, e.pide === 'esquiva' ? BONO_JUSTO : BONO); const b = p.E.bono;
+  const n = hasta(p, 'nota', pegaTodo(0.7)); assert.ok(n.bono); assert.equal(n.d, 7 * b); assert.equal(p.E.bono, 1); assert.equal(hasta(p, 'nota', pegaTodo(0.7)).bono, false);
 });
 test('la defensa equivocada frena la mitad, y una defensa vista tarde pero dentro del margen cuenta', () => {
   const p = crearPelea({ rival: 'boxeador', rng: azar(5) }), otra = q => { const d = q.E.cola.find(m => m.k === 'defensa'); q.defensa(d ? { [d.pide === 'cubre' ? 'esquiva' : 'cubre']: true } : {}); };
@@ -76,7 +78,7 @@ test('la pelea siempre termina y la vida no se sale de rango', () => { for (cons
 test('los tres rivales: vida 100, 150 y 200, cada vez más rápidos, y cada uno pide lo suyo', () => {
   assert.deepEqual(ORDEN.map(k => RIVALES[k].vida), [100, 150, 200]); assert.ok(RIVALES.principiante.beat > RIVALES.boxeador.beat && RIVALES.boxeador.beat > RIVALES.muaythai.beat);
   assert.deepEqual(tecnicasDe('principiante').sort(), ['cross', 'jab']); for (const id of ['hook', 'upper']) assert.ok(tecnicasDe('boxeador').includes(id)); for (const id of ['rkick', 'knee', 'elbow', 'lowkick', 'teep']) assert.ok(tecnicasDe('muaythai').includes(id));
-  const pide = k => [...new Set(RIVALES[k].ataques.map(a => a[1]))].sort(); assert.deepEqual(pide('principiante'), ['cubre']); assert.ok(pide('boxeador').includes('esquiva')); assert.ok(pide('muaythai').includes('check'));
+  const pide = k => [...new Set(RIVALES[k].ataques.map(a => a[1]))].sort(); assert.deepEqual(pide('principiante'), ['cubre', 'esquiva']); assert.ok(pide('boxeador').includes('esquiva')); assert.ok(pide('muaythai').includes('check'));
   // todo lo que se pide existe en la biblioteca de técnicas y la cámara lo sabe puntuar
   for (const k of ORDEN) { for (const id of tecnicasDe(k)) { assert.ok(M[id] && M[id].hits && M[id].hits[0].c.length, id); assert.ok(ZONA[id], id); } for (const [a, d] of RIVALES[k].ataques) assert.ok(ATAQUE[a] && DEFENSA[d]); }
 });
@@ -96,4 +98,27 @@ test('el resultado dice qué técnica corregir y da un consejo', () => {
   const st = { tec: { jab: { n: 4, sum: 3.6, msgs: {} }, cross: { n: 3, sum: 1.2, msgs: { 'Extendé el directo por completo': 2, 'Lanzá a la altura del hombro': 1 } } }, def: { cubre: { n: 4, ok: 1 } }, notas: 7, f: 1, mejor: 2 };
   { const c = aCorregir(st); assert.deepEqual([c.id, c.n, c.msg, +c.a.toFixed(3)], ['cross', 3, 'Extendé el directo por completo', 0.4]); } assert.equal(aCorregir({ tec: { jab: { n: 2, sum: 1.9, msgs: {} } } }), null);
   assert.match(consejo(st), /3 de 4 ataques que pedían bloqueo/); assert.match(consejo({ ...st, def: {} }), /Extendé el directo/);
+});
+// lleva la pelea hasta el primer ataque que cumpla la condición, defendiendo bien los anteriores, y hace lo que diga 'como' con ese
+const esquivando = (rival, cual, como) => {
+  for (let s = 1; s < 60; s++) {
+    const p = crearPelea({ rival, rng: azar(s * 97), tolerancia: 0.05 }); let e = null, m = null;
+    for (let i = 0; i < 30 * 60 && !e; i++) { const d = p.E.cola.find(x => x.k === 'defensa'); p.defensa(d ? (cual(d) ? (m = d, como(d, p.E.tr) || {}) : p.E.tr >= d.at - 0.1 ? hecha(d) : {}) : {}); p.tick(dt); e = p.eventos().find(x => x.k === 'llega' && m && x.n === m.n); }
+    if (e) return { e, p };
+  }
+  assert.fail('no apareció ese ataque');
+};
+test('Beto pide esquivar en el primer round, para cualquier lado', () => {
+  for (let s = 1; s <= 40; s++) { const p = crearPelea({ rng: azar(s * 31) }), v = new Set(); hasta(p, 'descanso', q => { for (const m of q.E.cola) if (m.k === 'defensa') v.add(m.pide); }); assert.ok(v.has('esquiva') && v.has('cubre'), 'semilla ' + s); }
+  for (const lado of ['izq', 'der', 'abajo']) assert.equal(esquivando('principiante', d => d.pide === 'esquiva', (d, tr) => tr >= d.at - 0.2 && { esquiva: true, [lado]: true }).e.res, 'bien');
+});
+test('Ramos y Niran piden el lado correcto; para el otro lado frena la mitad', () => {
+  for (const rival of ['boxeador', 'muaythai']) for (const [tipo, , lado] of RIVALES[rival].ataques.filter(a => a[1] === 'esquiva')) {
+    assert.ok(LADO[lado] && lado !== 'libre'); const cual = d => d.id === tipo && d.lado === lado;
+    for (const va of ['izq', 'der', 'abajo']) { const { e } = esquivando(rival, cual, (d, tr) => tr >= d.at - 0.2 && { esquiva: true, [va]: true }); assert.equal(e.res, va === lado ? 'bien' : 'medias', `${rival} ${tipo} ${va}`); assert.equal(!!e.otro, va !== lado); }
+  }
+});
+test('esquivar justo duplica el próximo golpe; esquivar temprano y aguantar da el bono de siempre', () => {
+  const cual = d => d.pide === 'esquiva', justo = esquivando('boxeador', cual, (d, tr) => tr >= d.at - 0.3 && hecha(d)), antes = esquivando('boxeador', cual, (d, tr) => tr >= d.at - 1 && hecha(d));
+  assert.deepEqual([justo.e.justo, justo.p.E.bono, justo.p.E.st.justos], [true, BONO_JUSTO, 1]); assert.deepEqual([antes.e.res, antes.e.justo, antes.p.E.bono], ['bien', false, BONO]);
 });
