@@ -87,7 +87,12 @@ export function crearPelea({ rival = 'principiante', rng = Math.random, toleranc
     const S = E.st, D = S.def[m.pide] || (S.def[m.pide] = { n: 0, ok: 0 }); E.cola.splice(E.cola.indexOf(m), 1);
     if (practica) return manda('llega', { n: m.n, tipo: m.id, pide: m.pide, lado: m.lado, res: 'practica', d: 0 });
     S.ataques++; D.n++;
-    if (m.ok) { S.frenados++; D.ok++; const esq = m.pide === 'esquiva', justo = esq && m.desde >= m.at - JUSTO; if (esq) S.esquives++; if (justo) S.justos++; E.bono = justo ? BONO_JUSTO : BONO; return manda('llega', { n: m.n, tipo: m.id, pide: m.pide, lado: m.lado, res: 'bien', justo, bx: E.bono, d: 0 }); }
+    if (m.ok) {
+      const esq = m.pide === 'esquiva', justo = esq && m.desde >= m.at - JUSTO;
+      S.frenados++; D.ok++; if (esq) S.esquives++; if (justo) S.justos++;
+      E.bono = justo ? BONO_JUSTO : BONO;
+      return manda('llega', { n: m.n, tipo: m.id, pide: m.pide, lado: m.lado, res: 'bien', justo, bx: E.bono, d: 0 });
+    }
     const d = R.dano * (m.algo ? 0.5 : 1); if (m.algo) S.medias++; E.vos = cl(E.vos - d, 0, 100); S.recibido += d; E.combo = 0; E.mult = 1;
     manda('llega', { n: m.n, tipo: m.id, pide: m.pide, lado: m.lado, otro: !!m.otro, res: m.algo ? 'medias' : 'limpio', d });
     if (E.vos <= 0) termina('rival', 'KO');

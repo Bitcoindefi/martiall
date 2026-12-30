@@ -5,7 +5,7 @@ import * as TR from './track.js';
 import * as VO from './voice.js';
 import { M } from './moves.js';
 import './moves2.js';
-import { crearPelea, RIVALES, ORDEN, ROUNDS, SEG, ATAQUE, DEFENSA, LADO, ordenDe, BONO_JUSTO, abierto, siguiente, tecnicasDe, aCorregir, consejo } from './pelea-motor.js';
+import { crearPelea, RIVALES, ORDEN, ROUNDS, SEG, ATAQUE, DEFENSA, ordenDe, BONO_JUSTO, abierto, siguiente, tecnicasDe, aCorregir, consejo } from './pelea-motor.js';
 import { crearGestos } from './pelea-gestos.js';
 import * as FX from './sfx.js';
 
@@ -23,6 +23,59 @@ const ASPECTO = { principiante: { short: [1, 1, 1], esc: 0.95, d: 3.7, y: 0.86 }
 const COLOR = { cubre: '#2f5be0', esquiva: '#ffd23f', check: '#a05cff' }, ALTO = { cara: 24, cuerpo: 36, pierna: 50 };
 const CORTO = { cross: 'Directo', hook: 'Gancho', upper: 'Uppercut', elbow: 'Codo', knee: 'Rodilla', rkick: 'Patada', lowkick: 'Patada baja', teep: 'Teep' }, corto = id => CORTO[id] || M[id].n;
 const NOTA = { p: '¡Perfecto!', b: 'Bien', o: 'OK', f: 'Fallo' };
+
+// ---------- textos de la pelea ----------
+const coma = n => String(n).replace('.', ',');
+const masDe = bono => bono >= BONO_JUSTO ? 'x2' : '+50 %';
+function textoCombo(E) {
+  if (E.practica) return '';
+  const mult = E.mult > 1 ? ' <b>x' + coma(E.mult) + '</b>' : '';
+  const combo = E.combo >= 2 ? 'Combo ' + E.combo + mult : '';
+  return E.bono > 1 ? combo + ' <em>Golpe ' + masDe(E.bono) + '</em>' : combo;
+}
+function textoDano(e) {
+  if (e.d <= 0) return e.msg;
+  const mult = e.mult > 1 ? ' · x' + coma(e.mult) : '', bono = e.bono ? ' · ' + masDe(e.bx) : '';
+  return '−' + Math.round(e.d) + mult + bono;
+}
+function textoEsquives(S) {
+  if (!S.justos) return 'esquives';
+  return 'esquives, ' + S.justos + (S.justos > 1 ? ' justos' : ' justo');
+}
+const nombreMarca = m => {
+  if (m.k !== 'defensa') return corto(m.id);
+  return m.pide === 'esquiva' ? ordenDe(m).n : DEFENSA[m.pide].n;
+};
+function textoFrenado(e) {
+  if (e.justo) return '¡Justo!';
+  return e.pide === 'esquiva' ? '¡Esquivado!' : '¡Bloqueado!';
+}
+function textoRecibido(e) {
+  if (e.res === 'limpio') return 'Te entró: ' + ordenDe(e).como.toLowerCase();
+  if (e.otro) return 'Ese lado no: ' + ordenDe(e).como.toLowerCase();
+  return 'A medias: pedía ' + DEFENSA[e.pide].n.toLowerCase();
+}
+// los tres renglones de lo que toca ahora: de quién es el turno, qué hacer y qué golpe viene
+function textoAhora(m, nombre) {
+  if (!m) return ['', '', ''];
+  if (m.k !== 'defensa') return ['Tu turno', corto(m.id), ''];
+  const conLado = m.avisado && (m.lado === 'izq' || m.lado === 'der'), golpe = ATAQUE[m.id].n, un = golpe.split(' ')[0].endsWith('a') ? 'una ' : 'un ';
+  return [conLado ? 'Esquivá a tu' : 'Ataca ' + nombre, ordenDe(m).orden, m.avisado ? 'Viene ' + un + golpe : ''];
+}
+// la flecha de hacia dónde esquivar; verde cuando ya te estás moviendo bien
+function claseFlecha(m) {
+  if (!m?.avisado || m.pide !== 'esquiva') return 'flecha';
+  const ya = m.desde == null ? '' : ' ya';
+  return 'flecha ' + (m.lado || 'libre') + ya;
+}
+function textoCamara(g) {
+  if (!g?.ok) return 'No te veo';
+  if (g.abajo) return 'Esquivando abajo';
+  if (g.izq) return 'Esquivando a la izquierda';
+  if (g.der) return 'Esquivando a la derecha';
+  if (g.cubre) return 'Cubierto';
+  return g.guardia ? 'En guardia' : 'Guardia baja';
+}
 
 const CSS = `
 .pl{position:fixed;inset:0;z-index:50;background:#1a0f33;--ink:#07040d;--vio:#1a0f33;--vio2:#2b1a55;--am:#ffd23f;--rs:#ff2a6d;--tq:#19d3c5;--cy:#00e5ff;--pt:radial-gradient(circle,#ffffff1f 0 1.6px,#0000 2px) 0 0/9px 9px;color:#fff;overflow:hidden;font-family:Barlow,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;--s:clamp(104px,30vmin,170px)}
@@ -278,7 +331,11 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   const muestra = html => { caja.innerHTML = html; capa.hidden = false; capa.classList.remove('clara'); el.classList.add('fuera'); const b = caja.querySelector('button'); if (b) b.focus({ preventScroll: true }); };
   const oculta = () => { capa.hidden = true; el.classList.remove('fuera'); };
   const borde = c => { const b = $('#plBorde'); b.classList.toggle('on', !!c); if (c) b.style.setProperty('--c', c); };
-  const limpia = () => { marcas.forEach(e => e.remove()); marcas.clear(); for (let i = 0; i < 3; i++) ahora.children[i].textContent = ''; ahora.classList.remove('al'); sign.hidden = true; miraL = null; $('#plFle').className = 'flecha'; borde(null); if (R) { R.amaga(false); R.esquiva(0, 0); } $('#plFoto').src = foto('gbx'); };
+  const limpia = () => {
+    for (const e of marcas.values()) e.remove();
+    marcas.clear(); for (let i = 0; i < 3; i++) ahora.children[i].textContent = ''; ahora.classList.remove('al'); sign.hidden = true; miraL = null; $('#plFle').className = 'flecha'; borde(null); if (R) { R.amaga(false); R.esquiva(0, 0); }
+    $('#plFoto').src = foto('gbx');
+  };
 
   function puerta() {
     modo = 'puerta'; el.classList.add('pre'); const tec = tecnicasDe(rival), defs = [...new Set(RV.ataques.map(a => a[1]))], conLado = RV.ataques.some(a => a[2] && a[2] !== 'libre');
@@ -322,7 +379,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     muestra(`<h2>${tit}</h2><p>${sub}</p>
       ${E.practica ? '' : `${nuevo ? `<p class="abre">Desbloqueaste a ${RIVALES[sig].nombre}, ${RIVALES[sig].n.toLowerCase()}.</p>` : ''}
       <div class="nums"><div style="background:#00e5ff"><b>${S.p}</b><span>Perfecto</span></div><div style="background:#ffd23f"><b>${S.b}</b><span>Bien</span></div><div style="background:#ff9a3d"><b>${S.o}</b><span>OK</span></div><div style="background:#ff2a6d"><b>${S.f}</b><span>Fallo</span></div></div>
-      <div class="nums g"><div><b>${S.mejor}</b><span>mejor combo</span></div><div><b>${S.frenados}/${S.ataques}</b><span>ataques frenados</span></div><div><b>${S.esquives}</b><span>${S.justos ? `esquives, ${S.justos} ${S.justos > 1 ? 'justos' : 'justo'}` : 'esquives'}</span></div><div><b>${Math.round(S.dano)}</b><span>daño hecho</span></div></div>
+      <div class="nums g"><div><b>${S.mejor}</b><span>mejor combo</span></div><div><b>${S.frenados}/${S.ataques}</b><span>ataques frenados</span></div><div><b>${S.esquives}</b><span>${textoEsquives(S)}</span></div><div><b>${Math.round(S.dano)}</b><span>daño hecho</span></div></div>
       ${c ? `<div class="corr"><img src="${foto(c.id)}" alt=""><div><small>Técnica a corregir</small><b>${M[c.id].n} · ${Math.round(c.a * 100)} %</b><span>${c.msg || 'Hacela justo cuando el dibujo entra en el círculo.'}</span></div></div>` : S.notas ? '<p class="tip">Técnica limpia en todos los golpes.</p>' : ''}
       ${c && consejo(S) === c.msg + '.' ? '' : `<p class="tip">${consejo(S)}</p>`}`}
       <div class="fila"><button class="go" id="plOtra">Revancha</button>${gano && sig ? `<button id="plSube">Pelear con ${RIVALES[sig].nombre}</button>` : ''}${c ? '<button id="plVer">Ver la técnica</button>' : ''}<button id="plFin">Salir</button></div>`);
@@ -331,11 +388,10 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     const v = $('#plVer'); if (v) v.onclick = () => { cierra(); location.hash = '#t/' + c.id; };
   }
   const anuncia = (txt, seg = 1.1) => { const k = $('#plKo'); k.hidden = false; k.classList.add('chico'); k.innerHTML = '<span></span>'; k.firstChild.textContent = txt; rotulo = seg; };
-  const masDe = b => b >= BONO_JUSTO ? 'x2' : '+50 %';
   function pinta() {
     const E = P.E, r = Math.max(0, Math.ceil(E.reloj)), a = E.vos / 100, b = E.rival / E.max;
     for (const [id, v] of [['#plV', a], ['#plVu', a], ['#plRv', b], ['#plRu', b]]) $(id).style.transform = `scaleX(${v})`;
-    $('#plCombo').innerHTML = E.practica ? '' : (E.combo >= 2 ? `Combo ${E.combo}${E.mult > 1 ? ` <b>x${String(E.mult).replace('.', ',')}</b>` : ''}` : '') + (E.bono > 1 ? ` <em>Golpe ${masDe(E.bono)}</em>` : '');
+    $('#plCombo').innerHTML = textoCombo(E);
     $('#plRt').textContent = E.practica ? '' : Math.ceil(E.rival) + ' / ' + E.max;
     $('#plR').textContent = E.fase === 'descanso' ? 'Descanso' : 'Round ' + E.round + ' de ' + ROUNDS; $('.mid').classList.toggle('poco', E.fase === 'pelea' && r <= 10); $('#plT').textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0');
   }
@@ -345,13 +401,17 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     for (const m of E.cola) {
       const falta = m.at - E.tr; if (falta > ver + 0.6) continue; if (!prox) prox = m;
       let e = marcas.get(m.n);
-      if (!e) { e = document.createElement('div'); const d = m.k === 'defensa'; e.className = 'marca ' + (d ? 'defensa ' + m.pide : 'golpe'); if (d) e.style.setProperty('--c', COLOR[m.pide]); e.innerHTML = `<img src="${foto(d ? DEFENSA[m.pide].foto : m.id)}" alt=""><b>${d ? (m.pide === 'esquiva' ? ordenDe(m).n : DEFENSA[m.pide].n) : corto(m.id)}</b>`; carril.appendChild(e); marcas.set(m.n, e); }
+      if (!e) {
+        const d = m.k === 'defensa', dibujo = foto(d ? DEFENSA[m.pide].foto : m.id); e = document.createElement('div');
+        e.className = 'marca ' + (d ? 'defensa ' + m.pide : 'golpe'); if (d) e.style.setProperty('--c', COLOR[m.pide]);
+        e.innerHTML = `<img src="${dibujo}" alt=""><b>${nombreMarca(m)}</b>`; carril.appendChild(e); marcas.set(m.n, e);
+      }
       e._x = x0 + falta * vel; const ya = Math.abs(falta) < E.hw; e.style.zIndex = ya ? 2 : 1; e.style.transform = `translateX(${e._x.toFixed(1)}px) scale(${ya ? 1.12 : 1})`;
     }
     const d = prox && prox.k === 'defensa'; ahora.classList.toggle('rv', !!d);
-    const al = !!(d && prox.avisado), At = d && ATAQUE[prox.id]; ahora.classList.toggle('al', al); if (d) { ahora.style.setProperty('--c', COLOR[prox.pide]); ahora.style.setProperty('--t', prox.pide === 'esquiva' ? '#07040d' : '#fff'); }
-    const esq = al && prox.pide === 'esquiva', lado = esq ? prox.lado || 'libre' : '', cls = 'flecha' + (esq ? ' ' + lado + (prox.desde != null ? ' ya' : '') : ''), fle = $('#plFle'); if (fle.className !== cls) fle.className = cls;
-    const txt = [prox ? (d ? (lado === 'izq' || lado === 'der' ? 'Esquivá a tu' : `Ataca ${RV.nombre}`) : 'Tu turno') : '', prox ? (d ? ordenDe(prox).orden : corto(prox.id)) : '', al ? 'Viene ' + (/a$/.test(At.n.split(' ')[0]) ? 'una ' : 'un ') + At.n : '']; txt.forEach((x, i) => { if (ahora.children[i].textContent !== x) ahora.children[i].textContent = x; });
+    const al = !!(d && prox.avisado); ahora.classList.toggle('al', al); if (d) { ahora.style.setProperty('--c', COLOR[prox.pide]); ahora.style.setProperty('--t', prox.pide === 'esquiva' ? '#07040d' : '#fff'); }
+    const fle = $('#plFle'), cls = claseFlecha(prox); if (fle.className !== cls) fle.className = cls;
+    textoAhora(prox, RV.nombre).forEach((x, i) => { if (ahora.children[i].textContent !== x) ahora.children[i].textContent = x; });
     if (al) ahora.children[3].firstChild.style.transform = `scaleX(${cl((prox.at - E.tr) / (prox.at - prox.aviso || 1))})`;
     // la voz del coach canta la combinación un poco antes, y el golpe de ritmo marca cada llegada
     for (const m of E.cola) { if (m.k !== 'golpe') continue;
@@ -365,20 +425,30 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
     x.classList.remove('va'); x.getBoundingClientRect(); x.classList.add('va');
   }
   function saca(n, cls) { const e = marcas.get(n); if (!e) return; marcas.delete(n); const bl = $('#plBlanco'); bl.style.setProperty('--f', TINTE[cls] || '#fff'); bl.classList.remove('flash'); void bl.offsetWidth; bl.classList.add('flash'); e.classList.add('ya', cls); e.style.transform = `translateX(${(carril.clientWidth * 0.2).toFixed(1)}px) scale(1.25)`; setTimeout(() => e.remove(), 420); }
+  function frenado(e) {
+    if (e.pide === 'esquiva') A.esquive(); else A.guardia();
+    if (e.justo) A.anima(0.8);
+    pop(textoFrenado(e), 'ok', 46, 'Próximo golpe ' + masDe(e.bx));
+  }
+  function recibido(e) {
+    const limpio = e.res === 'limpio', fuerza = limpio ? 1 : 0.6;
+    A.duele(limpio ? 1 : 0.5); dolor = fuerza; R?.golpeado(fuerza);
+    pop('−' + Math.round(e.d), 'm', 46, textoRecibido(e));
+    navigator.vibrate?.(60);
+  }
   function evento(e) {
     if (e.k === 'aviso') { const At = ATAQUE[e.tipo]; A.aviso(); miraL = At.mano; $('#plMira').style.setProperty('--c', COLOR[e.pide]); borde(COLOR[e.pide]); if (R) R.amaga(true); $('#plFoto').src = foto(e.tipo); }
     else if (e.k === 'sale') { if (R) R.juega(ATAQUE[e.tipo].mov); A.aire(); }
     else if (e.k === 'llega') {
       miraL = null; borde(null); sign.hidden = true; if (R) R.amaga(false); $('#plFoto').src = foto('gbx'); saca(e.n, e.res === 'bien' ? 'ok' : 'f');
       if (e.res === 'practica') return;
-      if (e.res === 'bien') { const esq = e.pide === 'esquiva'; esq ? A.esquive() : A.guardia(); if (e.justo) A.anima(0.8); pop(e.justo ? '¡Justo!' : esq ? '¡Esquivado!' : '¡Bloqueado!', 'ok', 46, 'Próximo golpe ' + masDe(e.bx)); }
-      else { const lim = e.res === 'limpio'; A.duele(lim ? 1 : 0.5); dolor = lim ? 1 : 0.6; if (R) R.golpeado(lim ? 1 : 0.6); pop('−' + Math.round(e.d), 'm', 46, lim ? 'Te entró: ' + ordenDe(e).como.toLowerCase() : e.otro ? 'Ese lado no: ' + ordenDe(e).como.toLowerCase() : 'A medias: pedía ' + DEFENSA[e.pide].n.toLowerCase()); if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {} }
+      if (e.res === 'bien') frenado(e); else recibido(e);
     }
     else if (e.k === 'nota') {
       saca(e.n, e.g || 'ok'); if (!e.g) return;
       if (e.d > 0) { const k = cl(e.d / 30, 0.2, 1); A.pega(k); A.nota(e.g); if (e.mult > 1 || e.g === 'p') A.anima(k); if (R) { R.recibe(e.zona, cl(e.d / 20, 0.25, 1)); R.impacto(e.zona, 0.7 + 0.6 * k); estalla(R.zona(e.zona), k); } }
       else { A.aire(); A.nota('f'); }
-      pop(NOTA[e.g], e.g, ALTO[e.zona] || 36, e.d > 0 ? '−' + Math.round(e.d) + (e.mult > 1 ? ' · x' + String(e.mult).replace('.', ',') : '') + (e.bono ? ' · ' + masDe(e.bx) : '') : e.msg);
+      pop(NOTA[e.g], e.g, ALTO[e.zona] || 36, textoDano(e));
     }
     else if (e.k === 'descanso') { A.campana(2); descanso(e.n); }
     else if (e.k === 'round') { if (e.n > 1) { A.campana(1); modo = 'pelea'; oculta(); anuncia(e.n === ROUNDS ? 'ÚLTIMO ROUND' : 'ROUND ' + e.n); } }
@@ -390,16 +460,30 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   }
   // lo que ve la cámara en este cuadro: la nota de las técnicas con la ventana abierta y la defensa que estás haciendo
   // la vista se corre con vos. Sin cámara, muestra sola el movimiento que pide cada ataque
-  const vista = (d, k = 1) => { if (R) R.esquiva(((d.der ? 1 : 0) - (d.izq ? 1 : 0)) * k, d.abajo ? k : 0); };
+  const vista = d => { R?.esquiva((d.der ? 1 : 0) - (d.izq ? 1 : 0), d.abajo ? 1 : 0); };
+  function miraLector() {
+    const x = lector({ t: P.E.tr, abiertas: P.abiertas(), cola: P.E.cola }) || {}, def = x.def || {};
+    for (const a of x.puntos || []) P.punto(...a);
+    P.defensa(def); vista(def);
+  }
+  function muestraEsquiva(viene) {
+    const ya = viene?.pide === 'esquiva' && P.E.tr > viene.at - 0.4, lado = viene?.lado || 'libre';
+    vista(ya ? { [lado === 'libre' ? 'der' : lado]: true } : {});
+  }
+  function miraGolpes(vw, vh, z) {
+    for (const m of P.abiertas()) {
+      const r = LC.puntua(m.id, M[m.id].hits[0].c, vw, vh, z); if (!r) continue;
+      q = r.s; P.punto(m.n, r.s, r.worst?.m);
+    }
+  }
   function mira(l, g) {
-    q = null; const viene = P.E.cola.find(m => m.k === 'defensa' && m.avisado); if (G) G.fija(!!viene);
-    if (lector) { const x = lector({ t: P.E.tr, abiertas: P.abiertas(), cola: P.E.cola }) || {}; for (const a of x.puntos || []) P.punto(...a); P.defensa(x.def || {}); vista(x.def || {}); return; }
-    if (!cam) { const a = viene && viene.pide === 'esquiva' && P.E.tr > viene.at - 0.4 ? viene.lado || 'libre' : ''; vista({ [a === 'libre' ? 'der' : a]: true }); return P.defensa({}); }
-    if (!l || !g || !g.ok) { vista({}); return P.defensa({}); }
+    q = null; const viene = P.E.cola.find(m => m.k === 'defensa' && m.avisado); G?.fija(!!viene);
+    if (lector) { miraLector(); return; }
+    if (!cam) { muestraEsquiva(viene); P.defensa({}); return; }
+    if (!l || !g?.ok) { vista({}); P.defensa({}); return; }
     vista(g);
-    const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, z = zurdo();
-    for (const m of P.abiertas()) { const r = LC.puntua(m.id, M[m.id].hits[0].c, vw, vh, z); if (r) { q = r.s; P.punto(m.n, r.s, r.worst && r.worst.m); } }
-    let check = false; if (P.E.cola.some(m => m.k === 'defensa' && m.pide === 'check' && m.avisado)) { const r = LC.puntua(null, CHK, vw, vh, z); check = !!r && r.s >= 0.6; }
+    const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480, z = zurdo(); miraGolpes(vw, vh, z);
+    const check = P.E.cola.some(m => m.avisado && m.pide === 'check') && LC.puntua(null, CHK, vw, vh, z)?.s >= 0.6;
     P.defensa({ cubre: g.cubre, esquiva: g.esquiva, izq: g.izq, der: g.der, abajo: g.abajo, check });
   }
   function cuadro(now) {
@@ -409,7 +493,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
       const r = Math.min(2, devicePixelRatio || 1), cw = Math.round(cv.clientWidth * r), ch = Math.round(cv.clientHeight * r); if (cw && (cv.width !== cw || cv.height !== ch)) { cv.width = cw; cv.height = ch; }
       const d = TR.detectAll(vid, now); l = d && d.l; if (LC) LC.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000); g = G && modo !== 'puerta' ? G.lee(l, d && d.w, vid.videoWidth || 640, vid.videoHeight || 480, now / 1000) : null;
       TR.drawCam(ctx, vid, l, true, q != null ? q : g && g.ok ? (g.esquiva || g.cubre || g.guardia ? 0.9 : 0.5) : null);
-      $('#plPipT').textContent = !g || !g.ok ? 'No te veo' : g.esquiva ? 'Esquivando' + (g.abajo ? ' abajo' : g.izq ? ' a la izquierda' : ' a la derecha') : g.cubre ? 'Cubierto' : g.guardia ? 'En guardia' : 'Guardia baja';
+      $('#plPipT').textContent = textoCamara(g);
     }
     if (modo === 'calibra' && g) { const entero = !RV.cuerpo || TR.bodyVisible(l) > 0.6; $('#plAro').style.setProperty('--p', Math.round(g.listo * 100) + '%'); $('#plAroT').textContent = !g.ok ? 'No te veo de la cadera para arriba' : !entero ? 'Alejate: necesito verte los pies' : g.guardia ? 'Quieto…' : 'Subí los puños a la cara'; if (G.base && entero) cuentaAtras(); }
     else if (modo === 'cuenta' && !pausa) { const a = Math.ceil(cuenta - 0.3); cuenta -= dt; const b = Math.ceil(cuenta - 0.3); if (b !== a && b > 0) A.tic(); $('#plN').textContent = b > 0 ? b : '¡Pelea!'; $('#plN').classList.toggle('txt', b <= 0); if (cuenta <= 0) { modo = 'pelea'; oculta(); A.campana(1); A.ambiente(true); anuncia('ROUND 1'); } }

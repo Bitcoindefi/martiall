@@ -24,8 +24,8 @@ export function crearGestos({ zurdo = false, suave = false } = {}) {
         if (listo >= 1.1) B = { T: T0, x: n[0], y: n[1], q: (n[0] - h[0]) / T0, gy: G.y, gd: G.d }; return { ...no, ok: true, guardia, cubre, listo: cl(listo / 1.1) }; }
       const dx = (n[0] - B.x) / B.T, dy = (n[1] - B.y) / B.T, incl = (n[0] - h[0]) / B.T - B.q, abajo = dy > U.baja, lateral = Math.abs(incl) > U.lat || Math.abs(dx) > U.lat * 1.7, esquiva = lateral || abajo;
       // la cámara te mira de frente y la imagen llega sin espejar: tu izquierda queda a la derecha del cuadro
-      const hacia = lateral ? Math.sign(Math.abs(incl) / U.lat > Math.abs(dx) / (U.lat * 1.7) ? incl : dx) : 0, izq = hacia > 0, der = hacia < 0;
-      desvio = esquiva && !fijo ? desvio + dt : 0; const k = 1 - Math.exp(-dt / (!esquiva ? 1.6 : desvio > 1.3 ? 0.35 : 1e9));   // el centro te sigue despacio si te movés por el cuarto
+      const hacia = Math.abs(incl) * 1.7 > Math.abs(dx) ? incl : dx, izq = lateral && hacia > 0, der = lateral && hacia < 0;
+      desvio = esquiva && !fijo ? desvio + dt : 0; const quedado = desvio > 1.3 ? 0.35 : 1e9, k = 1 - Math.exp(-dt / (esquiva ? quedado : 1.6));   // el centro te sigue despacio si te movés por el cuarto
       B.x += (n[0] - B.x) * k; B.y += (n[1] - B.y) * k; B.q += ((n[0] - h[0]) / B.T - B.q) * k; if (!esquiva) B.T += (T0 - B.T) * k * 0.5;
       // golpe: el brazo se estira rápido respecto de cómo lo tenés en guardia (cada persona y cada ángulo de cámara tienen su guardia)
       const cand = [], ext = [];
