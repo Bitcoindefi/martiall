@@ -127,7 +127,7 @@ const CSS = `
 `;
 const HTML = `
 <div class="sin3d" hidden><img id="plFoto" src="${foto('gbx')}" alt=""><span>Rival sin 3D en este teléfono. Se juega igual.</span></div>
-<div class="dolor"></div><div class="estalla" id="plEst"><i></i><i></i><i></i></div><div class="borde" id="plBorde"></div>
+<div class="dolor"></div><div class="estalla" id="plEstalla"><i></i><i></i><i></i></div><div class="borde" id="plBorde"></div>
 <div class="hud"><div class="who"><span>Vos</span><div class="bar"><u id="plVu"></u><i id="plV"></i></div><small id="plCombo"></small></div>
   <div class="mid"><small id="plR">Round 1</small><span id="plT">1:00</span></div>
   <div class="who r"><span id="plNom"></span><div class="bar"><u id="plRu"></u><i id="plRv"></i></div><small id="plRt"></small></div></div>
@@ -350,7 +350,7 @@ export function abrirPelea({ rival = 'principiante', alCerrar, lector = null } =
   const TINTE = { p: '#00e5ff', b: '#ffd23f', o: '#ff9a3d', f: '#ff2a6d', ok: '#19d3c5' };
   // el golpe estalla en color sobre el rival; queda por debajo del carril y de los textos
   function estalla(p, k) {
-    const x = $('#plEst'); x.style.left = p[0] + 'px'; x.style.top = p[1] + 'px'; x.style.setProperty('--d', Math.round(Math.min(el.clientWidth, el.clientHeight) * (0.45 + 0.4 * k)) + 'px');
+    const x = $('#plEstalla'); x.style.left = p[0] + 'px'; x.style.top = p[1] + 'px'; x.style.setProperty('--d', Math.round(Math.min(el.clientWidth, el.clientHeight) * (0.45 + 0.4 * k)) + 'px');
     x.classList.remove('va'); x.getBoundingClientRect(); x.classList.add('va');
   }
   function saca(n, cls) { const e = marcas.get(n); if (!e) return; marcas.delete(n); const bl = $('#plBlanco'); bl.style.setProperty('--f', TINTE[cls] || '#fff'); bl.classList.remove('flash'); void bl.offsetWidth; bl.classList.add('flash'); e.classList.add('ya', cls); e.style.transform = `translateX(${(carril.clientWidth * 0.2).toFixed(1)}px) scale(1.25)`; setTimeout(() => e.remove(), 420); }
