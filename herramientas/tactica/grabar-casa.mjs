@@ -3,7 +3,7 @@
 // Necesita Playwright con Chromium y ffmpeg. El guion está en guion-casa.js y el dibujo en escena-casa.js.
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 import { RAIZ, servir } from '../tutoriales/servidor.mjs'; import { TRAMOS, DUR, VOZ0, pasadas } from './guion-casa.js';
-const AQUI = path.dirname(fileURLToPath(import.meta.url)), op = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, FPS = 30, OBR = 4, FF = op('ffmpeg', 'ffmpeg');
+const AQUI = path.dirname(fileURLToPath(import.meta.url)), op = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, FPS = 30, OBR = 4, FF = path.resolve(op('ffmpeg', '/usr/bin/ffmpeg'));
 const { chromium } = createRequire('/')('playwright'), { srv, base } = await servir({ '/icons/': path.join(RAIZ, 'icons') });
 async function abrir() { const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 540, height: 960 } }); p.on('pageerror', e => console.log('error', e.stack)); p.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0, 200)); }); await p.goto(base + '/herramientas/tactica/casa.html'); const D = await p.evaluate(async () => { window.E = await import('./escena-casa.js'); return E.iniciar(); }); return { b, p, D }; }
 const saca = async (p, t, f) => fs.writeFileSync(f, Buffer.from((await p.evaluate(t => E.foto(t), t)).slice(23), 'base64'));
@@ -11,7 +11,7 @@ const saca = async (p, t, f) => fs.writeFileSync(f, Buffer.from((await p.evaluat
 if (op('cuadros')) fs.mkdirSync(op('cuadros'), { recursive: true });
 if (op('fotos')) { const dir = op('a', '.'), L = op('fotos').split(',').map(Number); fs.mkdirSync(dir, { recursive: true }); const n = Math.min(3, L.length); await Promise.all(Array.from({ length: n }, async (_, k) => { const w = await abrir(); if (!k) console.log(JSON.stringify(w.D)); for (let i = k; i < L.length; i += n) await saca(w.p, L[i], path.join(dir, String(i).padStart(3, '0') + '.jpg')); await w.b.close(); })); srv.close(); process.exit(0); }
 
-const salida = process.argv[2] || path.join(AQUI, 'salida.mp4'), guarda = op('cuadros'), dir = guarda || fs.mkdtempSync(path.join(os.tmpdir(), 'tactica-')), TOT = Math.round(DUR * FPS), cola = []; let hechos = 0;
+const salida = path.resolve(process.argv[2] || path.join(AQUI, 'salida.mp4')), guarda = op('cuadros') && path.resolve(op('cuadros')), dir = guarda || fs.mkdtempSync(path.join(os.tmpdir(), 'tactica-')), TOT = Math.round(DUR * FPS), cola = []; let hechos = 0;
 // se reparte por cortes de cámara, así las chispas de un golpe no quedan partidas entre dos navegadores
 for (const s of TRAMOS) { const C = [...s.tomas.map(q => q.a), s.dur]; for (let i = 0; i < C.length - 1; i++) cola.push([Math.ceil((s.t + C[i]) * FPS - 1e-6), Math.min(TOT, Math.ceil((s.t + C[i + 1]) * FPS - 1e-6))]); }
 await Promise.all(Array.from({ length: OBR }, async () => { const w = await abrir(); for (let x; (x = cola.shift());) for (let n = x[0]; n < x[1]; n++) { const f = path.join(dir, String(n).padStart(5, '0') + '.jpg'); if (!fs.existsSync(f)) await saca(w.p, n / FPS, f); if (++hechos % 100 === 0) console.log(hechos, 'de', TOT); } await w.b.close(); })); srv.close();

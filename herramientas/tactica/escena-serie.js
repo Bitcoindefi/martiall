@@ -113,24 +113,24 @@ const fijo = k => { const { g } = A[k]; g.position.set(0, 0, 0); g.rotation.set(
 let M0; const mano0 = () => M0;
 function enRing(s, q, u, t) {
   for (const k of ['v', 'r']) { if (A[k].g.parent !== S) S.add(A[k].g); fijo(k); } bolsa.g.visible = q.ej === 'golpe'; let e;
-  if (q.ej === 'golpe') { e = golpea('v', q.golpes, u, 0.3 + t, q.lento); A.r.g.visible = false; const n0 = q.golpes[0][0], dirs = { round: V(0.62, 0, 0.78), alta: V(0.62, 0, 0.78), hook: V(-0.62, 0, 0.78) }, d = (dirs[n0] || V(0, 0, 1)).normalize(), fijo = dirs[n0] || n0 === 'rodilla';
+  if (q.ej === 'golpe') { e = golpea('v', q.golpes, u, 0.3 + t, q.lento); A.r.g.visible = false; const n0 = q.golpes[0][0], dirs = { round: V(0.62, 0, 0.78), alta: V(0.62, 0, 0.78), hook: V(-0.62, 0, 0.78) }, d = (dirs[n0] || V(0, 0, 1)).normalize();
     // la bolsa queda donde llega el golpe más largo; con los más cortos Kai se acerca
     const base = q.golpes.some(g => g[0] === 'cross') ? 'cross' : n0, p = D[base].clone(); bolsa.ubicar(p, d); const combo = q.golpes.length > 2, f = combo ? { jab: 0.04, cross: 0.09, rodilla: 0.1 } : { jab: 0.6, cross: 1, round: 1.5, alta: 1.2, hook: 0.9, rodilla: 0.7 }; for (const [n, g] of q.golpes) if (g <= u) bolsa.golpe(s.t + g, f[n]); bolsa.update(t);
     let z = 0, y = 0; if (base === 'cross' && e.m === 'jab') z = (D.cross.z - D.jab.z) * ss(-0.32, 0, e.x) * (1 - ss(0.05, 0.3, e.x));
     // entrar y salir: el paso lleva el cuerpo hasta la distancia del golpe y lo saca
     if (q.entra) { let w = 0; for (const [, g] of q.golpes) w = Math.max(w, ss(g - 0.42, g - 0.03, u) * (1 - ss(g + 0.12, g + 0.55, u))); z -= 0.42 * (1 - w); y = 0.035 * Math.sin(Math.PI * w); }
     if (q.rebota) y = Math.max(y, 0.045 * Math.abs(Math.sin(u * Math.PI / 0.36)) * (1 - e.w));
-    lugar('v', 0, z); if (y) { A.v.g.position.y = y; A.v.g.updateMatrixWorld(true); } void fijo;
+    lugar('v', 0, z); if (y) { A.v.g.position.y = y; A.v.g.updateMatrixWorld(true); }
     for (const [n, g] of q.golpes) if (u >= g && u < g + 0.5) imp.golpe(s.t + g, (n0 !== base || q.golpes.some(h => h[0] !== n0) ? p : D[n]).clone().add(V(0, 0, -0.02)), d, (combo ? 0.8 : f[n]) + 0.1); }
   else if (q.ej === 'jab-rival') { // el rival tira jabs a la cabeza: Kai los esquiva o los frena con la guardia
     const v = A.v.c; v.setHand('fist'); v.poseAt('idle', 0.3); const cab = v.wpos(v.bone('head')).add(V(0, 0.05, 0.1)); let w = 0, x = 0; if (q.esquiva) for (const [, g] of q.golpes) { const y = u - g + 0.34; if (y > 0 && y < 0.9) { x = y; w = ss(0, 0.05, y) * (1 - ss(0.75, 0.9, y)); } }
     v.combina(w ? 'esquiva' : 'idle', x, 0.3 + t, w); if (!q.esquiva) v.guard(1, 1); v.handPose(); let hit = 0; if (!q.esquiva) { for (const [, g] of q.golpes) { const y = u - g; if (y > -0.01) hit = Math.max(hit, ss(-0.01, 0.05, y) * Math.exp(-Math.max(0, y - 0.07) * 6)); } }
     let paso = 0; if (q.esquiva) for (const [, g] of q.golpes) paso = Math.max(paso, ss(-0.28, -0.04, u - g) * (1 - ss(0.45, 0.75, u - g))); // sale al costado con un saltito
-    lugar('v', LADO * paso, -0.4 - 0.03 * hit); if (paso) { A.v.g.position.y = 0.07 * Math.sin(Math.PI * paso); A.v.g.updateMatrixWorld(true); } const mano = medio(v, 'hand_l', 'middle_02_l', 1.1); e = golpea('r', q.golpes, u, 1.4 + t); const obj = q.esquiva ? cab : mano0(v); lugar('r', obj.x + D.jab.x, -0.4 + obj.z + D.jab.z - (q.esquiva ? 0.12 : 0), Math.PI); void mano;
+    lugar('v', LADO * paso, -0.4 - 0.03 * hit); if (paso) { A.v.g.position.y = 0.07 * Math.sin(Math.PI * paso); A.v.g.updateMatrixWorld(true); } e = golpea('r', q.golpes, u, 1.4 + t); const obj = q.esquiva ? cab : mano0(v); lugar('r', obj.x + D.jab.x, -0.4 + obj.z + D.jab.z - (q.esquiva ? 0.12 : 0), Math.PI);
     if (!q.esquiva) for (const [, g] of q.golpes) if (u >= g && u < g + 0.5) imp.golpe(s.t + g, V(obj.x, D.jab.y, obj.z - 0.4), V(0, 0, -1), 0.6); }
   else { // le pegan al cuerpo y aguanta: apenas se cierra y no baja las manos
     golpea('v', [], u, 0.3 + t); let w = 0; for (const [, g] of q.golpes) { const y = u - g; if (y > -0.02) w = Math.max(w, ss(-0.02, 0.05, y) * Math.exp(-Math.max(0, y - 0.07) * 5)); }
-    const { c } = A.v; if (w > 0.01) { const m = Object.fromEntries(['l', 'r'].map(k => [k, c.pierna(k)])); for (const [n, a] of [['spine_01', 0.07], ['spine_02', 0.08], ['spine_03', 0.03]]) { c.setWorld(c.bone(n), Q(EX, a * w).multiply(c.wq(c.bone(n)))); c.root.updateMatrixWorld(true); } void m; }
+    const { c } = A.v; if (w > 0.01) { for (const [n, a] of [['spine_01', 0.07], ['spine_02', 0.08], ['spine_03', 0.03]]) { c.setWorld(c.bone(n), Q(EX, a * w).multiply(c.wq(c.bone(n)))); c.root.updateMatrixWorld(true); } }
     lugar('v', 0, -0.35); e = golpea('r', q.golpes, u, 1.4 + t); lugar('r', D.panza.x + D.cuerpo.x, -0.35 + D.panza.z + D.cuerpo.z, Math.PI);
     for (const [, g] of q.golpes) if (u >= g && u < g + 0.5) imp.golpe(s.t + g, D.panza.clone().add(V(0, 0, -0.33)), V(0, 0, -1), 0.9); }
   return e;
