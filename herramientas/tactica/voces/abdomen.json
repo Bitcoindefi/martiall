@@ -1,0 +1,767 @@
+[
+{
+"text": "[energetic]",
+"start": 0,
+"end": 0.05
+},
+{
+"text": "¿Querés",
+"start": 0.06,
+"end": 0.24
+},
+{
+"text": "pegar",
+"start": 0.32,
+"end": 0.48
+},
+{
+"text": "más",
+"start": 0.56,
+"end": 0.72
+},
+{
+"text": "fuerte?",
+"start": 0.76,
+"end": 1.44
+},
+{
+"text": "Entrená",
+"start": 1.56,
+"end": 1.893
+},
+{
+"text": "el",
+"start": 1.947,
+"end": 2
+},
+{
+"text": "abdomen",
+"start": 2.04,
+"end": 2.32
+},
+{
+"text": "quieto.",
+"start": 2.4,
+"end": 3.04
+},
+{
+"text": "Cuatro",
+"start": 3.08,
+"end": 3.28
+},
+{
+"text": "ejercicios,",
+"start": 3.32,
+"end": 4.08
+},
+{
+"text": "sin",
+"start": 4.2,
+"end": 4.32
+},
+{
+"text": "salir",
+"start": 4.4,
+"end": 4.64
+},
+{
+"text": "de",
+"start": 4.68,
+"end": 4.72
+},
+{
+"text": "tu",
+"start": 4.8,
+"end": 4.88
+},
+{
+"text": "casa.",
+"start": 4.96,
+"end": 5.28
+},
+{
+"text": "[energetic]",
+"start": 5.68,
+"end": 5.744
+},
+{
+"text": "Uno:",
+"start": 5.76,
+"end": 6.32
+},
+{
+"text": "plancha.",
+"start": 6.36,
+"end": 6.96
+},
+{
+"text": "Codos",
+"start": 7.12,
+"end": 7.36
+},
+{
+"text": "abajo",
+"start": 7.44,
+"end": 7.68
+},
+{
+"text": "de",
+"start": 7.76,
+"end": 7.8
+},
+{
+"text": "los",
+"start": 7.84,
+"end": 7.92
+},
+{
+"text": "hombros",
+"start": 8,
+"end": 8.4
+},
+{
+"text": "y",
+"start": 8.44,
+"end": 8.48
+},
+{
+"text": "el",
+"start": 8.56,
+"end": 8.64
+},
+{
+"text": "cuerpo",
+"start": 8.72,
+"end": 8.96
+},
+{
+"text": "en",
+"start": 9,
+"end": 9.04
+},
+{
+"text": "una",
+"start": 9.12,
+"end": 9.28
+},
+{
+"text": "línea.",
+"start": 9.36,
+"end": 9.92
+},
+{
+"text": "Apretá",
+"start": 10,
+"end": 10.373
+},
+{
+"text": "abdomen",
+"start": 10.427,
+"end": 10.8
+},
+{
+"text": "y",
+"start": 10.827,
+"end": 10.853
+},
+{
+"text": "glúteos.",
+"start": 10.88,
+"end": 11.6
+},
+{
+"text": "Así",
+"start": 11.72,
+"end": 11.92
+},
+{
+"text": "la",
+"start": 12.08,
+"end": 12.16
+},
+{
+"text": "fuerza",
+"start": 12.24,
+"end": 12.48
+},
+{
+"text": "de",
+"start": 12.52,
+"end": 12.56
+},
+{
+"text": "tus",
+"start": 12.64,
+"end": 12.72
+},
+{
+"text": "piernas",
+"start": 12.8,
+"end": 13.28
+},
+{
+"text": "llega",
+"start": 13.333,
+"end": 13.52
+},
+{
+"text": "entera",
+"start": 13.68,
+"end": 13.92
+},
+{
+"text": "al",
+"start": 14,
+"end": 14.08
+},
+{
+"text": "puño.",
+"start": 14.16,
+"end": 14.64
+},
+{
+"text": "[energetic]",
+"start": 14.88,
+"end": 14.944
+},
+{
+"text": "Dos:",
+"start": 14.96,
+"end": 15.52
+},
+{
+"text": "plancha",
+"start": 15.56,
+"end": 15.88
+},
+{
+"text": "de",
+"start": 15.92,
+"end": 16
+},
+{
+"text": "costado.",
+"start": 16.16,
+"end": 16.8
+},
+{
+"text": "Un",
+"start": 16.88,
+"end": 16.96
+},
+{
+"text": "codo",
+"start": 17,
+"end": 17.2
+},
+{
+"text": "en",
+"start": 17.24,
+"end": 17.28
+},
+{
+"text": "el",
+"start": 17.36,
+"end": 17.44
+},
+{
+"text": "piso",
+"start": 17.48,
+"end": 17.84
+},
+{
+"text": "y",
+"start": 17.867,
+"end": 17.893
+},
+{
+"text": "la",
+"start": 17.92,
+"end": 18
+},
+{
+"text": "cadera",
+"start": 18.08,
+"end": 18.4
+},
+{
+"text": "bien",
+"start": 18.48,
+"end": 18.72
+},
+{
+"text": "alta.",
+"start": 18.8,
+"end": 19.36
+},
+{
+"text": "Que",
+"start": 19.4,
+"end": 19.44
+},
+{
+"text": "no",
+"start": 19.52,
+"end": 19.6
+},
+{
+"text": "se",
+"start": 19.68,
+"end": 19.76
+},
+{
+"text": "caiga.",
+"start": 19.84,
+"end": 20.48
+},
+{
+"text": "Es",
+"start": 20.52,
+"end": 20.56
+},
+{
+"text": "el",
+"start": 20.64,
+"end": 20.72
+},
+{
+"text": "costado",
+"start": 20.84,
+"end": 21.04
+},
+{
+"text": "que",
+"start": 21.12,
+"end": 21.16
+},
+{
+"text": "te",
+"start": 21.2,
+"end": 21.28
+},
+{
+"text": "sostiene",
+"start": 21.36,
+"end": 21.76
+},
+{
+"text": "cuando",
+"start": 21.8,
+"end": 22
+},
+{
+"text": "girás",
+"start": 22.08,
+"end": 22.32
+},
+{
+"text": "el",
+"start": 22.36,
+"end": 22.4
+},
+{
+"text": "gancho.",
+"start": 22.48,
+"end": 23.12
+},
+{
+"text": "[energetic]",
+"start": 23.133,
+"end": 23.187
+},
+{
+"text": "Tres:",
+"start": 23.2,
+"end": 23.84
+},
+{
+"text": "brazo",
+"start": 23.88,
+"end": 24.24
+},
+{
+"text": "y",
+"start": 24.32,
+"end": 24.4
+},
+{
+"text": "pierna",
+"start": 24.48,
+"end": 24.8
+},
+{
+"text": "contrarios.",
+"start": 24.88,
+"end": 25.68
+},
+{
+"text": "En",
+"start": 25.76,
+"end": 25.84
+},
+{
+"text": "cuatro",
+"start": 25.92,
+"end": 26.08
+},
+{
+"text": "apoyos,",
+"start": 26.16,
+"end": 26.72
+},
+{
+"text": "estirá",
+"start": 26.84,
+"end": 27.12
+},
+{
+"text": "los",
+"start": 27.2,
+"end": 27.28
+},
+{
+"text": "dos",
+"start": 27.44,
+"end": 27.6
+},
+{
+"text": "y",
+"start": 27.64,
+"end": 27.68
+},
+{
+"text": "que",
+"start": 27.72,
+"end": 27.76
+},
+{
+"text": "la",
+"start": 27.84,
+"end": 27.88
+},
+{
+"text": "espalda",
+"start": 27.92,
+"end": 28.32
+},
+{
+"text": "no",
+"start": 28.4,
+"end": 28.48
+},
+{
+"text": "se",
+"start": 28.56,
+"end": 28.64
+},
+{
+"text": "mueva.",
+"start": 28.72,
+"end": 29.36
+},
+{
+"text": "Es",
+"start": 29.4,
+"end": 29.44
+},
+{
+"text": "lo",
+"start": 29.48,
+"end": 29.52
+},
+{
+"text": "que",
+"start": 29.56,
+"end": 29.6
+},
+{
+"text": "te",
+"start": 29.68,
+"end": 29.76
+},
+{
+"text": "deja",
+"start": 29.8,
+"end": 30.08
+},
+{
+"text": "firme",
+"start": 30.16,
+"end": 30.4
+},
+{
+"text": "cuando",
+"start": 30.44,
+"end": 30.64
+},
+{
+"text": "pateás.",
+"start": 30.68,
+"end": 31.44
+},
+{
+"text": "[energetic]",
+"start": 31.451,
+"end": 31.497
+},
+{
+"text": "Cuatro:",
+"start": 31.509,
+"end": 32.16
+},
+{
+"text": "plancha",
+"start": 32.2,
+"end": 32.56
+},
+{
+"text": "con",
+"start": 32.64,
+"end": 32.72
+},
+{
+"text": "una",
+"start": 32.8,
+"end": 32.88
+},
+{
+"text": "mano.",
+"start": 32.96,
+"end": 33.52
+},
+{
+"text": "Levantá",
+"start": 33.6,
+"end": 33.92
+},
+{
+"text": "una",
+"start": 34,
+"end": 34.08
+},
+{
+"text": "mano",
+"start": 34.16,
+"end": 34.44
+},
+{
+"text": "y",
+"start": 34.48,
+"end": 34.56
+},
+{
+"text": "que",
+"start": 34.6,
+"end": 34.64
+},
+{
+"text": "la",
+"start": 34.72,
+"end": 34.8
+},
+{
+"text": "cadera",
+"start": 34.88,
+"end": 35.2
+},
+{
+"text": "no",
+"start": 35.28,
+"end": 35.44
+},
+{
+"text": "gire.",
+"start": 35.52,
+"end": 36.08
+},
+{
+"text": "Igual",
+"start": 36.12,
+"end": 36.32
+},
+{
+"text": "que",
+"start": 36.36,
+"end": 36.4
+},
+{
+"text": "en",
+"start": 36.44,
+"end": 36.48
+},
+{
+"text": "tu",
+"start": 36.52,
+"end": 36.56
+},
+{
+"text": "jab:",
+"start": 36.64,
+"end": 37.12
+},
+{
+"text": "el",
+"start": 37.16,
+"end": 37.2
+},
+{
+"text": "brazo",
+"start": 37.28,
+"end": 37.52
+},
+{
+"text": "sale",
+"start": 37.6,
+"end": 37.92
+},
+{
+"text": "y",
+"start": 38,
+"end": 38.08
+},
+{
+"text": "el",
+"start": 38.12,
+"end": 38.16
+},
+{
+"text": "cuerpo",
+"start": 38.24,
+"end": 38.56
+},
+{
+"text": "queda",
+"start": 38.64,
+"end": 38.88
+},
+{
+"text": "firme.",
+"start": 38.96,
+"end": 39.6
+},
+{
+"text": "[serious]",
+"start": 39.623,
+"end": 39.691
+},
+{
+"text": "Cada",
+"start": 39.714,
+"end": 39.76
+},
+{
+"text": "aguante,",
+"start": 39.84,
+"end": 40.56
+},
+{
+"text": "diez",
+"start": 40.64,
+"end": 40.76
+},
+{
+"text": "segundos.",
+"start": 40.8,
+"end": 41.68
+},
+{
+"text": "Hacé",
+"start": 41.733,
+"end": 41.92
+},
+{
+"text": "cinco,",
+"start": 42.04,
+"end": 42.56
+},
+{
+"text": "descansá,",
+"start": 42.64,
+"end": 43.36
+},
+{
+"text": "y",
+"start": 43.4,
+"end": 43.44
+},
+{
+"text": "después",
+"start": 43.56,
+"end": 43.84
+},
+{
+"text": "cuatro,",
+"start": 43.92,
+"end": 44.56
+},
+{
+"text": "tres,",
+"start": 44.76,
+"end": 45.28
+},
+{
+"text": "dos",
+"start": 45.44,
+"end": 45.6
+},
+{
+"text": "y",
+"start": 45.84,
+"end": 45.92
+},
+{
+"text": "uno.",
+"start": 46,
+"end": 46.56
+},
+{
+"text": "Cuatro",
+"start": 46.6,
+"end": 46.88
+},
+{
+"text": "días",
+"start": 46.96,
+"end": 47.2
+},
+{
+"text": "por",
+"start": 47.24,
+"end": 47.28
+},
+{
+"text": "semana.",
+"start": 47.36,
+"end": 48.08
+},
+{
+"text": "[energetic]",
+"start": 48.114,
+"end": 48.251
+},
+{
+"text": "Guardalo.",
+"start": 48.286,
+"end": 48.76
+},
+{
+"text": "¿Cuál",
+"start": 48.88,
+"end": 49.04
+},
+{
+"text": "te",
+"start": 49.12,
+"end": 49.2
+},
+{
+"text": "hace",
+"start": 49.253,
+"end": 49.36
+},
+{
+"text": "temblar?",
+"start": 49.44,
+"end": 50.08
+}
+]

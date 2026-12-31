@@ -1,0 +1,757 @@
+[
+{
+"text": "[energetic]",
+"start": 0,
+"end": 0.05
+},
+{
+"text": "¿Te",
+"start": 0.06,
+"end": 0.08
+},
+{
+"text": "quedás",
+"start": 0.16,
+"end": 0.4
+},
+{
+"text": "sin",
+"start": 0.48,
+"end": 0.56
+},
+{
+"text": "aire",
+"start": 0.68,
+"end": 0.8
+},
+{
+"text": "en",
+"start": 0.84,
+"end": 0.88
+},
+{
+"text": "el",
+"start": 0.92,
+"end": 0.96
+},
+{
+"text": "segundo",
+"start": 1.04,
+"end": 1.28
+},
+{
+"text": "round?",
+"start": 1.36,
+"end": 1.88
+},
+{
+"text": "Once",
+"start": 2.08,
+"end": 2.32
+},
+{
+"text": "minutos,",
+"start": 2.4,
+"end": 3.04
+},
+{
+"text": "en",
+"start": 3.12,
+"end": 3.2
+},
+{
+"text": "casa",
+"start": 3.28,
+"end": 3.6
+},
+{
+"text": "y",
+"start": 3.76,
+"end": 3.84
+},
+{
+"text": "sin",
+"start": 4,
+"end": 4.16
+},
+{
+"text": "nada.",
+"start": 4.24,
+"end": 4.64
+},
+{
+"text": "[energetic]",
+"start": 5.04,
+"end": 5.104
+},
+{
+"text": "Uno:",
+"start": 5.12,
+"end": 5.68
+},
+{
+"text": "burpee",
+"start": 5.8,
+"end": 6.08
+},
+{
+"text": "sin",
+"start": 6.16,
+"end": 6.32
+},
+{
+"text": "flexión.",
+"start": 6.48,
+"end": 7.04
+},
+{
+"text": "Manos",
+"start": 7.2,
+"end": 7.44
+},
+{
+"text": "al",
+"start": 7.52,
+"end": 7.6
+},
+{
+"text": "piso,",
+"start": 7.64,
+"end": 8.08
+},
+{
+"text": "pies",
+"start": 8.2,
+"end": 8.32
+},
+{
+"text": "atrás,",
+"start": 8.44,
+"end": 8.96
+},
+{
+"text": "volvé",
+"start": 9.08,
+"end": 9.36
+},
+{
+"text": "y",
+"start": 9.52,
+"end": 9.56
+},
+{
+"text": "saltá.",
+"start": 9.6,
+"end": 10.32
+},
+{
+"text": "Un",
+"start": 10.36,
+"end": 10.4
+},
+{
+"text": "minuto",
+"start": 10.48,
+"end": 10.8
+},
+{
+"text": "entero,",
+"start": 10.96,
+"end": 11.36
+},
+{
+"text": "a",
+"start": 11.4,
+"end": 11.44
+},
+{
+"text": "tu",
+"start": 11.52,
+"end": 11.6
+},
+{
+"text": "ritmo.",
+"start": 11.68,
+"end": 12.24
+},
+{
+"text": "Así",
+"start": 12.32,
+"end": 12.48
+},
+{
+"text": "aprendés",
+"start": 12.56,
+"end": 12.88
+},
+{
+"text": "a",
+"start": 12.92,
+"end": 12.96
+},
+{
+"text": "seguir",
+"start": 13.04,
+"end": 13.2
+},
+{
+"text": "tirando",
+"start": 13.28,
+"end": 13.6
+},
+{
+"text": "cansado.",
+"start": 13.64,
+"end": 14.36
+},
+{
+"text": "[energetic]",
+"start": 14.56,
+"end": 14.624
+},
+{
+"text": "Dos:",
+"start": 14.64,
+"end": 15.2
+},
+{
+"text": "rodillas",
+"start": 15.28,
+"end": 15.68
+},
+{
+"text": "altas.",
+"start": 15.76,
+"end": 16.28
+},
+{
+"text": "Corré",
+"start": 16.4,
+"end": 16.64
+},
+{
+"text": "en",
+"start": 16.72,
+"end": 16.8
+},
+{
+"text": "el",
+"start": 16.84,
+"end": 16.88
+},
+{
+"text": "lugar",
+"start": 16.92,
+"end": 17.2
+},
+{
+"text": "y",
+"start": 17.36,
+"end": 17.4
+},
+{
+"text": "llevá",
+"start": 17.44,
+"end": 17.64
+},
+{
+"text": "la",
+"start": 17.68,
+"end": 17.76
+},
+{
+"text": "rodilla",
+"start": 17.84,
+"end": 18.16
+},
+{
+"text": "a",
+"start": 18.187,
+"end": 18.213
+},
+{
+"text": "la",
+"start": 18.24,
+"end": 18.28
+},
+{
+"text": "cintura.",
+"start": 18.32,
+"end": 18.96
+},
+{
+"text": "Es",
+"start": 19.04,
+"end": 19.12
+},
+{
+"text": "la",
+"start": 19.16,
+"end": 19.2
+},
+{
+"text": "misma",
+"start": 19.36,
+"end": 19.6
+},
+{
+"text": "rodilla",
+"start": 19.68,
+"end": 20
+},
+{
+"text": "que",
+"start": 20.04,
+"end": 20.08
+},
+{
+"text": "después",
+"start": 20.16,
+"end": 20.48
+},
+{
+"text": "metés",
+"start": 20.56,
+"end": 20.72
+},
+{
+"text": "en",
+"start": 20.8,
+"end": 20.84
+},
+{
+"text": "la",
+"start": 20.88,
+"end": 20.92
+},
+{
+"text": "pelea.",
+"start": 20.96,
+"end": 21.6
+},
+{
+"text": "[energetic]",
+"start": 21.611,
+"end": 21.657
+},
+{
+"text": "Tres:",
+"start": 21.669,
+"end": 22.24
+},
+{
+"text": "zancada",
+"start": 22.28,
+"end": 22.72
+},
+{
+"text": "con",
+"start": 22.8,
+"end": 22.88
+},
+{
+"text": "salto.",
+"start": 22.96,
+"end": 23.6
+},
+{
+"text": "Bajá,",
+"start": 23.68,
+"end": 24.16
+},
+{
+"text": "saltá",
+"start": 24.24,
+"end": 24.64
+},
+{
+"text": "y",
+"start": 24.8,
+"end": 24.88
+},
+{
+"text": "cambiá",
+"start": 24.96,
+"end": 25.24
+},
+{
+"text": "de",
+"start": 25.28,
+"end": 25.36
+},
+{
+"text": "pierna",
+"start": 25.44,
+"end": 25.68
+},
+{
+"text": "en",
+"start": 25.72,
+"end": 25.76
+},
+{
+"text": "el",
+"start": 25.8,
+"end": 25.84
+},
+{
+"text": "aire.",
+"start": 25.92,
+"end": 26.4
+},
+{
+"text": "Son",
+"start": 26.44,
+"end": 26.48
+},
+{
+"text": "las",
+"start": 26.56,
+"end": 26.72
+},
+{
+"text": "piernas",
+"start": 26.76,
+"end": 27.04
+},
+{
+"text": "que",
+"start": 27.08,
+"end": 27.12
+},
+{
+"text": "te",
+"start": 27.2,
+"end": 27.24
+},
+{
+"text": "hacen",
+"start": 27.28,
+"end": 27.44
+},
+{
+"text": "entrar",
+"start": 27.52,
+"end": 27.84
+},
+{
+"text": "y",
+"start": 27.88,
+"end": 27.92
+},
+{
+"text": "salir.",
+"start": 28.04,
+"end": 28.56
+},
+{
+"text": "[energetic]",
+"start": 28.571,
+"end": 28.617
+},
+{
+"text": "Cuatro:",
+"start": 28.629,
+"end": 29.2
+},
+{
+"text": "rodillas",
+"start": 29.28,
+"end": 29.68
+},
+{
+"text": "altas",
+"start": 29.76,
+"end": 30
+},
+{
+"text": "otra",
+"start": 30.16,
+"end": 30.4
+},
+{
+"text": "vez,",
+"start": 30.48,
+"end": 30.88
+},
+{
+"text": "pero",
+"start": 30.92,
+"end": 31.04
+},
+{
+"text": "ahora",
+"start": 31.12,
+"end": 31.36
+},
+{
+"text": "con",
+"start": 31.44,
+"end": 31.52
+},
+{
+"text": "la",
+"start": 31.56,
+"end": 31.6
+},
+{
+"text": "guardia",
+"start": 31.68,
+"end": 31.92
+},
+{
+"text": "arriba.",
+"start": 32,
+"end": 32.56
+},
+{
+"text": "Cuando",
+"start": 32.6,
+"end": 32.72
+},
+{
+"text": "te",
+"start": 32.8,
+"end": 32.88
+},
+{
+"text": "cansás,",
+"start": 32.96,
+"end": 33.52
+},
+{
+"text": "las",
+"start": 33.56,
+"end": 33.6
+},
+{
+"text": "manos",
+"start": 33.68,
+"end": 33.88
+},
+{
+"text": "se",
+"start": 33.92,
+"end": 34
+},
+{
+"text": "caen.",
+"start": 34.08,
+"end": 34.56
+},
+{
+"text": "Acá",
+"start": 34.68,
+"end": 34.88
+},
+{
+"text": "no.",
+"start": 34.96,
+"end": 35.36
+},
+{
+"text": "[energetic]",
+"start": 35.4,
+"end": 35.488
+},
+{
+"text": "Cinco:",
+"start": 35.504,
+"end": 36.08
+},
+{
+"text": "sentadilla",
+"start": 36.2,
+"end": 36.64
+},
+{
+"text": "con",
+"start": 36.72,
+"end": 36.8
+},
+{
+"text": "salto.",
+"start": 36.88,
+"end": 37.52
+},
+{
+"text": "Bajá,",
+"start": 37.6,
+"end": 38.08
+},
+{
+"text": "explotá",
+"start": 38.16,
+"end": 38.8
+},
+{
+"text": "y",
+"start": 38.88,
+"end": 38.92
+},
+{
+"text": "caé",
+"start": 38.96,
+"end": 39.2
+},
+{
+"text": "suave.",
+"start": 39.28,
+"end": 39.92
+},
+{
+"text": "Es",
+"start": 39.96,
+"end": 40
+},
+{
+"text": "la",
+"start": 40.08,
+"end": 40.12
+},
+{
+"text": "patada",
+"start": 40.16,
+"end": 40.48
+},
+{
+"text": "que",
+"start": 40.56,
+"end": 40.64
+},
+{
+"text": "todavía",
+"start": 40.72,
+"end": 41.12
+},
+{
+"text": "te",
+"start": 41.2,
+"end": 41.28
+},
+{
+"text": "queda",
+"start": 41.36,
+"end": 41.52
+},
+{
+"text": "en",
+"start": 41.56,
+"end": 41.6
+},
+{
+"text": "el",
+"start": 41.64,
+"end": 41.68
+},
+{
+"text": "último",
+"start": 41.72,
+"end": 42
+},
+{
+"text": "round.",
+"start": 42.08,
+"end": 42.64
+},
+{
+"text": "[serious]",
+"start": 42.653,
+"end": 42.693
+},
+{
+"text": "Un",
+"start": 42.707,
+"end": 42.72
+},
+{
+"text": "minuto",
+"start": 42.8,
+"end": 43.12
+},
+{
+"text": "cada",
+"start": 43.2,
+"end": 43.36
+},
+{
+"text": "uno,",
+"start": 43.52,
+"end": 43.92
+},
+{
+"text": "y",
+"start": 44,
+"end": 44.04
+},
+{
+"text": "un",
+"start": 44.08,
+"end": 44.16
+},
+{
+"text": "minuto",
+"start": 44.24,
+"end": 44.48
+},
+{
+"text": "caminando",
+"start": 44.52,
+"end": 44.88
+},
+{
+"text": "entre",
+"start": 45,
+"end": 45.12
+},
+{
+"text": "medio.",
+"start": 45.2,
+"end": 45.76
+},
+{
+"text": "Tres",
+"start": 45.8,
+"end": 45.92
+},
+{
+"text": "días",
+"start": 46,
+"end": 46.24
+},
+{
+"text": "por",
+"start": 46.28,
+"end": 46.32
+},
+{
+"text": "semana.",
+"start": 46.4,
+"end": 47.04
+},
+{
+"text": "[energetic]",
+"start": 47.053,
+"end": 47.107
+},
+{
+"text": "Guardalo.",
+"start": 47.12,
+"end": 47.84
+},
+{
+"text": "¿Llegás",
+"start": 47.867,
+"end": 48.16
+},
+{
+"text": "al",
+"start": 48.2,
+"end": 48.24
+},
+{
+"text": "quinto?",
+"start": 48.32,
+"end": 48.96
+}
+]
