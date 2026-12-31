@@ -13,6 +13,7 @@ import { openRun, showRun, routeSVG } from './run.js';
 import { SB } from './config.js';
 import * as INST from './instalar.js';
 import { mantener, estado, instalada } from './pantalla.js';
+import { casa, casaHTML } from './casa.js';
 import { clase, stopClase, CLASES, TUTV, tutVideos, tutOfDay, tutTechs, claseFor } from './clase.js';
 
 const $ = s => document.querySelector(s);
@@ -95,7 +96,7 @@ $('#install').onclick = instalar;
 // entrenando la pantalla no se apaga nunca; mirando una técnica o una clase, media hora sin tocarla; en el resto, cinco minutos
 mantener(() => {
   if (!$('#play').hidden || document.querySelector('.pl, #runv')) return Infinity;
-  return (/^#(t|clase)\//.test(location.hash) ? 30 : 5) * 60e3;
+  return (/^#(t|clase|casa)\//.test(location.hash) ? 30 : 5) * 60e3;
 });
 // lo de instalar en Ajustes y en Inicio
 function filasApp() {
@@ -122,7 +123,7 @@ function route() {
   document.body.classList.toggle('has-planbar', a === 'armar');
   // punto rojo de novedad en Técnicas y Comunidad hasta que se visitan
   [['tecnicas', 'mt-new-tec2'], ['comunidad', 'mt-new-com2']].forEach(([t, k]) => { if (a === t) lsSet(k); const el = document.querySelector(`.tabbar a[data-tab="${t}"]`); if (el) el.classList.toggle('hasnew', !lsGet(k)); });
-  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'clase' && CLASES[b]) clase(view, b, { ch: DB.set.ch, opts: coachOpts(M[CLASES[b].tech], CLASES[b].disc), publish: SB && SB.url ? (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) : null }); else if (a === 'pelea') { view.innerHTML = ''; import('./pelea.js').then(m => { if (location.hash === '#pelea') m.pelea(view); }).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Pelea</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); } else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
+  if (a === 'tecnicas') techs(b); else if (a === 'd' && DISC[b]) disc(b); else if (a === 't' && M[b]) tut(b); else if (a === 'casa') casa(view, b); else if (a === 'clase' && CLASES[b]) clase(view, b, { ch: DB.set.ch, opts: coachOpts(M[CLASES[b].tech], CLASES[b].disc), publish: SB && SB.url ? (file, meta) => import('./social.js').then(s => s.publishFile(file, meta)) : null }); else if (a === 'pelea') { view.innerHTML = ''; import('./pelea.js').then(m => { if (location.hash === '#pelea') m.pelea(view); }).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Pelea</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); } else if (a === 'progreso') prog(); else if (a === 'armar') builder(b); else if (a === 'comunidad') import('./social.js').then(s => s.social(view, { DISC, toast, studio: () => studio(lastActivity()), run: () => openRun(runHooks), runsHTML: runsHTML(), wireRuns }, b)).catch(() => { view.innerHTML = '<section class="sec" style="margin-top:20px"><h1>Comunidad</h1><p class="lead">No se pudo cargar. Revisá tu conexión.</p></section>'; }); else home();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -230,6 +231,7 @@ function home() {
   <button class="btn alt masD" id="masD">Ver las ${ks.length} disciplinas</button></section>
   <section class="sec" id="tutBox"><h2>Clases con Kai</h2><p class="lead2">Te explica cada técnica paso a paso, en menos de un minuto.</p>
     <div class="clT">${cls.map(c => `<a href="#clase/${c.id}"><img src="videos/${c.id}.jpg" alt="" loading="lazy" width="150" height="267"><b>${c.title}</b></a>`).join('')}</div></section>
+  ${casaHTML()}
   <section class="land senda"><div class="land-in">${caminoHTML()}</div></section>
   ${DB.plans.length ? `<section class="sec"><h2>Tus entrenamientos</h2><div class="saved">${DB.plans.slice(-3).reverse().map(savedCard).join('')}</div></section>` : ''}
   <section class="sec combo"><h2>Entrenamientos listos</h2><p class="lead2">Elegí uno y empezá, o armá el tuyo.</p>

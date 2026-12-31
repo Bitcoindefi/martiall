@@ -286,10 +286,10 @@ export const tutTechs = () => new Set(TUTV.flatMap(techsOf));
 export function claseFor(ids) { let best = null, n = 0; for (const id of TUTV) { const set = new Set(techsOf(id)), k = ids.filter(x => set.has(x)).length; if (k > n) { n = k; best = CLASES[id]; } } return best; }
 let tutP = null;
 export const tutVideos = () => tutP || (tutP = fetch('videos/status.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : { ok: [] }).then(j => j.ok || []).catch(() => []));
-export async function shareTut(id, title) {
-  const text = `${title}: tutorial del coach de #Martiall`, url = new URL(`videos/${id}.mp4`, location.href).href;
+export async function shareTut(id, title, src = `videos/${id}.mp4`) {
+  const text = `${title}: tutorial del coach de #Martiall`, url = new URL(src, location.href).href;
   try {
-    const b = await (await fetch(`videos/${id}.mp4`)).blob(), file = new File([b], `Martiall - ${title}.mp4`, { type: 'video/mp4' });
+    const b = await (await fetch(src)).blob(), file = new File([b], `Martiall - ${title}.mp4`, { type: 'video/mp4' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], title, text });
   } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.share({ title, text, url }); } catch (e) {}
