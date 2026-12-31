@@ -51,6 +51,7 @@ Falta: probarlo personas en un teléfono real (demora de la cámara, notas de ca
 | `instalar.js` | Instalar en la pantalla de inicio: cartel del navegador en Android, pasos con dibujos en iPhone y pase del progreso de Safari a la app (no comparten datos). |
 | `pantalla.js` | Mantiene la pantalla encendida mientras se entrena. Instalada en iPhone hace falta iOS 18.4. |
 | `voice.js`, `voice.json` | Reproducción de la voz del coach y tiempos de cada orden. |
+| `casa.js`, `casa/` | Serie Ejercicios en casa: un video por rutina (`casa/<id>.mp4` y `.jpg`) con la rutina escrita. Se arman con `herramientas/tactica` (`LEEME-serie.md`) y van a 720 × 1280. |
 | `build.mjs` | Build de Vercel: copia la app a `dist/` y descarga los audios del coach. |
 
 ## Desarrollo local
