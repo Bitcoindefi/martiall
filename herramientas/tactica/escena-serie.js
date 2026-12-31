@@ -98,6 +98,7 @@ function colgado(w, k) { const y0 = BARRA - 0.085 - M.B * 0.975, r = P({ ho: 1, 
 
 Object.assign(EJ, ejercicios({ T, V, cl, ss, Q, UP, EX, P, mez, med: () => M, plancha, vuelo, PIE, PUNTAS, ABAJO, ARRIBA, ALTO }));
 // ---------- los golpes en el ring ----------
+const LADO = -0.34;
 const IMP = { jab: 0.32, cross: 0.46, round: 0.44, cuerpo: 0.38, hook: 0.40, alta: 0.46, rodilla: 0.47 }, LARGO = { jab: 0.93, cross: 1.15, round: 1.1, cuerpo: 1.0, hook: 1.0, alta: 1.1, rodilla: 1.05, esquiva: 0.9 };
 const medio = (c, a, b, k) => c.wpos(c.bone(a)).lerp(c.wpos(c.bone(b)), k);
 function medir() { medidas(); const { c } = A.v; c.setHand('fist'); D = {}; for (const [m, f] of [['jab', () => medio(c, 'hand_l', 'middle_02_l', 1.2)], ['cross', () => medio(c, 'hand_r', 'middle_02_r', 1.2)], ['round', () => medio(c, 'calf_r', 'foot_r', 0.62)], ['alta', () => medio(c, 'calf_r', 'foot_r', 0.75)], ['hook', () => medio(c, 'hand_l', 'middle_02_l', 1.0)], ['rodilla', () => c.wpos(c.bone('calf_r')).add(V(0, 0.02, 0.05))]]) { c.poseAt(m, IMP[m]); D[m] = f(); }
@@ -124,7 +125,8 @@ function enRing(s, q, u, t) {
   else if (q.ej === 'jab-rival') { // el rival tira jabs a la cabeza: Kai los esquiva o los frena con la guardia
     const v = A.v.c; v.setHand('fist'); v.poseAt('idle', 0.3); const cab = v.wpos(v.bone('head')).add(V(0, 0.05, 0.1)); let w = 0, x = 0; if (q.esquiva) for (const [, g] of q.golpes) { const y = u - g + 0.34; if (y > 0 && y < 0.9) { x = y; w = ss(0, 0.05, y) * (1 - ss(0.75, 0.9, y)); } }
     v.combina(w ? 'esquiva' : 'idle', x, 0.3 + t, w); if (!q.esquiva) v.guard(1, 1); v.handPose(); let hit = 0; if (!q.esquiva) { for (const [, g] of q.golpes) { const y = u - g; if (y > -0.01) hit = Math.max(hit, ss(-0.01, 0.05, y) * Math.exp(-Math.max(0, y - 0.07) * 6)); } }
-    lugar('v', 0, -0.4 - 0.03 * hit); const mano = medio(v, 'hand_l', 'middle_02_l', 1.1); e = golpea('r', q.golpes, u, 1.4 + t); const obj = q.esquiva ? cab : mano0(v); lugar('r', obj.x + D.jab.x, -0.4 + obj.z + D.jab.z - (q.esquiva ? 0.12 : 0), Math.PI); void mano;
+    let paso = 0; if (q.esquiva) for (const [, g] of q.golpes) paso = Math.max(paso, ss(-0.28, -0.04, u - g) * (1 - ss(0.45, 0.75, u - g))); // sale al costado con un saltito
+    lugar('v', LADO * paso, -0.4 - 0.03 * hit); if (paso) { A.v.g.position.y = 0.07 * Math.sin(Math.PI * paso); A.v.g.updateMatrixWorld(true); } const mano = medio(v, 'hand_l', 'middle_02_l', 1.1); e = golpea('r', q.golpes, u, 1.4 + t); const obj = q.esquiva ? cab : mano0(v); lugar('r', obj.x + D.jab.x, -0.4 + obj.z + D.jab.z - (q.esquiva ? 0.12 : 0), Math.PI); void mano;
     if (!q.esquiva) for (const [, g] of q.golpes) if (u >= g && u < g + 0.5) imp.golpe(s.t + g, V(obj.x, D.jab.y, obj.z - 0.4), V(0, 0, -1), 0.6); }
   else { // le pegan al cuerpo y aguanta: apenas se cierra y no baja las manos
     golpea('v', [], u, 0.3 + t); let w = 0; for (const [, g] of q.golpes) { const y = u - g; if (y > -0.02) w = Math.max(w, ss(-0.02, 0.05, y) * Math.exp(-Math.max(0, y - 0.07) * 5)); }
