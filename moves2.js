@@ -34,7 +34,7 @@ const G = (p, d = 0.3) => ({ p, d });
 const OS_T0 = body({ t: -90, hip: [0, -81], fN: [6, 0], fF: [-6, 0] }), OS_U0 = body({ t: -90, hip: [0, -81], fN: [6, 0], fF: [-6, 0] }), GR = { N: 'manga', F: 'solapa' };
 const OS_UL = o => body({ t: -180, h: -162, hip: [0, -10], lN: [-30, -10, 0], lF: [-22, -4, 0], aN: [-75, -85], aF: [28, 14], ...o });
 // El compañero se levanta por partes: se sienta con una mano atrás, pasa a una rodilla y recién ahí se para
-const LEVANTA = [{ s: 0.36, p: body({ t: -122, h: -100, hip: [0, -10], fN: [44, 0], fF: [34, 0], aN: [100, 98], aF: [20, -10] }) }, { s: 0.7, abre: 'l', dx: 9, p: body({ t: -78, h: -78, hip: [0, -42], fN: [32, 0], lF: [84, 178, 0], aN: [70, 40], aF: [40, 10] }) }];
+const LEVANTA = [{ s: 0.32, p: body({ t: -122, h: -100, hip: [0, -10], fN: [44, 0], fF: [34, 0], aN: [100, 98], aF: [20, -10] }) }, { s: 0.74, abre: 'l', dx: 9, p: body({ t: -78, h: -78, hip: [0, -42], fN: [32, 0], lF: [84, 178, 0], aN: [70, 40], aF: [40, 10] }) }];
 const OSK = duo([
   { n: 'Kumikata: agarre de manga y solapa', t: OS_T0, u: OS_U0, x: 74, tg: GR, ug: GR },
   { n: 'Kuzushi: tirá de la manga y empujá la solapa', d: 0.55, t: body({ t: -94, hip: [4, -80], fN: [8, 0], fF: [-4, 0] }), u: body({ t: -110, h: -104, hip: [-8, -79], fN: [6, 0, -18], fF: [-6, 0] }), x: 76, tg: GR, ug: GR },
@@ -433,6 +433,10 @@ NEW.push(
     err: ['Forzar si duelen las rodillas: poné una manta debajo.', 'Tensar el cuello.', 'Despegar la cadera de los talones.'], src: YOGA_SRC }
 );
 
+// En el piso el compañero queda al costado del coach y no debajo de sus piernas: { fase: metros hacia la izquierda del coach }
+const costado = (K, L) => { for (const i in L) K.uke[i].lado = L[i]; };
+costado(OSK, { 1: -0.06, 2: -0.26, 3: -0.36, 4: -0.36, 5: -0.38, 6: -0.40, 7: -0.40, 8: -0.40, 9: -0.34 }); costado(PSK, { 1: -0.08, 2: -0.18, 3: -0.24, 4: -0.32, 5: -0.40, 6: -0.40, 7: -0.34 }); costado(BTK, { 1: -0.06, 2: -0.28, 3: -0.36, 4: -0.38, 5: -0.42, 6: -0.42, 7: -0.34 });
+costado(DLK, { 5: 0.30, 6: 0.42, 7: 0.42, 8: 0.34 }); costado(SLK, { 5: 0.28, 6: 0.42, 7: 0.42, 8: 0.34 }); costado(BLK, { 2: 0.12, 3: 0.14, 4: 0.28, 5: 0.42, 6: 0.42, 7: 0.34 });
 for (const [id, K, hit] of [['podsechka', PSK, 3], ['backtrip', BTK, 4], ['doubleleg', DLK, 2], ['singleleg', SLK, 2], ['bodylock', BLK, 3], ['sprawl', SPK, 2]]) { const mv = NEW.find(x => x.id === id); mv.f = K.f; mv.uke = K.uke; mv.pl = null; mv.hits[0].f = hit; }
 // ---------- Guardias: Muay Thai, boxeo, MMA y zurda ----------
 // Muay Thai: alta y de frente (pies abiertos hacia los costados), peso atrás, talón de adelante liviano, manos a la frente.

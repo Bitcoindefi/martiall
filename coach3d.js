@@ -245,12 +245,12 @@ export async function createCoach(T, { base = './3d/', gear = 'box', face = 10, 
   const camaron = (g, e) => mezcla(() => camaron0(g, e), ss(0, 0.3, g)), upa = w => mezcla(() => upa0(1), w);
   function camaron0(g, e) { const pel = bone('pelvis'), k = RESTW.legLen / 0.82, P0 = wpos(pel), an = {}, hd = {}, y0 = root.position.y; for (const [s] of SIDES) { an[s] = wpos(bone('foot_' + s)); hd[s] = wpos(bone('hand_' + s)); }
     const U0 = v3(0, 0, -1), U1 = v3(-0.60 * e, 0, -1).normalize(), a = 1.32 * g, F = v3(U1.z * -1, 0, U1.x).multiplyScalar(-Math.sin(a)).add(v3(0, Math.cos(a), 0)), A = v3().crossVectors(U1, F); void U0;
-    pel.position.copy(pel.parent.worldToLocal(v3(P0.x + 0.40 * k * e, y0 + 0.17, P0.z - 0.06 * e))); orient('pelvis', RESTW.pel[0], RESTW.pel[1], U1, A);
+    pel.position.copy(pel.parent.worldToLocal(v3(P0.x + 0.40 * k * e, y0 + 0.17, P0.z + 0.15 * e))); orient('pelvis', RESTW.pel[0], RESTW.pel[1], U1, A);
     for (const n of ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head']) bone(n).quaternion.copy(REST.get(bone(n))); root.updateMatrixWorld(true);
     { const h = bone('head'); setWorld(h, ROT(A, -0.22 * g).multiply(wq(h))); } root.updateMatrixWorld(true);
     const low = Math.min(...[['upperarm_l', 0.10], ['upperarm_r', 0.10], ['thigh_l', 0.13], ['thigh_r', 0.13], ['spine_03', 0.13], ['head', 0.10], ['pelvis', 0.11]].map(([n, r]) => wpos(bone(n)).y - r)), w = wpos(pel); w.y -= low - y0; pel.position.copy(pel.parent.worldToLocal(w)); root.updateMatrixWorld(true);
-    const L = { l: [v3(0.10, y0 + 0.095, 0.56), v3(-0.25, 1, 0.1)], r: [v3(-0.16, y0 + 0.118, 0.42), v3(-1, 0.12, 0)] };
-    for (const [s] of SIDES) { const t = an[s].clone().lerp(L[s][0].multiply(v3(k, 1, k)), g), pole = v3(0, 1, 0.1).lerp(L[s][1], g); legTo(s, t, pole, s === 'r' ? 0.25 * g : 0, s === 'r' ? -1.1 * g : -0.35 * g);
+    const L = { l: [v3(0.12, y0 + 0.075, 0.61), v3(-0.25, 1, 0.1)], r: [v3(-0.16, y0 + 0.118, 0.42), v3(-1, 0.12, 0)] };
+    for (const [s] of SIDES) { const t = an[s].clone().lerp(L[s][0].multiply(v3(k, 1, k)), g); if (s === 'r') t.y += 0.05 * Math.sin(Math.PI * g); const pole = v3(0, 1, 0.1).lerp(L[s][1], g); legTo(s, t, pole, s === 'r' ? 0.25 * g : 0, s === 'r' ? -1.1 * g : -0.35 * g);
       const S = wpos(bone('upperarm_' + s)), m = S.clone().add(v3(-0.30, s === 'l' ? 0.02 : 0.0, 0.36).multiplyScalar(RESTW.armLen / 0.54)); m.y = Math.max(m.y, y0 + 0.07); reach(s, hd[s].clone().add(wpos(pel).sub(P0).multiplyScalar(0.5)).lerp(m, g), v3(s === 'l' ? 0.4 : -0.3, s === 'l' ? 0.5 : -0.2, -0.3), v3(0, 1, 0), 1); } root.updateMatrixWorld(true); }
   // puente: arriba, mira y empuja con las dos manos por encima de un hombro (el del lado de la cámara)
   function upa0(w) { const { U } = ejes(), an = {}, pel = bone('pelvis'), W = wpos(pel); for (const [s] of SIDES) an[s] = pierna(s); W.y -= 0.088; pel.position.copy(pel.parent.worldToLocal(W)); root.updateMatrixWorld(true);   // los hombros quedan en el piso y la cadera arriba

@@ -155,7 +155,7 @@ export function poseAt(m, t) {
 // Compañero (uke) para demostrar proyecciones: misma línea de tiempo que el coach, mirando hacia él. Una fase puede traer poses intermedias (via) en una parte s de su tiempo.
 export function ukeClaves(m) {
   if (m._u) return m._u; const { times } = prep(m), L = [];
-  m.uke.forEach((q, i) => { if (i) for (const v of q.via || []) L.push({ ...v, x: q.x + (v.dx || 0), t: times[i - 1] + (times[i] - times[i - 1]) * v.s }); L.push({ ...q, via: 0, t: times[i], e: q.via ? 0 : m.f[i] && m.f[i].e }); });
+  m.uke.forEach((q, i) => { if (i) for (const v of q.via || []) L.push({ lado: q.lado, ...v, x: q.x + (v.dx || 0), t: times[i - 1] + (times[i] - times[i - 1]) * v.s }); L.push({ ...q, via: 0, t: times[i], e: q.via ? 0 : m.f[i] && m.f[i].e }); });
   return (m._u = L);
 }
 export function ukeSeg(m, t) { const L = ukeClaves(m); if (L.length < 2) return { k: 1, u: 0, a: L[0], b: L[0] }; t = Math.max(0, Math.min(t, L[L.length - 1].t)); let k = 1; while (k < L.length - 1 && L[k].t < t) k++; const a = L[k - 1], b = L[k]; return { k, a, b, u: (EASE[b.e] || EASE.io)(Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t || 1e-6)))) }; }

@@ -34,10 +34,10 @@ const PLK = { t: -8, h: -10, aF: [88, -2], aN: [90, 0], lF: [172, 172, 100], lN:
 const LUT = { t: -90, h: -90, aF: [95, 95], aN: [85, 85], lF: [55, 62, 0], lN: [125, 118, 50] };
 const LUB = { t: -88, h: -88, aF: [95, 95], aN: [85, 85], lF: [2, 92, 0], lN: [98, 178, 150] };
 const DWN = { t: -35, h: -50, aF: [95, 90], aN: [92, 88], lF: [-12, 112, 0], lN: [-8, 112, 0] };
-const JMP = P(STAND, { aF: [-95, -95], aN: [-88, -88], lF: [88, 92, 60], lN: [92, 90, 60], r: [0, -28] });
+const JMP = P(STAND, { aF: [-80, -82], aN: [-84, -86], lF: [88, 92, 60], lN: [92, 90, 60], r: [0, -28] });
 const CLN = P(PUT, { lN: [-5, 95, 15] });
 const CLF = P(PUT, { lF: [-5, 95, 15] });
-const JSQ = P(STAND, { aF: [115, 110], aN: [110, 105], lF: [88, 92, 60], lN: [92, 90, 60], r: [0, -26] });
+const JSQ = P(STAND, { aF: [-68, -76], aN: [-72, -80], lF: [88, 92, 60], lN: [92, 90, 60], r: [0, -26] });
 const HIN = { t: -15, h: -30, aF: [92, 92], aN: [88, 88], lF: [95, 85, 0], lN: [97, 87, 0] };
 const RMID = P(STAND, { t: -87, lN: [88, 94, 10], lF: [92, 90, 10], aN: [92, 0], aF: [88, 0] });
 const HKN = P(STAND, { t: -88, lN: [-8, 92, 30], lF: [92, 90, 15], aN: [125, 35], aF: [55, -40] });
@@ -145,7 +145,7 @@ export const MOVES = [
     how: ['Antebrazos bajo los hombros.', 'Línea recta de cabeza a talones.', 'Apretá glúteos y abdomen; respirá con calma.'],
     err: ['Cadera hundida.', 'Cadera muy alta.', 'Aguantar la respiración.'] },
   { id: 'burpee', n: 'Burpee', d: ['fu'], lv: 2, pl: 'N', fx: 'hip', sum: 'De pie al suelo y al salto: cardio y fuerza en uno.',
-    f: [{ n: 'De pie', p: STAND }, { n: 'Manos al suelo', p: DWN, d: 0.45 }, { n: 'Plancha', p: PUT, d: 0.4, pl: 'WN' }, { p: PUT, d: 0.15, pl: 'WN' }, { n: 'Pies a las manos', p: DWN, d: 0.4, pl: 'WN' }, { n: 'Se levanta', p: STAND, d: 0.4, pl: 'N' }, { n: 'Salto', p: JMP, d: 0.3, e: 'o', air: 1 }, { p: STAND, d: 0.3 }],
+    f: [{ n: 'De pie', p: STAND }, { n: 'Manos al suelo', p: DWN, d: 0.45 }, { n: 'Plancha', p: PUT, d: 0.4, pl: 'WN' }, { p: PUT, d: 0.15, pl: 'WN' }, { n: 'Pies a las manos', p: DWN, d: 0.4, pl: 'WN' }, { n: 'Se levanta', p: STAND, d: 0.4, pl: 'N' }, { n: 'Salto', p: JMP, d: 0.3, e: 'o', air: 1 }, { n: 'Aterrizá suave', p: STAND, d: 0.6 }],
     hits: [{ f: 2, c: [{ k: 'ang', p: ['Ss', 'Sh', 'Sa'], min: 155, tol: 35, w: 2, m: 'Plancha recta en el suelo' }, { k: 'tilt', min: 55, tol: 30, w: 2, m: 'Llevá los pies atrás hasta la plancha' }] }, { f: 6, c: [{ k: 'ang', p: ['Ss', 'Sh', 'Sk'], min: 160, tol: 35, w: 1, m: 'Extendé todo el cuerpo al saltar' }, { k: 'above', p: ['Sw', 'N'], v: -0.2, tol: 0.6, w: 1, m: 'Brazos arriba en el salto' }] }],
     how: ['Agachate y apoyá las manos delante de los pies.', 'Llevá los pies atrás a una plancha recta.', 'Volvé los pies a las manos.', 'Saltá extendiendo el cuerpo con los brazos arriba.'],
     err: ['Hundir la cadera en la plancha.', 'Caer rígido: aterrizá suave.', 'Saltar sin extender la cadera.'] },
@@ -155,7 +155,7 @@ export const MOVES = [
     how: ['Plancha alta con las manos bajo los hombros.', 'Llevá una rodilla al pecho sin subir la cadera.', 'Alterná a ritmo constante.'],
     err: ['Subir la cadera.', 'Hombros por detrás de las manos.', 'Rebotar sin control.'] },
   { id: 'jumpsquat', n: 'Sentadilla con salto', d: ['fu'], lv: 2, pl: 'N', fx: 'hip', sum: 'Potencia de piernas para patadas y desplazamientos.',
-    f: [{ n: 'Arriba', p: STAND }, { n: 'Abajo', p: SQ, d: 0.6 }, { n: 'Salto', p: JSQ, d: 0.25, e: 'o', air: 1 }, { p: STAND, d: 0.3 }, { p: STAND, d: 0.25 }],
+    f: [{ n: 'Arriba', p: STAND }, { n: 'Abajo', p: SQ, d: 0.6 }, { n: 'Salto', p: JSQ, d: 0.47, e: 'o', air: 1 }, { n: 'Aterrizá suave', p: STAND, d: 0.68 }, { p: STAND, d: 0.15 }],
     hits: [{ f: 1, c: [{ k: 'ang', p: ['Sh', 'Sk', 'Sa'], max: 105, tol: 40, w: 2, m: 'Bajá a paralelo antes de saltar' }, { k: 'tilt', max: 45, tol: 30, w: 1, m: 'Pecho arriba' }] }],
     how: ['Bajá a sentadilla con el pecho arriba.', 'Explotá hacia arriba extendiendo tobillos, rodillas y cadera.', 'Aterrizá suave y encadená la siguiente.'],
     err: ['Aterrizar con las piernas rectas.', 'Rodillas hacia adentro.', 'Saltar sin bajar.'] },
