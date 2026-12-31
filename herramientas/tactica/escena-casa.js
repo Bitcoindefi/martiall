@@ -103,7 +103,7 @@ function enRing(s, q, u, t) {
     for (const [n, g] of q.golpes) if (u >= g && u < g + 0.5) imp.golpe(s.t + g, p.clone().add(V(0, 0, -0.02)), d, (combo ? 0.8 : f[n]) + 0.1); }
   else { // le pegan al cuerpo y aguanta: apenas se cierra y no baja las manos
     golpea('v', [], u, 0.3 + t); let w = 0; for (const [, g] of q.golpes) { const y = u - g; if (y > -0.02) w = Math.max(w, ss(-0.02, 0.05, y) * Math.exp(-Math.max(0, y - 0.07) * 5)); }
-    const { c } = A.v; if (w > 0.01) { const m = Object.fromEntries(['l', 'r'].map(k => [k, c.pierna(k)])); for (const [n, a] of [['spine_01', 0.07], ['spine_02', 0.08], ['spine_03', 0.03]]) { c.setWorld(c.bone(n), Q(EX, a * w).multiply(c.wq(c.bone(n)))); c.root.updateMatrixWorld(true); } void m; }
+    const { c } = A.v; if (w > 0.01) { for (const [n, a] of [['spine_01', 0.07], ['spine_02', 0.08], ['spine_03', 0.03]]) { c.setWorld(c.bone(n), Q(EX, a * w).multiply(c.wq(c.bone(n)))); c.root.updateMatrixWorld(true); } }
     lugar('v', 0, -0.35); e = golpea('r', q.golpes, u, 1.4 + t); lugar('r', D.panza.x + D.cuerpo.x, -0.35 + D.panza.z + D.cuerpo.z, Math.PI);
     for (const [, g] of q.golpes) if (u >= g && u < g + 0.5) imp.golpe(s.t + g, D.panza.clone().add(V(0, 0, -0.33)), V(0, 0, -1), 0.9); }
   return e;
