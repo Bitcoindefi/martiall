@@ -33,6 +33,7 @@ export function poseData(m, t, disc, now = null) {
   if (m.id === 'zurda') p = { p: alReves(p.p), root: p.root };
   if (m.id === 'techstand') { const [t] = tramo(LEV.incl, levQ(m, tt)); p = { p: { ...p.p, t, h: t + 12 }, root: p.root }; }
   if (m.id === 'bridge') p = { p: { ...p.p, t: p.p.t - 8 * cl((180 - p.p.t) / 30, 0, 1) }, root: p.root };
+  if (m.id === 'jumpsquat' || m.id === 'burpee') { const a = P.times[m.id === 'burpee' ? 6 : 2] + 0.17, b = P.T, c = a + 0.18, w = ss(a - 0.06, c, tt) * (1 - ss(c, b, tt)); const br = (v, d) => v.map((q, i) => i > 1 ? q : q + (d - 22 * i - q) * w); p = { p: { ...p.p, t: p.p.t + 24 * w, h: p.p.h + 12 * w, aF: br(p.p.aF, 30), aN: br(p.p.aN, 34) }, root: p.root }; }
   if (m.id === 'ukemi') { const [t] = tramo(CAE.incl, caeQ(m, tt)); p = { p: { ...p.p, t }, root: p.root }; }
   const J = quieto(m, tt, applySteps(m, tt, joints(p.p, p.root))), fight = FIGHT.includes(disc), low = GROUND - 3;
   const cerca = s => J[s === 'l' ? 'aF' : 'aN'].w[1], hands = m.id === 'techstand' || m.id === 'ukemi' ? '' : ['l', 'r'].filter(s => cerca(s) > low - 19).join(''), o = { fight: fight ? 1 : 0, hands, hw: { l: ss(low - 19, low - 9, cerca('l')), r: ss(low - 19, low - 9, cerca('r')) }, air: Math.max(0, (low - lowest(J)) * 0.0098) };
@@ -60,7 +61,7 @@ export function poseData(m, t, disc, now = null) {
   if (m.id === 'grulla') A.push(['manos', 'grulla', env(0, 1, 2, 3)]);
   if (m.id === 'gmm') A.push(['manos', 'abiertas', 1]);
   if (m.id === 'gmt') A.push(['manos', 'frente', 1]);
-  if (m.id === 'squat' || m.id === 'sybreathsq' || m.id === 'jumpsquat') A.push(['pies', 0.185, 0.36, 1 - ss(0.005, 0.12, o.air)]);
+  if (m.id === 'lunge') A.push(['manos', 'cadera', 1]);
   if (m.id === 'pushup' || m.id === 'sybreathpu') A.push(['flexion']);
   if (m.id === 'highknees') A.push(['braceo']);
   if (m.id === 'syrelax') A.push(['dedos', 'r', 1, ss(U[0] + (U[1] - U[0]) * 0.6, U[1], tt) * (1 - ss(U[2], U[2] + 0.2, tt))]);
@@ -95,7 +96,7 @@ function agarres(m, t, c, u, z, lado) { const { k, u: w } = segAt(m, t), a = m.u
 // Sin tirones: en los tramos donde una mano o el cuerpo cambian de lugar de golpe, el recorrido se calcula una sola vez y se reparte en el tiempo. Afuera de esos tramos no toca nada
 // técnica: [desde, hasta, cuánto se reparte] en segundos
 const SUAVE = { osoto: [[1.43, 1.43], [1.75, 2.07], [3.42, 3.82]], sprawl: [[0.32, 0.42], [0.63, 0.70], [1.35, 1.43]], doubleleg: [[0.37, 0.47], [1.30, 1.38], [1.60, 1.67], [2.67, 2.72], [3.00, 3.05]], singleleg: [[0.37, 0.45], [1.38, 1.47], [1.67, 1.77], [2.77, 2.82], [3.10, 3.15]],
-  bodylock: [[1.28, 1.57], [2.57, 2.62], [2.90, 2.95]], podsechka: [[0.83, 0.85], [1.22, 1.43], [2.43, 2.83]], backtrip: [[1.25, 1.32], [1.53, 1.62], [2.62, 2.65], [2.95, 3.00]], burpee: [[1.84, 2.26, 0.06]], jumpsquat: [[0.64, 0.94, 0.05]] };
+  bodylock: [[1.28, 1.57], [2.57, 2.62], [2.90, 2.95]], podsechka: [[0.83, 0.85], [1.22, 1.43], [2.43, 2.83]], backtrip: [[1.25, 1.32], [1.53, 1.62], [2.62, 2.65], [2.95, 3.00]], burpee: [[1.82, 2.00, 0.05]], maegeri: [[0.10, 0.34, 0.025]], kmgroin: [[0.08, 0.26, 0.025]], dengtui: [[0.20, 0.44, 0.03]], climber: [[0.06, 0.20, 0.03], [0.60, 0.76, 0.03]], techstand: [[2.20, 2.36, 0.04]] };
 const LADOS = L => ['_l', '_r'].flatMap(s => L.map(n => n + s)), CUERPO = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', ...LADOS(['clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot', 'ball'])];
 const PISTA = new WeakMap(), PASO = 1 / 40; export const AHORA = { ya: true };   // ya: calcular el tramo entero la primera vez (fotos y videos; fijo lo pide también al dibujar en vivo)
 function reparte({ n, N, SIG, cru }) { const G = [...Array(2 * N + 1).keys()].map(k => Math.exp(-0.5 * ((k - N) * PASO / SIG) ** 2)), st = G.reduce((x, y) => x + y);
@@ -158,10 +159,22 @@ const ADEL = { maegeri: 0.22 };   // cuánto se corre la cámara hacia adelante 
 function apoya(c, id) { const [[x, z, y0, y1], [r0, r1], av, arco] = PATEA[id], w = n => c.wpos(c.bone(n)), L = w('ball_l'), R = w('ball_r'), p = cl((R.z - r0) / (r1 - r0), 0, 1), u = ss(0, 1, p);
   const pv = c.bone('pelvis'), q = w('pelvis'), dy = y0 + (y1 - y0) * u - L.y, dz = av * u; q.y += dy; q.z += dz; pv.position.copy(pv.parent.worldToLocal(q)); c.root.updateMatrixWorld(true);
   c.pisada('l', x - L.x, 0, z - L.z - dz); c.pisada('r', 0, -dy + arco * Math.sin(Math.PI * p ** 1.5), 0); }
-function base(c, m, t, D, reloj) { const k = D.o.fight && (!S || S.clips) ? clipDe(m, t) : null; c.setHand(D.hand); if (k) { c.combina(k.n, k.t, reloj, k.w); clava(c, m.id, t); } else { c.jointsPose(D.J, D.o); c.handPose(); if (D.o.camaron) c.camaron(...D.o.camaron); if (D.o.upa) c.upa(D.o.upa); if (PATEA[m.id]) apoya(c, m.id); if (m.id === 'guerrero') { const z = c.wpos(c.bone('ball_r')).z; c.pisada('r', 0, 0.06 * Math.sin(Math.PI * cl((0.08 - z) / 1.03, 0, 1)), 0); } if (D.o.ajustes) for (const [f, ...a] of D.o.ajustes) c[f](...a); if (D.o.palma) D.o.palma.forEach((w, i) => c.palma(i ? 'r' : 'l', w)); } }
+function base(c, m, t, D, reloj) {
+  const k = D.o.fight && (!S || S.clips) ? clipDe(m, t) : null;
+  c.setHand(D.hand);
+  if (k) { c.combina(k.n, k.t, reloj, k.w); clava(c, m.id, t); } else deDibujo(c, m, D); }
+// pose que sale de las articulaciones del dibujo, con los retoques de cada técnica
+function deDibujo(c, m, { J, o }) {
+  c.jointsPose(J, o); c.handPose();
+  if (o.camaron) c.camaron(...o.camaron);
+  if (o.upa) c.upa(o.upa);
+  if (PATEA[m.id]) apoya(c, m.id);
+  if (m.id === 'grulla') c.pisada('r', 0, 0.07 * Math.sin(Math.PI * cl(c.wpos(c.bone('ball_r')).z / 0.36, 0, 1)), 0);
+  for (const [f, ...a] of o.ajustes || []) c[f](...a);
+  (o.palma || []).forEach((w, i) => c.palma(i ? 'r' : 'l', w)); }
 // Pasos de verdad: entre una fase y la otra, el pie que cambia de lugar se levanta y da un paso (primero uno, después el otro) y el que no se mueve queda clavado; la cadera no salta en el camino.
 // técnica: [la cadera va pareja de una fase a la otra, alto del paso, { fase: cuántos pasos da cada pie }]
-const PASEA = { backtrip: [1, 0.07], doubleleg: [1, 0.07], singleleg: [1, 0.07], bodylock: [1, 0.06], osoto: [1, 0.07], podsechka: [1, 0.05], gongbu: [1, 0.07], roll: [1, 0.03], saludo: [0, 0.08, { 9: 2 }], perro: [0, 0.06], stepdrag: [1, 0.035], sprawl: [0, 0.10] }, JUNTOS = { backtrip: [5], sprawl: [2, 5] };   // JUNTOS: fases en las que los dos pies se mueven a la vez (al arrodillarse, o al tirar las piernas atrás de un salto)
+const PASEA = { backtrip: [1, 0.07], doubleleg: [1, 0.07], singleleg: [1, 0.07], bodylock: [1, 0.06], osoto: [1, 0.07], podsechka: [1, 0.05], gongbu: [1, 0.07], roll: [1, 0.03], saludo: [0, 0.08, { 9: 2 }], perro: [0, 0.06], stepdrag: [1, 0.035], sprawl: [0, 0.10], guerrero: [0, 0.09], bridge: [0, 0] }, JUNTOS = { backtrip: [5], sprawl: [2, 5] };   // JUNTOS: fases en las que los dos pies se mueven a la vez (al arrodillarse, o al tirar las piernas atrás de un salto)
 // Carrera y caminata sobre la cinta, y rodillas altas y talones al glúteo en el lugar: el pie apoya adelante, viaja hacia atrás a la misma velocidad que la cinta y despega de punta; en el aire vuelve por arriba.
 // ap: segundos que cada pie está apoyado · de, a: dónde apoya y dónde despega, respecto de la cadera · cad: cadera [alto medio, cuánto sube y baja, segundo en que está más baja]
 // giro: giro del pie en el apoyo [cuánto del apoyo, giro], punta hacia abajo positivo · vuelo: el pie en el aire [cuánto del vuelo, alto del tobillo, giro, cuánto va adelante o atrás] · des: segundos que ya lleva apoyado el izquierdo al empezar · rod: hacia dónde apunta la rodilla
@@ -199,8 +212,31 @@ function levanta(c, m, t) { const x = levQ(m, t), V = (a, b, d) => new c.T.Vecto
 const BUR = new WeakMap();
 function burpi(c, m, t) { const U = prep(m).times, pv = c.bone('pelvis'), pie = () => ['l', 'r'].map(f => c.wpos(c.bone('ball_' + f)).z), corre = d => { const q = c.wpos(pv); q.z += d; pv.position.copy(pv.parent.worldToLocal(q)); c.root.updateMatrixWorld(true); };
   let K = BUR.get(c); if (!K) { const z = U.map(x => { base(c, m, x, poseData(m, x, 'fu'), 0); c.root.updateMatrixWorld(true); return pie(); }); BUR.set(c, K = { z0: (z[0][0] + z[0][1]) / 2, a: (z[1][0] + z[1][1]) / 2, l: z[0] }); base(c, m, t, poseData(m, t, 'fu'), 0); c.root.updateMatrixWorld(true); }
+  if (t > U[3] && t < U[4]) { const h = 0.05 * Math.sin(Math.PI * (t - U[3]) / (U[4] - U[3])) ** 0.7; for (const f of ['l', 'r']) c.pisada(f, 0, h, 0); }
   const z = pie(), md = (z[0] + z[1]) / 2, piso = t < U[1] || (t >= U[4] && t < U[5]); corre(piso ? K.z0 - md : t < U[4] ? K.z0 - K.a : 0);
   ['l', 'r'].forEach((f, i) => { const d = piso ? K.z0 - (K.z0 - md) - z[i] : t >= U[5] ? K.z0 - K.l[i] : 0; if (d) c.pisada(f, 0, 0, d); }); }
+// Ejercicios en el lugar: la cadera sigue un recorrido propio y las puntas de los pies no se mueven mientras están apoyadas. En los saltos se toma impulso, se despega de punta, se vuela lo que dura la caída y se frena con las rodillas
+// cad: [momento, alto, z] de la cadera · tal: [momento, cuánto levanta el talón] · pie: [separación, giro, z del tobillo] · sale: alto de la cadera al despegar · fase: el momento es la fase y no el segundo · desde: segundo en que empieza a mandar
+const SENTADO = [[0, 0.965, -0.05], [1, 0.585, -0.34], [2, 0.585, -0.34], [3, 0.965, -0.05], [4, 0.965, -0.05]], SITIO = { squat: { fase: 1, cad: SENTADO, pie: [0.185, 0.36, -0.05] }, sybreathsq: { fase: 1, cad: SENTADO, pie: [0.185, 0.36, -0.05] },
+  hinge: { fase: 1, cad: [[0, 0.965, -0.05], [1, 0.905, -0.25], [2, 0.905, -0.25], [3, 0.965, -0.05], [4, 0.965, -0.05]], pie: [0.125, 0.10, -0.05] },
+  jumpsquat: { cad: [[0, 0.965, -0.05], [0.3, 0.80, -0.20], [0.6, 0.585, -0.34], [0.72, 0.66, -0.30], [0.9, 1.035, -0.06], [0.985, 1.142, -0.05], [1.07, 1.177, -0.05], [1.155, 1.142, -0.05], [1.24, 1.035, -0.06], [1.33, 0.86, -0.15], [1.42, 0.78, -0.21], [1.6, 0.90, -0.11], [1.75, 0.965, -0.05], [1.9, 0.965, -0.05]], tal: [[0, 0], [0.72, 0], [0.9, 0.95], [1.07, 1], [1.24, 0.65], [1.34, 0.08], [1.42, 0], [1.9, 0]], pie: [0.185, 0.36, -0.05], sale: 1.035 },
+  burpee: { desde: 1.4, cad: [[1.4, 0.44, -0.355], [1.6, 0.60, -0.31], [1.8, 0.84, -0.17], [1.93, 1.035, -0.08], [2.015, 1.142, -0.07], [2.1, 1.177, -0.07], [2.185, 1.142, -0.07], [2.27, 1.035, -0.08], [2.36, 0.87, -0.16], [2.45, 0.80, -0.20], [2.6, 0.92, -0.09], [2.7, 0.965, -0.05]], tal: [[1.4, 0], [1.78, 0], [1.93, 0.95], [2.1, 1], [2.27, 0.65], [2.37, 0.08], [2.45, 0], [2.7, 0]], pie: [0.13, 0.12, -0.08], sale: 1.035 } };
+const recta = (L, x) => {
+  let i = 1;
+  while (i < L.length - 1 && x > L[i][0]) i++;
+  const a = L[i - 1], b = L[i], u = cl((x - a[0]) / (b[0] - a[0]), 0, 1); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * u); };
+const cadera = (c, x, y, z) => { const pv = c.bone('pelvis'); pv.position.copy(pv.parent.worldToLocal(new c.T.Vector3(x, y, z))); c.root.updateMatrixWorld(true); };
+function enSitio(c, m, t) { const q = SITIO[m.id], w = q.desde ? ss(q.desde, q.desde + 0.12, t) : 1;
+  if (w < 0.001) return;
+  const { k, u } = segAt(m, t), [y, z] = q.fase ? recta(q.cad, k - 1 + u) : tramo(q.cad, t), [g] = q.tal ? recta(q.tal, t) : [0], [an, gi, z0] = q.pie, [ty, tz] = tobillo(z0, g), v = Math.max(0, y - (q.sale || 9)), p = c.wpos(c.bone('pelvis'));
+  cadera(c, p.x, p.y + (y - p.y) * w, p.z + (z - p.z) * w); for (const [f, l] of [['l', 1], ['r', -1]]) c.pisa(f, new c.T.Vector3(l * an, ty + v, tz), new c.T.Vector3(l * (Math.sin(gi) + 0.01), 0.15, Math.cos(gi)), g, l * gi, w); }
+// Salto en un pie: carga la rodilla, vuela hasta la otra marca y frena doblando la pierna, con la cadera sobre el pie de apoyo [segundo, x, alto, z]
+const SALTO = { cad: [[0, 0, 0.94, 0.04], [0.16, 0.07, 0.93, 0.09], [0.28, 0.08, 0.86, 0.10], [0.38, 0.08, 0.985, 0.15], [0.48, 0.08, 1.035, 0.29], [0.58, 0.08, 0.985, 0.42], [0.70, 0.08, 0.82, 0.43], [0.92, 0.08, 0.90, 0.42], [1.08, 0.08, 0.89, 0.42], [1.15, 0.08, 0.86, 0.42], [1.24, 0.08, 0.985, 0.37], [1.34, 0.08, 1.035, 0.24], [1.44, 0.08, 0.985, 0.11], [1.56, 0.08, 0.82, 0.10], [1.78, 0.08, 0.92, 0.10], [1.92, 0.04, 0.94, 0.06], [2.07, 0, 0.94, 0.04]],
+  tal: [[0, 0.1], [0.27, 0.1], [0.38, 0.75], [0.48, 0.7], [0.58, 0.45], [0.68, 0.06], [1.13, 0.06], [1.24, 0.75], [1.34, 0.7], [1.44, 0.45], [1.54, 0.06], [1.8, 0.1], [2.07, 0.1]] };
+function saltito(c, t) { const V = (a, b, d) => new c.T.Vector3(a, b, d), r0 = ss(0.04, 0.2, t) * (1 - ss(1.87, 2.05, t)), [x, y, z] = tramo(SALTO.cad, t), [g] = recta(SALTO.tal, t), v = Math.max(0, y - 0.985), av = 0.32 * (ss(0.36, 0.60, t) - ss(1.22, 1.46, t)), [ty, tz] = tobillo(0.13 + av, g);
+  cadera(c, x, y, z); c.pisa('l', V(0.17, ty + v, tz), V(0.25, 0.15, 1), g, 0.15, 1); const p = c.wpos(c.bone('ball_r')); c.pisada('r', (-0.22 - p.x) * (1 - r0), (0.02 - p.y) * (1 - r0) + 0.07 * Math.sin(Math.PI * r0), (-0.19 - p.z) * (1 - r0)); }
+// Escalera: los pies van y vienen en el lugar, en punta y adentro de un casillero, sin pisar los peldaños
+function casillero(c, m, t) { const T = prep(m).T, a = Math.PI * t / T; cadera(c, 0, 0.955 + 0.010 * Math.cos(4 * a), -0.02); for (const [f, l] of [['l', 1], ['r', -1]]) { const s = l > 0 ? Math.sin(a) ** 2 : Math.cos(a) ** 2, h = Math.max(0, (s - 0.35) / 0.65), k = h * h * (3 - 2 * h), g = 0.30 + 0.25 * k, [y, z] = tobillo(0.03, g); c.pisa(f, new c.T.Vector3(l * 0.12, y + 0.10 * k, z), new c.T.Vector3(l * 0.2, 0.2, 1), g, l * 0.08, 1); } }
 const CLAVES = new WeakMap();
 // Caída hacia atrás: se agacha, rueda con la espalda sobre la lona y palmea con los dos brazos abiertos a unos 45 grados; después vuelve rodando
 const CAE = { cad: [[0, 0.97, -0.08], [1, 0.37, -0.27], [2, 0.115, -0.47], [3, 0.105, -0.52]], incl: [[0, -90], [1, -52], [2, -114], [3, -189]], tob: [[0, 0.08, -0.08], [1, 0.085, -0.08], [1.8, 0.095, -0.08], [2.4, 0.30, 0.10], [3, 0.72, 0.02]], punta: [[0, 0], [1.6, 0], [2.4, -0.9], [3, -1.8]],
@@ -213,7 +249,15 @@ function cae(c, m, t) { const x = caeQ(m, t), V = (a, b, d) => new c.T.Vector3(a
     c.agarra(s, { p, y: f, th: V(-l * f.z, 0, l * f.x * l), pole: V(l, -0.6 * (1 - piso) + 0.3 * piso, 0), c: 0.05 }, 1); } }
 const huella = c => { const v = n => c.wpos(c.bone(n)), rod = f => { const P = c.pierna(f).P; return P.length() < 0.09 ? new c.T.Vector3(0, 0.6, 1) : P; };   // con la pierna casi estirada, la rodilla mira al frente
   return { l: v('ball_l'), r: v('ball_r'), y: v('pelvis').y, P: { l: rod('l'), r: rod('r') } }; };
-function claves(c, m, disc) { let K = CLAVES.get(c); if (!K) CLAVES.set(c, K = {}); return K[m.id] ||= prep(m).times.map(t => { base(c, m, t, poseData(m, t, disc), 0); c.root.updateMatrixWorld(true); return huella(c); }).map((h, i, L) => m.id === 'stepdrag' ? parejo(h, i, L) : h); }
+function claves(c, m, disc) {
+  let K = CLAVES.get(c);
+  if (!K) { K = {}; CLAVES.set(c, K); }
+  if (!K[m.id]) {
+    const H = prep(m).times.map(t => { base(c, m, t, poseData(m, t, disc), 0); c.root.updateMatrixWorld(true); return huella(c); }), f = HUELLA[m.id];
+    K[m.id] = f ? H.map((h, i, L) => f(h, i, L, c)) : H; }
+  return K[m.id]; }
+// huellas retocadas: en el puente los pies no se mueven, y en la zancadilla la pierna de atrás se cruza por detrás de las del compañero
+const HUELLA = { stepdrag: parejo, bridge: (h, i, L) => ({ ...h, l: L[0].l, r: L[0].r }), backtrip: (h, i, L, c) => (i === 3 || i === 4 ? { ...h, r: h.r.clone().add(new c.T.Vector3(-0.18, 0, 0)) } : h) };
 // Paso y arrastre: cada pie se mueve una sola vez por vuelta, y mientras uno viaja el otro queda clavado
 function parejo(h, i, L) { const V = (p, z) => { const q = p.clone(); q.z = z; q.y = 0.01; return q; }, a = L[0], b = L[2], l = i > 0 && i < 5, r = i > 1 && i < 4; return { ...h, y: L[2].y, l: V(a.l, l ? b.l.z : a.l.z), r: V(a.r, r ? b.r.z : a.r.z) }; }
 function camina(c, m, t, K) { const [par, alto, N] = PASEA[m.id], { k, u } = segAt(m, t), U = prep(m).times, T = U[k] - U[k - 1] || 1e-6; pasea(c, K[k - 1], K[k], u, cl((t - U[k - 1]) / T, 0, 1), T, { par, alto, n: (N && N[k]) || 1, junto: (JUNTOS[m.id] || []).includes(k) }); }
@@ -222,12 +266,23 @@ function camina(c, m, t, K) { const [par, alto, N] = PASEA[m.id], { k, u } = seg
 function pasea(c, a, b, u, s, T, { par, alto, n = 1, dx = 0, dz: cz = 0, abre, junto }) { const w = q => c.wpos(c.bone(q)), ease = x => x * x * (3 - 2 * x), piso = x => x.y < 0.13, uke = par === undefined; if (uke) par = ['l', 'r'].every(f => piso(a[f]) && piso(b[f]));
   if (par) { const pv = c.bone('pelvis'), q = w('pelvis'); q.y = a.y + (b.y - a.y) * u; pv.position.copy(pv.parent.worldToLocal(q)); c.root.updateMatrixWorld(true); }
   const d = f => Math.hypot(b[f].x - a[f].x, b[f].z - a[f].z), dz = b.l.z - a.l.z + b.r.z - a.r.z, da = { l: piso(a.l) && piso(b.l) && d('l') > 0.04, r: piso(a.r) && piso(b.r) && d('r') > 0.04 }, dos = da.l && da.r && !junto, primero = (a.l.z - a.r.z) * dz >= 0 ? 'l' : 'r';
+  const lado = abre === 'l' ? 0.26 : -0.26;   // la pierna que se abre rodea la cadera por afuera
   for (const f of ['l', 'r']) { const p = w('ball_' + f); if (!(piso(a[f]) && piso(b[f]))) { if (p.y < 0.006) c.pisada(f, 0, 0.006 - p.y, 0); continue; }
     let q = u, y = 0; if (da[f]) { const an = Math.min(dos ? 0.5 : 1, (dos ? 0.45 : 0.55) * n / T), i0 = dos ? 0.5 - an : 0.5 - an / 2, L = dos ? 2 * an : an, x = cl((s - i0) / L, 0, 1) * n, j = Math.min(n - 1, Math.floor(x)), z = x - j, g = dos ? cl(f === primero ? z / 0.52 : (z - 0.48) / 0.52, 0, 1) : z;
-      q = (j + ease(g)) / n; y = Math.min(alto, 0.025 + 0.12 * d(f) / n) * Math.sin(Math.PI * g); }
-    c.pisada(f, a[f].x + (b[f].x - a[f].x) * q + dx - p.x, a[f].y + (b[f].y - a[f].y) * q + y - p.y, a[f].z + (b[f].z - a[f].z) * q + cz - p.z, par ? a.P[f].clone().normalize().lerp(b.P[f].clone().normalize(), u).add(new c.T.Vector3(abre === f ? (f === 'l' ? 1.6 : -1.6) * Math.sin(Math.PI * u) : 0, 0, 0)) : null); } }
+      q = (j + ease(g)) / n; y = Math.min(abre === f ? 0.07 : alto, 0.025 + 0.12 * d(f) / n) * Math.sin(Math.PI * g); }
+    const rodea = abre === f ? lado * Math.sin(Math.PI * q) : 0, rodilla = abre === f ? lado * 6.15 * Math.sin(Math.PI * u) : 0;
+    c.pisada(f, a[f].x + (b[f].x - a[f].x) * q + dx - p.x + rodea, a[f].y + (b[f].y - a[f].y) * q + y - p.y, a[f].z + (b[f].z - a[f].z) * q + cz - p.z, par ? a.P[f].clone().normalize().lerp(b.P[f].clone().normalize(), u).add(new c.T.Vector3(rodilla, 0, 0)) : null); } }
 export function posar(c, m, t, D, reloj) { posar0(c, m, t, D, reloj); if (SUAVE[m.id] && !m.uke) suaviza(m.id, t, prep(m).T, [c], null, x => posar0(c, m, x, poseData(m, x, m.d[0], 0), 0)); }
-function posar0(c, m, t, D, reloj) { const K = PASEA[m.id] && claves(c, m, D.disc); base(c, m, t, D, reloj); if (K) { if (m.id === 'roll') cruza(c, m, t); camina(c, m, t, K); } if (MARCHA[m.id]) marcha(c, m, t); if (m.id === 'burpee') burpi(c, m, t); if (m.id === 'techstand') levanta(c, m, t); if (m.id === 'ukemi') cae(c, m, t); }
+// movimiento propio de una técnica, encima de la pose base
+const PROPIO = { burpee: burpi, hop: (c, m, t) => saltito(c, t), ladder: casillero, techstand: levanta, ukemi: cae };
+function posar0(c, m, t, D, reloj) {
+  const K = PASEA[m.id] && claves(c, m, D.disc);
+  base(c, m, t, D, reloj);
+  if (m.id === 'roll') cruza(c, m, t);
+  if (K) camina(c, m, t, K);
+  if (MARCHA[m.id]) marcha(c, m, t);
+  if (PROPIO[m.id]) PROPIO[m.id](c, m, t);
+  if (SITIO[m.id]) enSitio(c, m, t); }
 
 // ---------- Dibujo ----------
 const VH = 2.35, VW = 2.15, FOV = 26;   // lo que tiene que entrar en cada vista, en metros
